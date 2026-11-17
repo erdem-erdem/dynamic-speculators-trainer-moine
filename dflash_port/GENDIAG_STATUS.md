@@ -91,3 +91,8 @@ Results go to `/workspace/yusuf/runs/dflash/gendiag/{controls,direction,internal
    - 73–92% of trunk updates are swallowed by bf16 rounding throughout, and ≈36–40% of head-weight updates late in training;
    - dynamism grows steadily (dyn_ratio → 0.11 / 0.09) while validation is flat after update 1,000;
    - train and validation geometry are equal.
+
+## Final deliverable (user 2026-11-17)
+After all runs and analyses finish, enlarge the results page:
+- visual explanations (diagrams) of every generator variant tried (shared / per-module heads, twin, fp32, centred heads, sizes);
+- a closing section: status, what we saw, what it means, why it may happen, methodological recommendations with diagrams of the recommended methods and workflows, and future paths.
