@@ -38,7 +38,7 @@ Measurements first; interpretation is marked. τ = offline teacher-forced accept
    - Head weights start at zero, so at update 1 only the B head gets gradient; the trunk gets exactly 0.
    - The trunk's share of the gradient then rises: 0.09 at update 200, 0.27 at 400, 0.54 / 0.76 at the end (shared / per-module).
    - In every optimizer step, **73–92% of trunk parameters with a nonzero gradient do not change**: the pure-bf16 generator (no fp32 master weights) rounds the Adam step away. Late in training the same happens to ≈ 36–40% of head-weight updates.
-   - fp32 probes: *pending*.
+   - **fp32 probes:** with an fp32 generator nothing is swallowed and z spreads 2–5× more between rows, but τ is equal or lower: shared heads −0.006 val / −0.003 test (n.s.); per-module −0.008 / **−0.024** [−0.036, −0.012]. *bf16 rounding is not what limits the generator; it damped per-row variation that does not help.*
 5. **No collapse in the zeroKV sense; the variation shrinks at the heads and stays unused.**
    - The between-row spread of the condition z (0.26–0.45) is larger than that of the input summary (0.28). It drops to 0.04–0.08 only at the head outputs, where the shared part dominates (B: per-row / shared = 0.21–0.27).
    - Dynamism grows steadily through training: dyn_ratio 0 → 0.11, cross-row cosine 1 → 0.86. Meanwhile validation is flat after update 1,000.
@@ -73,7 +73,8 @@ Same recipe as ABL24K, trained with `GENDIAG_DIR` set (observation only). The in
 | pm256 | per-module heads, decoder 256 | 1.11B | 7.4233 | 7.4716 |
 | pt256-twin | pt256 with a constant input (`input_mode: constant`) | 0.23B | 7.4220 | 7.4645 |
 | pm256-twin | pm256 with a constant input | 1.11B | 7.4219 | 7.4638 |
-| pt256-fp32 / pm256-fp32 | fp32 generator (params, grads, Adam states) | | *pending* | |
+| pt256-fp32 | pt256 with an fp32 generator (params, grads, Adam states) | 0.23B | 7.4157 | 7.4588 |
+| pm256-fp32 | pm256 with an fp32 generator | 1.11B | 7.4154 | 7.4478 |
 | pt256-fp32-centred | fp32 + centred heads (`head_centering: true`) | | *pending* | |
 | pt64 / pm64 / pt1024 | decoder 64 / 64 / 1024 | 0.06B / 0.28B / 0.9B | *pending* | |
 
@@ -200,7 +201,24 @@ Between-row spread is var / ‖mean‖². Gradient share at the end (32 training
 
 ### 5. fp32 and centred heads
 
-*Pending.*
+| Update (shared / per-module) | 200 | 1000 | end |
+|---|---|---|---|
+| bf16: swallowed, encoder L1 | 0.68 / 0.73 | 0.83 / 0.84 | 0.73 / 0.72 |
+| fp32: swallowed, encoder L1 | 0 / 0 | 0 / 0 | 0 / 0 |
+| bf16: encoder L1 moved (relative to init) | 0.23 / 0.25 | 0.47 / 0.48 | 0.76 / 0.74 |
+| fp32: encoder L1 moved | 0.22 / 0.21 | 0.49 / 0.48 | 0.86 / 0.84 |
+| bf16: spread of z | 0.04 / 0.01 | 0.15 / 0.12 | 0.44 / 0.26 |
+| fp32: spread of z | 0.18 / 0.12 | 0.84 / 0.47 | 0.86 / 1.33 |
+| bf16 / fp32: dyn_ratio | 0.003 / 0.004 · 0.0005 / 0.002 | 0.024 / 0.041 · 0.020 / 0.023 | 0.112 / 0.139 · 0.088 / 0.140 |
+
+τ, fp32 − bf16:
+
+| | validation | test |
+|---|---|---|
+| shared heads | −0.006 [−0.018, +0.004] | −0.003 [−0.013, +0.007] |
+| per-module | −0.008 [−0.019, +0.003] | −0.024 [−0.036, −0.012] |
+
+Centred heads: *pending.*
 
 ### 6. Size and head sharing
 
