@@ -491,3 +491,5 @@ The template is below. Record failures as well as successes. Never edit past ent
   - **Centred heads** (fp32): τ val 7.4188 / test 7.4466. vs pt256-fp32: +0.003 / −0.012 [−0.024, +0.000]; vs pt256: −0.003 / **−0.015** [−0.027, −0.003]. LoRAs strongly prompt-specific: dyn_ratio 0.365, cross-row cosine 0.51 (pt256: 0.107 / 0.87). Forcing the head weights to carry only per-row variation makes the generator very dynamic and no better.
   - **pm64** (per-module, decoder 64, 0.29B): 7.4242 / 7.4676. vs pm256 +0.001 / −0.004, vs pt256 +0.002 / +0.006 (n.s.); dyn_ratio 0.055.
   - Lanes: GPU 0 → pt64, GPU 1 → pt1024.
+- **16:36 last runs done:** pt64 (shared, decoder 64, 66M) τ 7.4242 / 7.4587, vs pt256 +0.002 / −0.003 (n.s.), dyn_ratio 0.061. pt1024 (shared, decoder 1024, 0.89B) 7.4217 / 7.4411, vs pt256 −0.000 / **−0.021 [−0.034, −0.007]**, dyn_ratio 0.127. **All training done** (10 gendiag runs).
+- 16:45 the 500-row final controls and some internals had OOMed under the 24 GB cap while sharing GPUs with training. Restarted as `queue_final.sh` on both GPUs without the cap (logs `queue_final_gpu{0,1}.log`).
