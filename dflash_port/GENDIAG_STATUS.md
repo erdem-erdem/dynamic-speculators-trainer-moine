@@ -50,13 +50,13 @@ Outputs:
 | GPU | Name | What | Status |
 |---|---|---|---|
 | 0 | pm256 | per-module heads, decoder 256, 1.1B | done: val 7.4233 / test 7.4716 (= ABL24K pm256) |
-| 0 | pm256-twin | no-input twin of pm256 | running (restarted 2026-11-17 07:25) |
-| 0 | pm256-fp32 | pm256, fp32 generator | queued |
+| 0 | pm256-twin | no-input twin of pm256 | done: val 7.4219 / test 7.4638 (= pm256) |
+| 0 | pm256-fp32 | pm256, fp32 generator | running (09:45) |
 | 0 | pm64 | per-module, decoder 64 (≈0.28B) | queued |
 | 0 | pt64 | shared, decoder 64 (≈0.06B) | queued |
 | 1 | pt256 | shared heads, decoder 256, 0.23B | done: val 7.4221 / test 7.4619 (= ABL24K pt256) |
-| 1 | pt256-twin | no-input twin of pt256 | running (restarted 2026-11-17 07:25) |
-| 1 | pt256-fp32 | pt256, fp32 generator | queued |
+| 1 | pt256-twin | no-input twin of pt256 | done: val 7.4220 / test 7.4645 (= pt256) |
+| 1 | pt256-fp32 | pt256, fp32 generator | running (09:45) |
 | 1 | pt256-fp32-centred | fp32 + centred heads | queued |
 | 1 | pt1024 | shared, decoder 1024 (≈0.9B) | queued |
 
