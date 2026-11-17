@@ -1,6 +1,6 @@
 # GENDIAG: status and resume checkpoint
 
-> Living file. If the box was reset, start here. Last update: 2026-11-16 13:00 UTC.
+> Living file. If the box was reset, start here. Last update: 2026-11-17 07:30 UTC (resumed after the 2026-11-16 ≈14:40 restart; twins restarted from scratch with W&B; git push blocked by a 403 token).
 
 ## What this is
 
@@ -50,17 +50,17 @@ Outputs:
 | GPU | Name | What | Status |
 |---|---|---|---|
 | 0 | pm256 | per-module heads, decoder 256, 1.1B | done: val 7.4233 / test 7.4716 (= ABL24K pm256) |
-| 0 | pm256-twin | no-input twin of pm256 | running (started 12:41) |
+| 0 | pm256-twin | no-input twin of pm256 | running (restarted 2026-11-17 07:25) |
 | 0 | pm256-fp32 | pm256, fp32 generator | queued |
 | 0 | pm64 | per-module, decoder 64 (≈0.28B) | queued |
 | 0 | pt64 | shared, decoder 64 (≈0.06B) | queued |
 | 1 | pt256 | shared heads, decoder 256, 0.23B | done: val 7.4221 / test 7.4619 (= ABL24K pt256) |
-| 1 | pt256-twin | no-input twin of pt256 | running (started 12:38) |
+| 1 | pt256-twin | no-input twin of pt256 | running (restarted 2026-11-17 07:25) |
 | 1 | pt256-fp32 | pt256, fp32 generator | queued |
 | 1 | pt256-fp32-centred | fp32 + centred heads | queued |
 | 1 | pt1024 | shared, decoder 1024 (≈0.9B) | queued |
 
-Each run takes ≈2.7 h with evaluation. Expected end of lanes ≈ 23:30 UTC; analyses ≈ 00:30; report and page ≈ 01:30.
+Each run takes ≈2.7 h with evaluation. Expected end of lanes ≈ 18:30 UTC (2026-11-17); analyses ≈ 19:30; report and page ≈ 20:30.
 
 ## Analyses
 
