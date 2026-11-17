@@ -11,7 +11,7 @@
   <h2>Your questions, answered</h2>
   <div class="verdicts">
     <div class="verdict"><div class="q">Does it learn per-prompt adaptation, as intended?</div><span class="chip no">No</span><div class="a">Own LoRA ≈ another row's ≈ one average LoRA. A twin trained with no input matches the generator.</div></div>
-    <div class="verdict"><div class="q">Do gradients die?</div><span class="chip part">Partly</span><div class="a">The trunk gets 0 at the start and 54–76% of the gradient by the end. But bf16 rounding drops 73–92% of its updates.</div></div>
+    <div class="verdict"><div class="q">Do gradients die?</div><span class="chip part">No, but most are rounded away</span><div class="a">The trunk gets 0 at the start and 54–76% of the gradient by the end. bf16 rounding drops 73–92% of its updates, yet an fp32 generator does no better.</div></div>
     <div class="verdict"><div class="q">Does it collapse?</div><span class="chip part">Not in that sense</span><div class="a">Per-row variation survives every stage and grows during training. It is category-shaped, small next to the shared part, and useless.</div></div>
     <div class="verdict"><div class="q">Shared vs per-module heads?</div><span class="chip yes">Same</span><div class="a">Same τ, same controls, same twin result, same dynamics. The per-module version is 5× larger.</div></div>
     <div class="verdict"><div class="q">Does size change it?</div><span class="chip no" id="chip-size">No</span><div class="a" id="verdict-size">0.23B to 2.2B, rank 32 to 512: own ≈ swap ≈ average everywhere. Higher rank makes the LoRAs more constant.</div></div>
@@ -116,12 +116,12 @@
       <li><b>The generator's gain over a rank-32 static LoRA is a parameterization effect.</b> A twin that never sees a prompt gets the same τ. A rank-512 static LoRA still beats both by 0.02 τ.</li>
       <li><b>The prompt summary has little to add.</b> The drafter already reads the prompt through its context, and only about 1% of a row's gradient is specific to that row.</li>
       <li><b>With little to learn, the per-row channel memorizes.</b> It does so strongly at 4K, slightly at 24K, and gives a first small row-level effect at 100K, still too large in scale.</li>
-      <li><b>Gradients reach the trunk, but bf16 wastes most of its updates.</b> This is a real defect in how the generator is trained, separate from the reading question.</li>
+      <li><b>Gradients reach the trunk, but bf16 rounds most of its updates away.</b> Training in fp32 fixes that: the condition then varies 2–5× more between prompts, but τ is equal or lower (per-module −0.024). Precision is not the bottleneck.</li>
     </ul>
     <h3>Next</h3>
     <ul class="tight">
       <li>A positive control: a task where the right LoRA provably depends on the prompt (for example thinking vs non-thinking responses cued by the system prompt). It tells "nothing to learn here" apart from "cannot learn".</li>
-      <li>Train the generator in fp32 (or bf16 with fp32 master weights) by default.</li>
+      <li>fp32 alone does not help; keep it in mind only together with a task that has a per-prompt signal.</li>
       <li>For speed on this drafter and data: higher-rank static LoRAs, as ABL24K already suggests.</li>
     </ul>
   </div>
