@@ -201,18 +201,60 @@
     barChart($("fig-gradcomp"), { groups: groups.map((g) => g[1]), series, ylog: true, ylabel: "RMS gradient per parameter", tipdigits: 4 });
   }
 
-  // --- Section: results table ---
-  if ($("tbl-runs") && D.results) {
-    const rr = D.results.runs || D.results;
-    const order = Object.keys(rr);
-    const body = order.map((k) => {
-      const v = rr[k];
-      const val = v.validation ? v.validation.all.tau : null, test = v.test ? v.test.all.tau : null;
+
+  // --- Twin, memorization, probes (from the collected results, reference static r32) ---
+  const NAMES = {
+    static_r32: "static LoRA, rank 32", static_r512: "static LoRA, rank 512",
+    pt256: "shared heads 0.23B", pt256_twin: "shared heads, no input",
+    pm256: "per-module 1.1B", pm256_twin: "per-module, no input",
+    pt256_fp32: "shared heads, fp32", pm256_fp32: "per-module, fp32",
+    pt256_fp32_centred: "shared, fp32, centred heads",
+    pt64: "shared, decoder 64", pt1024: "shared, decoder 1024", pm64: "per-module, decoder 64",
+  };
+  const RR = D.results ? (D.results.runs || {}) : {};
+  function vsRows(keys, split) {
+    return keys.filter((k) => RR[k] && RR[k][split]).map((k, i) => {
+      const v = RR[k][split];
+      const vr = v.vs_reference ? v.vs_reference.tau : null;
+      return vr ? { label: NAMES[k] || k, value: vr.delta, lo: vr.ci[0], hi: vr.ci[1], color: k.startsWith("static") ? "var(--neutral)" : k.includes("twin") ? C(3) : C(1), note: `τ ${v.all.tau.toFixed(3)}` }
+                : { label: NAMES[k] || k, value: 0, color: "var(--neutral)", note: `reference, τ ${v.all.tau.toFixed(3)}` };
+    });
+  }
+  if ($("fig-twin")) ciChart($("fig-twin"), { rows: vsRows(["static_r32", "pt256", "pt256_twin", "pm256", "pm256_twin", "static_r512"], "test"), left: 190, xlabel: "test Δτ vs static rank-32 LoRA", digits: 3, valuename: "Δτ vs static r32",
+    series: [{ name: "reads the prompt", color: C(1) }, { name: "never sees a prompt", color: C(3) }, { name: "static LoRA", color: "var(--neutral)" }] });
+  if ($("fig-memo")) {
+    const rows = [];
+    [["m0-4k", "4K generator, 2.2B"], ["abl24k-pm256", "24K per-module, 1.1B"], ["abl24k-pt256", "24K shared heads, 0.23B"]].forEach(([k, t]) => {
+      rows.push({ label: t, head: true });
+      [["train", "training rows", C(2)], ["val", "validation rows", C(1)]].forEach(([sp, lab, col]) => {
+        const r = D.controls[`${k}_${sp}`];
+        if (!r) return;
+        const m = r.summary.mean.vs_reference;
+        rows.push({ label: lab, value: -m.delta, lo: -m.hi, hi: -m.lo, color: col, note: `${r.rows} rows` });
+      });
+    });
+    ciChart($("fig-memo"), { rows, left: 200, xlabel: "own − average LoRA, Δτ (positive = own helps)", digits: 3, valuename: "own − average",
+      series: [{ name: "training rows", color: C(2) }, { name: "validation rows", color: C(1) }] });
+  }
+  if ($("fig-probes")) {
+    const keys = ["static_r32", "pt256", "pt256_fp32", "pt256_fp32_centred", "pm256", "pm256_fp32", "static_r512"];
+    const rows = vsRows(keys, "test");
+    if (rows.length > 3) ciChart($("fig-probes"), { rows, left: 200, xlabel: "test Δτ vs static rank-32 LoRA", digits: 3, valuename: "Δτ vs static r32" });
+    else $("probe-box").hidden = true;
+  }
+  if ($("tbl-runs")) {
+    const order = ["static_r32", "static_r512", "pt64", "pt256", "pt1024", "pm64", "pm256", "pt256_twin", "pm256_twin", "pt256_fp32", "pm256_fp32", "pt256_fp32_centred"];
+    const ctlKey = { pt256: "gd-pt256_val", pm256: "gd-pm256_val", pt64: "gd-pt64_val", pt1024: "gd-pt1024_val", pm64: "gd-pm64_val", pt256_fp32: "gd-pt256-fp32_val", pm256_fp32: "gd-pm256-fp32_val", pt256_fp32_centred: "gd-pt256-fp32-centred_val" };
+    const f3 = (x) => (x >= 0 ? "+" : "") + x.toFixed(3);
+    const body = order.filter((k) => RR[k]).map((k) => {
+      const v = RR[k];
+      const val = v.validation ? v.validation.all.tau.toFixed(3) : "–", test = v.test ? v.test.all.tau.toFixed(3) : "–";
       const vr = v.test && v.test.vs_reference ? v.test.vs_reference.tau : null;
-      const dv = vr ? { delta: vr.delta, lo: vr.ci[0], hi: vr.ci[1] } : null;
       const sim = (v.similarity || {}).all || {};
-      return `<tr><td>${v.display || k}</td><td>${v.trainable_parameters ? (+v.trainable_parameters / 1e6).toFixed(0) + "M" : "–"}</td><td>${val ? val.toFixed(3) : "–"}</td><td>${test ? test.toFixed(3) : "–"}</td><td>${dv ? `${dv.delta >= 0 ? "+" : ""}${dv.delta.toFixed(3)} [${dv.lo.toFixed(3)}, ${dv.hi.toFixed(3)}]` : "–"}</td><td>${sim.dyn_ratio !== undefined ? sim.dyn_ratio.toFixed(3) : "–"}</td><td>${sim.effective_rank !== undefined ? sim.effective_rank.toFixed(2) : "–"}</td></tr>`;
+      const c = D.controls[ctlKey[k]] || (k === "pt256" ? D.controls["abl24k-pt256_val"] : k === "pm256" ? D.controls["abl24k-pm256_val"] : null);
+      const sw = c ? c.summary.swap_same.vs_reference : null, mn = c ? c.summary.mean.vs_reference : null;
+      return `<tr><td>${NAMES[k] || k}</td><td>${v.trainable_parameters ? (+v.trainable_parameters / 1e6).toFixed(0) + "M" : "–"}</td><td>${val}</td><td>${test}</td><td>${vr ? `${f3(vr.delta)} [${f3(vr.ci[0])}, ${f3(vr.ci[1])}]` : "ref."}</td><td>${sw ? f3(-sw.delta) : "–"}</td><td>${mn ? f3(-mn.delta) : "–"}</td><td>${sim.dyn_ratio !== undefined ? sim.dyn_ratio.toFixed(3) : "–"}</td></tr>`;
     }).join("");
-    $("tbl-runs").innerHTML = `<thead><tr><th>run</th><th>params</th><th>val τ</th><th>test τ</th><th>test Δτ vs static r32 [95% CI]</th><th>dyn_ratio</th><th>eff. rank</th></tr></thead><tbody>${body}</tbody>`;
+    $("tbl-runs").innerHTML = `<thead><tr><th>run</th><th>params</th><th>val τ</th><th>test τ</th><th>test Δτ vs static r32</th><th>own − same-cat. swap</th><th>own − average</th><th>dyn_ratio</th></tr></thead><tbody>${body}</tbody>`;
   }
 })();

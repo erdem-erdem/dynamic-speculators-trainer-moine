@@ -1,17 +1,141 @@
 <header class="col">
-  <div class="eyebrow">DFlash LoRA generator · GENDIAG · 2026-11-16</div>
+  <div class="eyebrow">DFlash LoRA generator · GENDIAG · Qwen3-8B / z-lab DFlash b16 · 24K mixed rows</div>
   <h1>Inside the LoRA Generator</h1>
-  <p class="lede">DRAFT</p>
+  <p class="lede">We trained the prompt-conditioned LoRA generator with probes attached and then tested whether its LoRAs depend on the prompt. They do vary by prompt, but that variation buys nothing. A copy of the generator that never sees a prompt scores exactly the same.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#verdict">Answers</a><a href="#anatomy">How it is built</a><a href="#reading">Does it read the prompt?</a><a href="#signal">Is there anything to read?</a><a href="#training">During training</a><a href="#heads">The heads</a><a href="#size">Sharing and size</a><a href="#meaning">What it means</a><a href="#method">Method</a>
+  </nav>
 </header>
-<section><h2>Anatomy</h2><div class="figs"><div class="fig"><h4>Parameters</h4><div id="fig-params"></div></div></div></section>
-<section><h2>Dynamics</h2><div class="figs">
-<div class="fig"><div id="fig-gshare"></div></div><div class="fig"><div id="fig-swallow"></div></div>
-<div class="fig"><div id="fig-swallow-dec"></div></div><div class="fig"><div id="fig-dyn"></div></div>
-<div class="fig"><div id="fig-cos"></div></div><div class="fig"><div id="fig-zspread"></div></div>
-<div class="fig"><div id="fig-bdyn"></div></div><div class="fig"><div id="fig-bstatic"></div></div><div class="fig"><div id="fig-zgrad"></div></div>
-</div></section>
-<section><h2>Controls</h2><div class="fig"><div id="fig-ctrl-summary"></div></div><div class="figs" id="ctrl-grid"></div>
-<div class="figs"><div class="fig"><div id="fig-coef"></div></div><div class="fig"><div id="fig-pca"></div></div></div></section>
-<section><h2>Signal</h2><div class="figs"><div class="fig"><div id="fig-budget"></div></div><div class="fig"><div id="fig-budget-zoom"></div></div><div class="fig"><div id="fig-direction"></div></div></div></section>
-<section><h2>Pipeline</h2><div class="figs"><div class="fig"><div id="fig-stages"></div></div><div class="fig"><div id="fig-gradcomp"></div></div></div></section>
-<section><h2>Runs</h2><div class="tablewrap"><table id="tbl-runs"></table></div></section>
+
+<section id="verdict">
+  <h2>Your questions, answered</h2>
+  <div class="verdicts">
+    <div class="verdict"><div class="q">Does it learn per-prompt adaptation, as intended?</div><span class="chip no">No</span><div class="a">Own LoRA ≈ another row's ≈ one average LoRA. A twin trained with no input matches the generator.</div></div>
+    <div class="verdict"><div class="q">Do gradients die?</div><span class="chip part">Partly</span><div class="a">The trunk gets 0 at the start and 54–76% of the gradient by the end. But bf16 rounding drops 73–92% of its updates.</div></div>
+    <div class="verdict"><div class="q">Does it collapse?</div><span class="chip part">Not in that sense</span><div class="a">Per-row variation survives every stage and grows during training. It is category-shaped, small next to the shared part, and useless.</div></div>
+    <div class="verdict"><div class="q">Shared vs per-module heads?</div><span class="chip yes">Same</span><div class="a">Same τ, same controls, same twin result, same dynamics. The per-module version is 5× larger.</div></div>
+    <div class="verdict"><div class="q">Does size change it?</div><span class="chip no" id="chip-size">No</span><div class="a" id="verdict-size">0.23B to 2.2B, rank 32 to 512: own ≈ swap ≈ average everywhere. Higher rank makes the LoRAs more constant.</div></div>
+    <div class="verdict"><div class="q">Do the huge output heads hurt?</div><span class="chip part">They reshape it</span><div class="a">95–99.5% of parameters are head weights. They hold the shared LoRA, which the biases alone do not.</div></div>
+  </div>
+</section>
+
+<section id="anatomy">
+  <div class="col">
+    <h2>How the generator is built</h2>
+    <p>For each row, the generator reads one vector: the target model's hidden states at the last prompt token from 5 layers (5 × 4096). It writes a rank-32 LoRA for q, k, v and o in all 5 drafter layers. The heads are linear maps from a 256-wide decoder output to every A and B factor. They start at zero, so step 0 gives ΔW = 0.</p>
+  </div>
+  <div class="pipe" aria-label="Generator pipeline">
+    <div class="blk"><b>Summary</b>20,480 numbers per prompt</div><span class="arrow">→</span>
+    <div class="blk"><b>Encoder</b>20,481 → 512 → 128 · 10.6M</div><span class="arrow">→</span>
+    <div class="blk"><b>Condition z</b>32 numbers</div><span class="arrow">→</span>
+    <div class="blk"><b>Decoder</b>per module, 256 wide · 0.3M</div><span class="arrow">→</span>
+    <div class="blk heavy"><b>A, B heads</b>256 → factors · 0.22–2.2B</div><span class="arrow">→</span>
+    <div class="blk"><b>ΔW = 2·B·A</b>20 drafter modules</div>
+  </div>
+  <div class="figs"><div class="fig"><h4>Where the parameters are</h4><p class="cap">Share of each generator's parameters. Hover for counts.</p><div id="fig-params"></div></div></div>
+</section>
+
+<section id="reading">
+  <div class="col">
+    <h2>Does it read the prompt?</h2>
+    <p>A higher score does not show that the generator reads anything: one fixed correction applied to every row can raise it too. Each control below takes the prompt away in a different way. If the generator used the prompt, the score would drop.</p>
+  </div>
+  <div class="figs">
+    <div class="fig" style="grid-column: 1 / -1"><h4>The row's own LoRA against two prompt-free substitutes</h4><p class="cap">Positive means the row's own prompt helped. Validation rows; 95% CI.</p><div id="fig-ctrl-summary"></div></div>
+  </div>
+  <div class="means"><b>What this means:</b> at 24K data the row's own LoRA is no better than the LoRA made for another row of the same category, or than one average LoRA used for every row. The 100K generator is the only one with a small row-level edge (0.012 τ). The 4K generator is worse with its own LoRA than with the average one, by 0.10 τ.</div>
+  <div class="figs">
+    <div class="fig"><h4>The decisive control: a generator that never sees a prompt</h4><p class="cap">Same architecture and training, input replaced by a constant. Test τ, 500 rows.</p><div id="fig-twin"></div></div>
+    <div class="fig"><h4>On the rows it trained on, the 4K generator does use its own LoRA</h4><p class="cap">Own − average LoRA, Δτ; training rows vs validation rows.</p><div id="fig-memo"></div></div>
+  </div>
+  <div class="figs">
+    <div class="fig"><h4>Scaling the per-row part</h4><p class="cap">ΔW̄ + c·(own − ΔW̄). c = 0 is the average LoRA, c = 1 the row's own, c = −1 reverses the per-row part.</p><div id="fig-coef"></div></div>
+    <div class="fig"><h4>How many per-row directions matter</h4><p class="cap">Keep only the top k principal directions of the per-row part. k = 0 is the average LoRA.</p><div id="fig-pca"></div></div>
+  </div>
+  <details><summary>Every control, every generator</summary><div class="figs" id="ctrl-grid"></div></details>
+</section>
+
+<section id="signal">
+  <div class="col">
+    <h2>Is there anything to read?</h2>
+    <p>Each row's training gradient is taken twice, from the first and the second half of its response. Only the part that repeats across the halves is signal; the rest is the noise of which positions were drafted. The question is how much of that signal belongs to the individual row.</p>
+  </div>
+  <div class="figs">
+    <div class="fig"><h4>Where each row's gradient energy goes</h4><p class="cap">Split-half decomposition at the generator's average LoRA (base drafter: at no LoRA).</p><div id="fig-budget"></div></div>
+    <div class="fig"><h4>The same, without the noise</h4><p class="cap">Only the reproducible parts, rescaled to 100%.</p><div id="fig-budget-zoom"></div></div>
+    <div class="fig"><h4>Does the generator write where its row needs it?</h4><p class="cap">First-order loss decrease from the row's own per-row part, minus that from a same-category row's.</p><div id="fig-direction"></div></div>
+  </div>
+  <div class="means"><b>What this means:</b> about 1% of a row's gradient is reproducible and specific to that row. The rest is noise or shared. The generator follows that 1% faintly. With so little to learn, the per-row channel ends up fitting the training rows instead.</div>
+</section>
+
+<section id="training">
+  <div class="col">
+    <h2>What happens during training</h2>
+    <p>Probes every 20 updates on a fixed set of 64 training and 64 validation rows, for the shared-head (0.23B) and per-module (1.1B) generators. The instrumented runs reproduce the original runs' scores exactly.</p>
+  </div>
+  <div class="figs">
+    <div class="fig"><h4>The trunk starts with zero gradient</h4><p class="cap">Share of ‖gradient‖² reaching encoder, condition and decoder. The heads start at zero, so update 1 gives the trunk exactly nothing.</p><div id="fig-gshare"></div></div>
+    <div class="fig"><h4>Most trunk updates are rounded away</h4><p class="cap">Share of encoder parameters with a nonzero gradient that did not change in the optimizer step (pure-bf16 weights and Adam states).</p><div id="fig-swallow"></div></div>
+    <div class="fig"><h4>Decoder blocks: the same</h4><p class="cap">bf16-swallowed share in the decoder's residual blocks.</p><div id="fig-swallow-dec"></div></div>
+    <div class="fig"><h4>The LoRAs become more prompt-specific…</h4><p class="cap">dyn_ratio: share of ‖ΔW‖² that varies between rows (0 = one LoRA for all).</p><div id="fig-dyn"></div></div>
+    <div class="fig"><h4>…and less alike</h4><p class="cap">Mean cosine between two rows' ΔW, different categories.</p><div id="fig-cos"></div></div>
+    <div class="fig"><h4>The condition z does not collapse</h4><p class="cap">Between-row spread of z (var / ‖mean‖²). The input summary sits at 0.28.</p><div id="fig-zspread"></div></div>
+    <div class="fig"><h4>Per-row part of B vs its shared part</h4><p class="cap">‖per-row part‖ / ‖shared part‖ of the B head output.</p><div id="fig-bdyn"></div></div>
+    <div class="fig"><h4>The shared part is not in the bias</h4><p class="cap">Share of B's shared part carried by the bias (rest: head weights × mean decoder output).</p><div id="fig-bstatic"></div></div>
+    <div class="fig"><h4>Rows push z in different directions</h4><p class="cap">Share of the gradient reaching z that all 18 rows of an update share.</p><div id="fig-zgrad"></div></div>
+  </div>
+  <div class="means"><b>What this means:</b> nothing in the pipeline freezes. The per-row variation grows steadily over 2,667 updates while validation τ stops improving after about update 1,000. In snapshots at updates 50, 200, 700, 1333 and 2000, the own LoRA never beats a swapped or average one. The prompt-dependent part keeps growing without ever becoming useful.</div>
+  <div class="figs">
+    <div class="fig"><h4>Spread at every stage, end of training</h4><p class="cap">Between-row spread from the input summary to the A and B factors (log scale).</p><div id="fig-stages"></div></div>
+    <div class="fig"><h4>Gradient per parameter, end of training</h4><p class="cap">RMS gradient per element by component (log scale).</p><div id="fig-gradcomp"></div></div>
+  </div>
+</section>
+
+<section id="heads">
+  <div class="col">
+    <h2>The heads</h2>
+    <p>Almost all of the generator is two linear maps per module type, from a 256-wide vector to a rank-32 factor. Because the decoder output barely changes between rows, a head times the average decoder output is effectively one learned LoRA. With head biases alone, the drafter falls back to base τ (−0.19); the useful LoRA is in the head weights. That is why the no-input twin learns the same thing: it is a differently parameterized static LoRA, and the parameterization is what beats a plain rank-32 static LoRA.</p>
+  </div>
+  <div class="figs">
+    <div class="fig" id="probe-box"><h4>Probes on the heads and bf16</h4><p class="cap" id="probe-cap">fp32 generator and centred heads (head weights see only the per-row deviation). Validation τ and reading controls.</p><div id="fig-probes"></div></div>
+  </div>
+</section>
+
+<section id="size">
+  <div class="col">
+    <h2>Head sharing and size</h2>
+    <p>Shared heads (one per module type, layers told apart by an embedding) and per-module heads behave identically on every test, at a fifth of the size. Every generator we have, from 0.23B to 2.2B parameters and rank 32 to 512, fails the reading test in the same way. Higher rank makes the generated LoRAs more alike.</p>
+  </div>
+  <div class="tablewrap"><table id="tbl-runs"></table></div>
+</section>
+
+<section id="meaning">
+  <div class="col">
+    <h2>What it means</h2>
+    <ul class="tight">
+      <li><b>The generator's gain over a rank-32 static LoRA is a parameterization effect.</b> A twin that never sees a prompt gets the same τ. A rank-512 static LoRA still beats both by 0.02 τ.</li>
+      <li><b>The prompt summary has little to add.</b> The drafter already reads the prompt through its context, and only about 1% of a row's gradient is specific to that row.</li>
+      <li><b>With little to learn, the per-row channel memorizes.</b> It does so strongly at 4K, slightly at 24K, and gives a first small row-level effect at 100K, still too large in scale.</li>
+      <li><b>Gradients reach the trunk, but bf16 wastes most of its updates.</b> This is a real defect in how the generator is trained, separate from the reading question.</li>
+    </ul>
+    <h3>Next</h3>
+    <ul class="tight">
+      <li>A positive control: a task where the right LoRA provably depends on the prompt (for example thinking vs non-thinking responses cued by the system prompt). It tells "nothing to learn here" apart from "cannot learn".</li>
+      <li>Train the generator in fp32 (or bf16 with fp32 master weights) by default.</li>
+      <li>For speed on this drafter and data: higher-rank static LoRAs, as ABL24K already suggests.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="method">
+  <div class="col">
+    <h2>Method and limits</h2>
+    <ul class="tight">
+      <li>Drafter <code>z-lab/Qwen3-8B-DFlash-b16@9b41424b</code>, target Qwen3-8B. ABL24K settings: 24K mixed rows, 2 epochs (2,667 updates), KL + D-PACE, rank 32, coefficient 2, seed 42.</li>
+      <li>τ is the offline, greedy, teacher-forced accepted length per block (category mean), on 500 validation and 500 test rows; 200 rows for rank ≥ 128 and the 4K run. Δτ is paired with a 95% bootstrap CI over rows.</li>
+      <li>Controls apply each variant to the same row, batch and anchors. Dense variants apply ΔW exactly (A = I, B = ΔW / s) and are compared against the row's own LoRA through the same path.</li>
+      <li>One seed per arm. No serving measurement.</li>
+      <li>Report: <code>reporting/dflash/GENDIAG.md</code>. Code: <code>scripts/dflash_port/gendiag/</code>, <code>src/speculators/generator/diagnostics.py</code>.</li>
+    </ul>
+  </div>
+</section>

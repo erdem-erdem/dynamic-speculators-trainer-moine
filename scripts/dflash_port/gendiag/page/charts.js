@@ -131,7 +131,7 @@
     const f = frame(container, Object.assign({}, opts, { height: H, margin: { l: opts.left || 150, r: 18, t: 10, b: 34 } }));
     const { svg, m, iw, ih } = f;
     const all = [];
-    opts.rows.forEach((r) => { if (r.lo !== undefined) { all.push(r.lo, r.hi); } all.push(r.value); });
+    opts.rows.forEach((r) => { if (r.value === undefined || r.value === null) return; if (r.lo !== undefined) { all.push(r.lo, r.hi); } all.push(r.value); });
     let lo = opts.xmin !== undefined ? opts.xmin : Math.min(0, ...all);
     let hi = opts.xmax !== undefined ? opts.xmax : Math.max(0, ...all);
     const p = (hi - lo) * 0.05; lo -= p; hi += p;

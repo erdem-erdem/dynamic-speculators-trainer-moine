@@ -9,7 +9,7 @@
   - end with a visual page.
 - **Plan:** [experiment_suggestions/collapse_diagnostics_plan_2026-11-16.md](experiment_suggestions/collapse_diagnostics_plan_2026-11-16.md). It adapts the "generator that won't read" controls of an external KV-cache LoRA-generator study (zeroKV).
 - **Status, resume steps and run list:** `dflash_port/GENDIAG_STATUS.md`. **Log:** `dflash_port/RUNLOG.md` (2026-11-16 / 17).
-- **Results page:** *pending*.
+- **Results page:** https://claude.ai/artifact/FNQ2xY7YWm7KBJUJ9VJEUo ("Inside the LoRA Generator"; private until shared; rebuilt by `scripts/dflash_port/gendiag/build_page.py`).
 
 ## TL;DR
 
