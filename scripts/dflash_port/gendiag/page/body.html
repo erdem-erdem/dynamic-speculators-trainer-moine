@@ -122,6 +122,7 @@
     <ul class="tight">
       <li>A positive control: a task where the right LoRA provably depends on the prompt (for example thinking vs non-thinking responses cued by the system prompt). It tells "nothing to learn here" apart from "cannot learn".</li>
       <li>fp32 alone does not help; keep it in mind only together with a task that has a per-prompt signal.</li>
+      <li>Freeing the heads for per-row variation (centred heads) makes the LoRAs very prompt-specific (cosine 0.51) without any gain. More dynamism is not the missing ingredient.</li>
       <li>For speed on this drafter and data: higher-rank static LoRAs, as ABL24K already suggests.</li>
     </ul>
   </div>

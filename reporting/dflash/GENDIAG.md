@@ -47,7 +47,7 @@ Measurements first; interpretation is marked. τ = offline teacher-forced accept
    - 95–99.5% of generator parameters are head weights.
    - **The shared part of every factor lives in the head weights, not the biases.** Biases alone give base τ (−0.19). At the end, the B head's shared part is 30.4 (norm) against a bias norm of 5.6.
    - *Interpretation: the heads act as a large static LoRA parameterization (rank-32 factors produced by a 256-wide linear map of a nearly constant vector). This is the "generator trains like a high-LR static LoRA" effect seen in ABL24K, measured here directly.*
-   - Centred-head probe (static part forced into the biases): *pending*.
+   - **Centred-head probe:** with the shared part forced into the biases, the LoRAs become strongly prompt-specific (dyn_ratio 0.37, cosine 0.51), and τ is equal or lower (test −0.015 vs pt256).
 7. **Shared vs per-module heads.** Same behaviour on every test: same τ (per-module − shared +0.001 val, +0.010 test, n.s.), same reading controls, same twins, same dynamics. The per-module trunk receives a larger gradient share (0.76 vs 0.54).
 8. **Size.**
    - Existing generators of 0.23–2.2B and ranks 32–512 all show own ≈ swap ≈ average on validation.
@@ -75,8 +75,9 @@ Same recipe as ABL24K, trained with `GENDIAG_DIR` set (observation only). The in
 | pm256-twin | pm256 with a constant input | 1.11B | 7.4219 | 7.4638 |
 | pt256-fp32 | pt256 with an fp32 generator (params, grads, Adam states) | 0.23B | 7.4157 | 7.4588 |
 | pm256-fp32 | pm256 with an fp32 generator | 1.11B | 7.4154 | 7.4478 |
-| pt256-fp32-centred | fp32 + centred heads (`head_centering: true`) | | *pending* | |
-| pt64 / pm64 / pt1024 | decoder 64 / 64 / 1024 | 0.06B / 0.28B / 0.9B | *pending* | |
+| pt256-fp32-centred | fp32 + centred heads (`head_centering: true`) | 0.23B | 7.4188 | 7.4466 |
+| pm64 | per-module heads, decoder 64 | 0.29B | 7.4242 | 7.4676 |
+| pt64 / pt1024 | shared heads, decoder 64 / 1024 | 0.06B / 0.9B | *pending* | |
 
 References (ABL24K, 2 epochs): static r32 7.398 / 7.436; static r512 7.441 / 7.482.
 
@@ -218,7 +219,10 @@ Between-row spread is var / ‖mean‖². Gradient share at the end (32 training
 | shared heads | −0.006 [−0.018, +0.004] | −0.003 [−0.013, +0.007] |
 | per-module | −0.008 [−0.019, +0.003] | −0.024 [−0.036, −0.012] |
 
-Centred heads: *pending.*
+**Centred heads** (fp32; the head weights see only the per-row deviation of the decoder output, so the shared part must sit in the biases):
+- τ val 7.4188 / test 7.4466. vs bf16 pt256: −0.003 [−0.016, +0.009] / **−0.015** [−0.027, −0.003]. vs pt256-fp32: +0.003 / −0.012 [−0.024, +0.000].
+- Its LoRAs are by far the most prompt-specific: dyn_ratio 0.365, cross-row cosine 0.51 (pt256: 0.107 / 0.87).
+- *Interpretation: separating the shared part into the biases does free the head weights for per-row variation, and the generator uses that freedom. The variation still does not help; it costs τ on test.*
 
 ### 6. Size and head sharing
 

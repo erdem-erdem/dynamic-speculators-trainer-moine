@@ -52,13 +52,13 @@ Outputs:
 | 0 | pm256 | per-module heads, decoder 256, 1.1B | done: val 7.4233 / test 7.4716 (= ABL24K pm256) |
 | 0 | pm256-twin | no-input twin of pm256 | done: val 7.4219 / test 7.4638 (= pm256) |
 | 0 | pm256-fp32 | pm256, fp32 generator | done: val 7.4154 / test 7.4478 |
-| 0 | pm64 | per-module, decoder 64 (≈0.28B) | running (12:05) |
-| 0 | pt64 | shared, decoder 64 (≈0.06B) | queued |
+| 0 | pm64 | per-module, decoder 64 (0.29B) | done: val 7.4242 / test 7.4676 |
+| 0 | pt64 | shared, decoder 64 (≈0.06B) | running (14:20) |
 | 1 | pt256 | shared heads, decoder 256, 0.23B | done: val 7.4221 / test 7.4619 (= ABL24K pt256) |
 | 1 | pt256-twin | no-input twin of pt256 | done: val 7.4220 / test 7.4645 (= pt256) |
 | 1 | pt256-fp32 | pt256, fp32 generator | done: val 7.4157 / test 7.4588 |
-| 1 | pt256-fp32-centred | fp32 + centred heads | running (12:05) |
-| 1 | pt1024 | shared, decoder 1024 (≈0.9B) | queued |
+| 1 | pt256-fp32-centred | fp32 + centred heads | done: val 7.4188 / test 7.4466 |
+| 1 | pt1024 | shared, decoder 1024 (≈0.9B) | running (14:20) |
 
 Each run takes ≈2.7 h with evaluation. Expected end of lanes ≈ 18:30 UTC (2026-11-17); analyses ≈ 19:30; report and page ≈ 20:30.
 
