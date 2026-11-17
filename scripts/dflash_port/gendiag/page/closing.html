@@ -2,7 +2,7 @@
   <div class="col">
     <h2>Status</h2>
     <ul class="tight">
-      <li><b>Done:</b> 10 instrumented 24K trainings: 2 reruns of ABL24K (reproduced exactly), 2 no-input twins, 2 fp32, 1 centred-head, 3 sizes. Reading controls on 11 generators (4K–100K data, 0.07–2.2B parameters, rank 32–512), on validation and on training rows. Split-half gradient analysis on 11 points. Probes during training and at 5 snapshots per run.</li>
+      <li><b>Done (2026-11-17):</b> 10 instrumented 24K trainings: 2 reruns of ABL24K (reproduced exactly), 2 no-input twins, 2 fp32, 1 centred-head, 3 sizes. Reading controls on 11 generators (4K–100K data, 0.07–2.2B parameters, rank 32–512), on validation and on training rows. Split-half gradient analysis on 11 points. Probes during training and at 5 snapshots per run.</li>
       <li><b>Not done:</b> a positive control (a task where per-prompt adaptation provably helps), the per-row oracle LoRA (how much a LoRA fitted to one prompt could gain on unseen tokens), seeds, and serving measurements.</li>
       <li><b>Evidence quality:</b> one seed per arm; paired CIs of about ±0.010 τ on 500 rows; offline teacher-forced τ.</li>
     </ul>
@@ -20,7 +20,7 @@
       <li>The per-row variation is alive at every stage and grows during training, while validation τ stops improving after about update 1,000.</li>
       <li>The trunk starts with zero gradient and ends with most of it, but bf16 rounds 73–92% of its updates away. fp32 removes the rounding and does not raise τ.</li>
       <li>The shared LoRA lives in the head weights (head × average decoder output), not in the biases.</li>
-      <li>Forcing the heads to carry only per-row variation makes the LoRAs very prompt-specific and τ slightly worse.</li>
+      <li>Forcing the heads to carry only per-row variation (centred heads) makes the LoRAs very prompt-specific. The generator then does read its prompt a little (own beats a same-category swap by 0.011 τ), but total τ is slightly worse than the plain generator's.</li>
       <li>66M to 2.2B parameters and shared or per-module heads change none of this. The largest shared-head generator is slightly worse on test.</li>
     </ol>
   </div>
@@ -58,7 +58,7 @@
     <div><b>2. The learnable signal is tiny and noisy</b>About 1% of a row's gradient is reproducible and row-specific. A channel trained on a signal that is 99% noise fits that noise, which is the memorization seen at 4K.</div>
     <div><b>3. The shared shortcut is easier</b>Head weights times a nearly constant decoder output form one big static LoRA. It gets almost all of the early gradient (zero-initialised heads), and nothing in the loss rewards using the prompt instead.</div>
     <div><b>4. Wrong granularity</b>One LoRA per prompt is fixed for hundreds of blocks. The errors that remain change from block to block, so a per-prompt correction cannot follow them.</div>
-    <div><b>5. Not capacity or precision</b>Size (66M–2.2B), head sharing, rank (32–512), fp32 and centring all fail the same way. The limit is the task and the signal, not the network.</div>
+    <div><b>5. Not capacity or precision</b>Size (66M–2.2B), head sharing and rank (32–512) fail the same way. fp32 and centring unlock a little reading, but no net gain. The limit is the task and the signal, not the network.</div>
   </div>
 </section>
 

@@ -1,6 +1,6 @@
 # GENDIAG: what happens inside the LoRA generator
 
-- **Status:** in progress (2026-11-17). Training probes are still running; sections marked *pending* are filled when they finish. One seed per arm.
+- **Status:** done (2026-11-17 18:40). 10 instrumented trainings plus analyses of 11 earlier checkpoints. One seed per arm.
 - **Requested by the user (2026-11-16):**
   - analyse what happens inside the generator during training: does it learn per-prompt adaptation, do gradients die, does it collapse;
   - compare shared and per-module heads;
@@ -9,7 +9,7 @@
   - end with a visual page.
 - **Plan:** [experiment_suggestions/collapse_diagnostics_plan_2026-11-16.md](experiment_suggestions/collapse_diagnostics_plan_2026-11-16.md). It adapts the "generator that won't read" controls of an external KV-cache LoRA-generator study (zeroKV).
 - **Status, resume steps and run list:** `dflash_port/GENDIAG_STATUS.md`. **Log:** `dflash_port/RUNLOG.md` (2026-11-16 / 17).
-- **Results page:** https://claude.ai/artifact/FNQ2xY7YWm7KBJUJ9VJEUo ("Inside the LoRA Generator"; private until shared; rebuilt by `scripts/dflash_port/gendiag/build_page.py`).
+- **Results page (with diagrams of every variant, causes and recommendations):** https://claude.ai/artifact/FNQ2xY7YWm7KBJUJ9VJEUo ("Inside the LoRA Generator"; private until shared; rebuilt by `scripts/dflash_port/gendiag/build_page.py`).
 
 ## TL;DR
 
@@ -22,6 +22,7 @@ Measurements first; interpretation is marked. τ = offline teacher-forced accept
      - the decoder fed the average input: −0.000 / +0.001.
    - **A twin trained with no input at all** (same parameterization, constant input) matches them: twin − generator on test +0.003 [−0.008, +0.013] (shared heads). The per-module twin is likewise n.s.
    - The twins beat static r32 by the same +0.024 τ as the generators. *Interpretation: the generator's whole gain over static r32 comes from how it parameterizes one fixed LoRA, not from per-prompt adaptation.* Static r512 still beats both by +0.020 τ.
+   - **Only when the shared route is weakened does some reading appear.** Centred heads: own beats a same-category swap by +0.011 [+0.003, +0.019] and the average LoRA by +0.020. Shared-head fp32: own beats the average LoRA by +0.012. Neither is better in total τ than the plain bf16 generator (centred −0.015 on test), so the reading only offsets what the shared part loses.
 2. **The per-row part is memorization at small data, and neutral or over-scaled at large data.**
 
    | Generator | Validation: own − average LoRA | Training rows: own − average LoRA |
@@ -52,7 +53,7 @@ Measurements first; interpretation is marked. τ = offline teacher-forced accept
 8. **Size.**
    - Existing generators of 0.23–2.2B and ranks 32–512 all show own ≈ swap ≈ average on validation.
    - Higher-rank generators are more constant (r512: cross-row cosine 0.98).
-   - Size sweep (0.06B / 0.28B / 0.9B): *pending*.
+   - **Size sweep:** pt64 66M (− pt256: +0.002 val / −0.003 test), pm64 0.29B (+0.002 / +0.006), pt1024 0.89B (−0.000 / **−0.021** [−0.034, −0.007]). None reads its prompt (own − same-category swap within ±0.005).
 
 ## Setup
 
@@ -77,7 +78,8 @@ Same recipe as ABL24K, trained with `GENDIAG_DIR` set (observation only). The in
 | pm256-fp32 | pm256 with an fp32 generator | 1.11B | 7.4154 | 7.4478 |
 | pt256-fp32-centred | fp32 + centred heads (`head_centering: true`) | 0.23B | 7.4188 | 7.4466 |
 | pm64 | per-module heads, decoder 64 | 0.29B | 7.4242 | 7.4676 |
-| pt64 / pt1024 | shared heads, decoder 64 / 1024 | 0.06B / 0.9B | *pending* | |
+| pt64 | shared heads, decoder 64 | 66M | 7.4242 | 7.4587 |
+| pt1024 | shared heads, decoder 1024 | 0.89B | 7.4217 | 7.4411 |
 
 References (ABL24K, 2 epochs): static r32 7.398 / 7.436; static r512 7.441 / 7.482.
 
@@ -134,6 +136,14 @@ Validation, Δτ vs own (negative = the control is worse):
 | ABL24K shared, r128 (200) | −0.001 | −0.007 | +0.003 | +0.005 | −0.006 | −0.166 | +0.007 | −0.005 |
 | ABL24K shared, r512 (200) | +0.001 | +0.006 | +0.004 | +0.002 | +0.005 | −0.122 | +0.006 | +0.001 |
 | ABL24K hybrid, r512 (200) | +0.006 | +0.004 | +0.005 | −0.001 | +0.010 | −0.055 | +0.005 | +0.008 |
+| gendiag pt256-fp32 (500) | −0.002 | −0.011 | **−0.012** [−0.021, −0.002] | | −0.005 | −0.180 | −0.002 | −0.032 |
+| gendiag pm256-fp32 (500) | +0.001 | −0.011 | −0.001 | | +0.006 | −0.160 | **+0.010** [+0.003, +0.017] | −0.039 |
+| gendiag pt256-fp32-centred (500) | **−0.011** [−0.019, −0.003] | −0.062 | **−0.020** [−0.032, −0.008] | | −0.136 | −0.152 | −0.004 | −0.136 |
+| gendiag pm64, 0.29B (500) | −0.003 | −0.012 | +0.007 | | +0.001 | −0.188 | +0.004 | −0.014 |
+| gendiag pt64, 66M (500) | −0.001 | −0.005 | −0.001 | | +0.001 | −0.192 | −0.000 | −0.016 |
+| gendiag pt1024, 0.89B (500) | −0.005 | −0.029 | −0.004 | | −0.010 | −0.193 | +0.002 | −0.041 |
+
+(For centred heads, z̄ gives the bias-only factors by construction, hence −0.136.) Direction test, own − same-category donor (× 10⁻³): fp32 +2.4 ± 1.7 (both), centred +3.2 ± 1.5, pm64 +1.1 ± 1.0, pt64 +0.7 ± 0.5, pt1024 +1.2 ± 0.9; reproducible row-specific gradient 1.2–1.5% in all.
 
 Training rows (200), Δτ vs own:
 
@@ -226,7 +236,15 @@ Between-row spread is var / ‖mean‖². Gradient share at the end (32 training
 
 ### 6. Size and head sharing
 
-*Pending (pt64, pm64, pt1024).*
+| Run | Params | val τ | test τ | test Δτ vs pt256 | own − same-cat. swap | dyn_ratio |
+|---|---|---|---|---|---|---|
+| pt64 (shared, decoder 64) | 66M | 7.4242 | 7.4587 | −0.003 [−0.015, +0.009] | +0.001 | 0.061 |
+| pt256 (shared, decoder 256) | 0.23B | 7.4221 | 7.4619 | ref. | +0.002 | 0.107 |
+| pt1024 (shared, decoder 1024) | 0.89B | 7.4217 | 7.4411 | **−0.021** [−0.034, −0.007] | +0.005 | 0.127 |
+| pm64 (per-module, decoder 64) | 0.29B | 7.4242 | 7.4676 | +0.006 [−0.005, +0.017] | +0.003 | 0.055 |
+| pm256 (per-module, decoder 256) | 1.11B | 7.4233 | 7.4716 | +0.010 [−0.001, +0.022] | −0.001 | 0.081 |
+
+Larger heads give more prompt-specific LoRAs (dyn_ratio 0.06 → 0.13) and no gain; the largest is worse on test.
 
 ## Interpretation and open questions
 
@@ -237,8 +255,7 @@ Interpretation, not measured directly:
 - **Collapse.** Unlike zeroKV (memories equal to 10⁻⁶), the generator's per-row variation is alive at every stage. It is category-structured (η² ≈ 0.7, 4 principal directions), small relative to the shared part, and not useful.
 
 Open:
-- does fp32 or centring change usefulness;
-- whether size matters beyond 0.23–2.2B;
+- does a per-row oracle LoRA (fitted on half a response) have headroom on unseen tokens at all;
 - a positive control (the plan's ladder F0–F2): a task where per-prompt adaptation provably helps, to separate "nothing to learn here" from "cannot learn".
 
 ## Limits

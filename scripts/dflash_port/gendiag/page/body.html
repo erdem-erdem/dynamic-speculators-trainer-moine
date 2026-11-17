@@ -45,7 +45,7 @@
   <div class="figs">
     <div class="fig" style="grid-column: 1 / -1"><h4>The row's own LoRA against two prompt-free substitutes</h4><p class="cap">Positive means the row's own prompt helped. Validation rows; 95% CI.</p><div id="fig-ctrl-summary"></div></div>
   </div>
-  <div class="means"><b>What this means:</b> at 24K data the row's own LoRA is no better than the LoRA made for another row of the same category, or than one average LoRA used for every row. The 100K generator is the only one with a small row-level edge (0.012 τ). The 4K generator is worse with its own LoRA than with the average one, by 0.10 τ.</div>
+  <div class="means"><b>What this means:</b> at 24K data the row's own LoRA is no better than the LoRA made for another row of the same category, or than one average LoRA used for every row. Three generators show some reading. The 100K one beats a same-category swap by 0.012 τ. The centred-head one beats it by 0.011, and the fp32 one beats the average LoRA by 0.012. None of them ends up better in total than the plain generator's single average LoRA. The 4K generator is worse with its own LoRA than with the average one, by 0.10 τ.</div>
   <div class="figs">
     <div class="fig"><h4>The decisive control: a generator that never sees a prompt</h4><p class="cap">Same architecture and training, input replaced by a constant. Test τ, 500 rows.</p><div id="fig-twin"></div></div>
     <div class="fig"><h4>On the rows it trained on, the 4K generator does use its own LoRA</h4><p class="cap">Own − average LoRA, Δτ; training rows vs validation rows.</p><div id="fig-memo"></div></div>

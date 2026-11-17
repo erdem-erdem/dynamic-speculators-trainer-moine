@@ -2,6 +2,16 @@
 
 *2026-11-10. Drafter `z-lab/Qwen3-8B-DFlash-b16`, target Qwen3-8B. Every run trained on the same 4K pool (≈ 1,100 rows per category: math, code, stem, chat) for 1,500 updates, ≈ 6.75 epochs, one seed. Per-experiment details are in this folder's other reports.*
 
+## Update: GENDIAG, inside the generator (2026-11-17, [GENDIAG.md](GENDIAG.md))
+
+24K, 2 epochs, 10 instrumented trainings plus reading controls on 11 generators. Page: https://claude.ai/artifact/FNQ2xY7YWm7KBJUJ9VJEUo
+
+- **No prompt reading.** A row's own LoRA ≈ a same-category row's ≈ one average LoRA (24K shared heads: −0.002 / +0.002 τ). A **twin trained with no input** matches the generators (test +0.003, n.s.). Their gain over static r32 is the head parameterization.
+- **Memorization at small data.** 4K: on validation the average LoRA beats own by 0.10 τ; on training rows own wins by 0.22.
+- **Little to learn.** ≈ 1% of a row's gradient is reproducible and row-specific.
+- **Gradients.** The trunk starts at 0 and ends with most of the gradient; bf16 swallows 73–92% of its updates, but **fp32 does not help**.
+- **Probes and sizes.** Centred heads and fp32 read a little (own beats swap / average by ≈ 0.011–0.012) but gain nothing net. Size 66M–2.2B and shared vs per-module heads: no change; 0.89B is worse on test.
+
 ## Update: 100K, static r512 vs generator r64, 3 epochs (2026-11-14, [MIX100K.md](MIX100K.md))
 
 100,000 mixed rows (25K per category), 3 epochs (16,667 updates), KL for both, same eval rows as every 24K run. One seed.

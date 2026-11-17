@@ -1,6 +1,6 @@
 # GENDIAG: status and resume checkpoint
 
-> Living file. If the box was reset, start here. Last update: 2026-11-17 07:30 UTC (resumed after the 2026-11-16 ≈14:40 restart; twins restarted from scratch with W&B; git push blocked by a 403 token).
+> **GENDIAG done (2026-11-17 18:45).** Report `reporting/dflash/GENDIAG.md`; page https://claude.ai/artifact/FNQ2xY7YWm7KBJUJ9VJEUo. Nothing is running. Commits are local (GitHub token lacks write access: 403).
 
 ## What this is
 
