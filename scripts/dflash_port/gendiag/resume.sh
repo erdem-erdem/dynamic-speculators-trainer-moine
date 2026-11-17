@@ -18,7 +18,7 @@ pending() { for n in "$@"; do done_run "$n" || echo "$n"; done; }
 echo "GPU0 pending: $(pending "${GPU0[@]}" | tr '\n' ' ')"
 echo "GPU1 pending: $(pending "${GPU1[@]}" | tr '\n' ' ')"
 for q in 0 1; do grep -q "QUEUE GPU$q DONE" $L/queue_existing_gpu$q.log 2>/dev/null && echo "existing-checkpoint queue GPU$q: done" || echo "existing-checkpoint queue GPU$q: pending"; done
-running=$(pgrep -af "run_matri[x].py|gendiag/lane_queu[e]|queue_existin[g]|queue_snapshot[s]" | wc -l)
+running=$(pgrep -af "run_matri[x].py|gendiag/lane_queu[e]|queue_existin[g]|queue_snapshot[s]|queue_gap[s]" | wc -l)
 echo "processes already running: $running"
 [ "${1:-}" = "--go" ] || { echo "(dry run; pass --go to relaunch)"; exit 0; }
 [ "$running" -gt 0 ] && { echo "refusing: GENDIAG processes are still running"; exit 1; }
@@ -32,6 +32,8 @@ for q in 0 1; do
   grep -q "QUEUE GPU$q DONE" $L/queue_existing_gpu$q.log 2>/dev/null || \
     setsid nohup scripts/dflash_port/gendiag/queue_existing_gpu$q.sh >> $L/queue_existing_gpu$q.log 2>&1 < /dev/null &
 done
+grep -q "GAPS QUEUE DONE" $L/queue_gaps.log 2>/dev/null || \
+  setsid nohup scripts/dflash_port/gendiag/queue_gaps.sh 1 >> $L/queue_gaps.log 2>&1 < /dev/null &
 setsid nohup scripts/dflash_port/gendiag/queue_snapshots.sh 0 "${GPU0[@]}" >> $L/queue_snapshots_gpu0.log 2>&1 < /dev/null &
 setsid nohup scripts/dflash_port/gendiag/queue_snapshots.sh 1 "${GPU1[@]}" >> $L/queue_snapshots_gpu1.log 2>&1 < /dev/null &
 echo "relaunched; logs in $L"
