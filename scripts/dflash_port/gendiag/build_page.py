@@ -110,6 +110,8 @@ def main(argv=None):
     template = (HERE / "page" / "template.html").read_text()
     charts = (HERE / "page" / "charts.js").read_text()
     body = (HERE / "page" / "body.html").read_text()
+    body = body.replace("<!--VARIANTS-->", (HERE / "page" / "variants.html").read_text())
+    body = body.replace("<!--CLOSING-->", (HERE / "page" / "closing.html").read_text())
     render = (HERE / "page" / "render.js").read_text()
     html = template.replace("/*BODY*/", body).replace("/*RENDER*/", render).replace("/*CHARTS*/", charts).replace(
         "/*DATA*/", "const D = " + json.dumps(data, separators=(",", ":"), default=float) + ";")

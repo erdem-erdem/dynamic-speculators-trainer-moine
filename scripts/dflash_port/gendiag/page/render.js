@@ -209,7 +209,7 @@
     pm256: "per-module 1.1B", pm256_twin: "per-module, no input",
     pt256_fp32: "shared heads, fp32", pm256_fp32: "per-module, fp32",
     pt256_fp32_centred: "shared, fp32, centred heads",
-    pt64: "shared, decoder 64", pt1024: "shared, decoder 1024", pm64: "per-module, decoder 64",
+    pt64: "shared heads, decoder 64", pt1024: "shared heads, decoder 1024", pm64: "per-module, decoder 64",
   };
   const RR = D.results ? (D.results.runs || {}) : {};
   function vsRows(keys, split) {
@@ -256,5 +256,12 @@
       return `<tr><td>${NAMES[k] || k}</td><td>${v.trainable_parameters ? (+v.trainable_parameters / 1e6).toFixed(0) + "M" : "–"}</td><td>${val}</td><td>${test}</td><td>${vr ? `${f3(vr.delta)} [${f3(vr.ci[0])}, ${f3(vr.ci[1])}]` : "ref."}</td><td>${sw ? f3(-sw.delta) : "–"}</td><td>${mn ? f3(-mn.delta) : "–"}</td><td>${sim.dyn_ratio !== undefined ? sim.dyn_ratio.toFixed(3) : "–"}</td></tr>`;
     }).join("");
     $("tbl-runs").innerHTML = `<thead><tr><th>run</th><th>params</th><th>val τ</th><th>test τ</th><th>test Δτ vs static r32</th><th>own − same-cat. swap</th><th>own − average</th><th>dyn_ratio</th></tr></thead><tbody>${body}</tbody>`;
+  }
+
+  if ($("fig-size")) {
+    const P = (k) => RR[k] && RR[k].trainable_parameters ? ` (${(+RR[k].trainable_parameters / 1e6 >= 1000 ? (RR[k].trainable_parameters / 1e9).toFixed(2) + "B" : (+RR[k].trainable_parameters / 1e6).toFixed(0) + "M")})` : "";
+    const keys = ["static_r32", "static_r512", "pt64", "pt256", "pt1024", "pm64", "pm256"];
+    const rows = vsRows(keys, "test").map((r, i) => Object.assign(r, { label: r.label + P(keys.filter((k) => RR[k] && RR[k].test)[i]) }));
+    ciChart($("fig-size"), { rows, left: 240, xlabel: "test Δτ vs static rank-32 LoRA", digits: 3, valuename: "Δτ vs static r32" });
   }
 })();

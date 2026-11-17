@@ -3,7 +3,7 @@
   <h1>Inside the LoRA Generator</h1>
   <p class="lede">We trained the prompt-conditioned LoRA generator with probes attached and then tested whether its LoRAs depend on the prompt. They do vary by prompt, but that variation buys nothing. A copy of the generator that never sees a prompt scores exactly the same.</p>
   <nav class="toc" aria-label="Sections">
-    <a href="#verdict">Answers</a><a href="#anatomy">How it is built</a><a href="#reading">Does it read the prompt?</a><a href="#signal">Is there anything to read?</a><a href="#training">During training</a><a href="#heads">The heads</a><a href="#size">Sharing and size</a><a href="#meaning">What it means</a><a href="#method">Method</a>
+    <a href="#verdict">Answers</a><a href="#anatomy">How it is built</a><a href="#variants">What we tried</a><a href="#reading">Does it read the prompt?</a><a href="#signal">Is there anything to read?</a><a href="#training">During training</a><a href="#heads">The heads</a><a href="#size">Sharing and size</a><a href="#status">Status</a><a href="#why">Why</a><a href="#recommend">Recommendations</a><a href="#future">Future paths</a><a href="#method">Method</a>
   </nav>
 </header>
 
@@ -14,7 +14,7 @@
     <div class="verdict"><div class="q">Do gradients die?</div><span class="chip part">No, but most are rounded away</span><div class="a">The trunk gets 0 at the start and 54–76% of the gradient by the end. bf16 rounding drops 73–92% of its updates, yet an fp32 generator does no better.</div></div>
     <div class="verdict"><div class="q">Does it collapse?</div><span class="chip part">Not in that sense</span><div class="a">Per-row variation survives every stage and grows during training. It is category-shaped, small next to the shared part, and useless.</div></div>
     <div class="verdict"><div class="q">Shared vs per-module heads?</div><span class="chip yes">Same</span><div class="a">Same τ, same controls, same twin result, same dynamics. The per-module version is 5× larger.</div></div>
-    <div class="verdict"><div class="q">Does size change it?</div><span class="chip no" id="chip-size">No</span><div class="a" id="verdict-size">0.23B to 2.2B, rank 32 to 512: own ≈ swap ≈ average everywhere. Higher rank makes the LoRAs more constant.</div></div>
+    <div class="verdict"><div class="q">Does size change it?</div><span class="chip no" id="chip-size">No</span><div class="a" id="verdict-size">66M to 2.2B, rank 32 to 512: own ≈ swap ≈ average everywhere. The 66M generator matches the 0.23B and 1.1B ones; the 0.89B one is slightly worse.</div></div>
     <div class="verdict"><div class="q">Do the huge output heads hurt?</div><span class="chip part">They reshape it</span><div class="a">95–99.5% of parameters are head weights. They hold the shared LoRA, which the biases alone do not.</div></div>
   </div>
 </section>
@@ -34,6 +34,8 @@
   </div>
   <div class="figs"><div class="fig"><h4>Where the parameters are</h4><p class="cap">Share of each generator's parameters. Hover for counts.</p><div id="fig-params"></div></div></div>
 </section>
+
+<!--VARIANTS-->
 
 <section id="reading">
   <div class="col">
@@ -104,29 +106,15 @@
 <section id="size">
   <div class="col">
     <h2>Head sharing and size</h2>
-    <p>Shared heads (one per module type, layers told apart by an embedding) and per-module heads behave identically on every test, at a fifth of the size. Every generator we have, from 0.23B to 2.2B parameters and rank 32 to 512, fails the reading test in the same way. Higher rank makes the generated LoRAs more alike.</p>
+    <p>Shared heads (one per module type, layers told apart by an embedding) and per-module heads behave the same on every test, at a fifth of the size. Widening the decoder from 64 to 1024 grows the heads from 66M to 0.89B parameters and changes nothing, except that the largest one is slightly worse on test. Every generator, from 66M to 2.2B and from rank 32 to 512, fails the reading test in the same way.</p>
+  </div>
+  <div class="figs">
+    <div class="fig"><h4>Size and head sharing vs the static LoRAs</h4><p class="cap">Test Δτ vs the rank-32 static LoRA; 95% CI. Parameters in the label.</p><div id="fig-size"></div></div>
   </div>
   <div class="tablewrap"><table id="tbl-runs"></table></div>
 </section>
 
-<section id="meaning">
-  <div class="col">
-    <h2>What it means</h2>
-    <ul class="tight">
-      <li><b>The generator's gain over a rank-32 static LoRA is a parameterization effect.</b> A twin that never sees a prompt gets the same τ. A rank-512 static LoRA still beats both by 0.02 τ.</li>
-      <li><b>The prompt summary has little to add.</b> The drafter already reads the prompt through its context, and only about 1% of a row's gradient is specific to that row.</li>
-      <li><b>With little to learn, the per-row channel memorizes.</b> It does so strongly at 4K, slightly at 24K, and gives a first small row-level effect at 100K, still too large in scale.</li>
-      <li><b>Gradients reach the trunk, but bf16 rounds most of its updates away.</b> Training in fp32 fixes that: the condition then varies 2–5× more between prompts, but τ is equal or lower (per-module −0.024). Precision is not the bottleneck.</li>
-    </ul>
-    <h3>Next</h3>
-    <ul class="tight">
-      <li>A positive control: a task where the right LoRA provably depends on the prompt (for example thinking vs non-thinking responses cued by the system prompt). It tells "nothing to learn here" apart from "cannot learn".</li>
-      <li>fp32 alone does not help; keep it in mind only together with a task that has a per-prompt signal.</li>
-      <li>Freeing the heads for per-row variation (centred heads) makes the LoRAs very prompt-specific (cosine 0.51) without any gain. More dynamism is not the missing ingredient.</li>
-      <li>For speed on this drafter and data: higher-rank static LoRAs, as ABL24K already suggests.</li>
-    </ul>
-  </div>
-</section>
+<!--CLOSING-->
 
 <section id="method">
   <div class="col">
