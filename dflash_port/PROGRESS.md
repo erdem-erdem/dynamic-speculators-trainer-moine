@@ -36,6 +36,7 @@
   - The generators do not read their prompt (own ≈ same-category swap ≈ average LoRA), and a no-input twin matches them. Their gain over static r32 is the parameterization; static r512 still wins.
   - The per-row signal is ≈ 1% of the gradient. The 4K generator memorizes. bf16 rounds most trunk updates away, but fp32 does not help. Size, head sharing and centring change nothing net.
   - Next (recommendations): per-prompt oracle LoRA headroom; a positive-control task; static + gated residual with a swap margin; feedback-conditioned adaptation.
+- **Future direction (user 2026-11-18, not scheduled):** refresh the generated LoRA every X generated tokens from prompt + recent tokens: `reporting/dflash/experiment_suggestions/future_chunked_lora_refresh.md`. Only after a reading-verified generator win.
 - **GENDIAG (2026-11-16/17):** status, results so far and **resume after a reset** in `dflash_port/GENDIAG_STATUS.md` (`scripts/dflash_port/gendiag/resume.sh`).
 - **Collapse-diagnostics plan (2026-11-16, suggestions only, awaiting user decisions):** `reporting/dflash/experiment_suggestions/collapse_diagnostics_plan_2026-11-16.md`. Adapts the zeroKV "generator that won't read" method (reading controls, oracles, gradient budget, data-path spread) to our generator: same-category swap, average / mean-condition / bias-only patches, context-free twin, dynamic-part coefficient, per-row oracle LoRA on unseen response halves.
 - **Next:**
