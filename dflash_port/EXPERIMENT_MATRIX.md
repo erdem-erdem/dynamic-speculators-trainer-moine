@@ -21,6 +21,8 @@
 | 8 100K (user 2026-11-14) | static r512 vs generator r64 (shared heads, decoder 256), KL, 3 epochs on 100K | ✅ `examples/dflash-lora/mix100k/`, `matrices/mix100k_*.yaml` | ✅ done 2026-11-14 (`reporting/dflash/MIX100K.md`) |
 | 6 Evals | final eval suite, D6; P5 serving tok/s | ⬜ needs P5 serving port | — |
 
+| 9 New directions (user 2026-11-18) | new 6-domain dataset; P0 parity; small heads (T2L-S), cores B(I+g)A (full / diag / low-rank / joint), Mix-K; per-domain statics + transfer matrix; swap margin, condition dropout, reconstruction pretraining | ⬜ plan `reporting/dflash/experiment_suggestions/plan_new_directions_2026-11-18.md`; dataset being curated (`new_training_resources/`) | — |
+
 **Open items:**
 - **Round 6 (2026-11-09):** implemented: 200 evaluation rows, test and donor splits, one LoRA per row, per-row results, store push/fetch. Out-of-distribution offline set: code done (05d5ad7), being built. Store visibility: **public** (user).
 - **Flagged for later:**

@@ -5,6 +5,7 @@
 Porting the fork's LoRA generator from EAGLE-3 to DFlash. Start at `dflash_port/PROGRESS.md`. **GENDIAG (2026-11-16) in progress: `dflash_port/GENDIAG_STATUS.md` (resume steps).** It covers status
 and rules and links to `FINDINGS.md`, `GUIDE_CORRECTED.md`, `PLAN.md` and the detailed `notes/`.
 
+- **New directions (2026-11-18):** `reporting/dflash/experiment_suggestions/plan_new_directions_2026-11-18.md`. A new 6-domain prompt dataset is curated in `new_training_resources/` (its own README; that chat touches nothing else).
 - **To set up a GPU box and run** (environments, data, models, store fill, smoke, training, evaluation): `examples/dflash-lora/QUICKSTART.md`.
 - **Planned experiments and ablations, their order and status** (living document): `dflash_port/EXPERIMENT_MATRIX.md`.
 - **Per-experiment reports** (one Markdown file each, filled after runs): `reporting/dflash/`.
