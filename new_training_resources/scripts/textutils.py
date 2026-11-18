@@ -134,3 +134,28 @@ def count_tokens(texts: list[str], workers: int = 32) -> list[int]:
 
 def count_chat_tokens(messages: list[list[dict]], workers: int = 32) -> list[int]:
     return _par(_count_chat_chunk, messages, workers)
+
+
+# ------------------------------------------------------------------ script filter (replaces language ID, user 2026-11-18)
+# Removed scripts: CJK (+kana, fullwidth), Hangul, Arabic (+Persian/Urdu), Hebrew, Indic (Devanagari..Sinhala), Thai, Lao.
+REMOVED_SCRIPTS_RX = re.compile(
+    "[぀-ヿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ"   # CJK, kana
+    "가-힯ᄀ-ᇿ㄰-㆏"                              # Hangul
+    "؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿"   # Arabic
+    "֐-׿"                                                         # Hebrew
+    "ऀ-෿"                                                         # Indic
+    "฀-໿]")                                                       # Thai, Lao
+_GREEK_CYR = re.compile("[Ͱ-Ͽἀ-῿Ѐ-ԯ]")
+_LATIN = re.compile("[A-Za-zÀ-ɏḀ-ỿ]")
+
+
+def has_removed_script(s: str) -> bool:
+    return bool(REMOVED_SCRIPTS_RX.search(s or ""))
+
+
+def foreign_letter_share(s: str) -> float:
+    """Share of Greek/Cyrillic letters among Latin+Greek+Cyrillic letters (code blocks and math stripped)."""
+    t = _MATH.sub(" ", _CODE_BLOCK.sub(" ", s or ""))
+    g = len(_GREEK_CYR.findall(t))
+    lat = len(_LATIN.findall(t))
+    return g / (g + lat) if (g + lat) else 0.0

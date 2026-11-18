@@ -26,8 +26,8 @@ import pandas as pd  # noqa: E402
 
 from common import load_config, p, update_inventory, write_json  # noqa: E402
 from loaders import load_raw  # noqa: E402
-from textutils import (clean_text, count_tokens, english_conf, norm_key, snake,  # noqa: E402
-                       stable_hash)
+from textutils import (clean_text, count_tokens, foreign_letter_share, has_removed_script,  # noqa: E402
+                       norm_key, snake, stable_hash)
 
 import warnings  # noqa: E402
 warnings.filterwarnings("ignore", "This pattern is interpreted")
@@ -320,8 +320,8 @@ def build_lean_workbook(f: Funnel):
     d["_fkey"] = d.formal_statement.map(lambda s: norm_key(_THM_NAME.sub("theorem X", s)))
     d = f.log("exact dedup formal statement (name-normalized)", d.drop_duplicates("_fkey"))
     nl = d.natural_language_statement.fillna("").map(clean_text)
-    conf = english_conf(nl.tolist(), CFG["clean"]["lang_min_chars_for_lid"])
-    use_nl = (nl.str.len() > 0) & (nl.str.len() <= c["max_informal_chars"]) & ~(conf < CFG["clean"]["lang_min_conf"])
+    bad_script = nl.map(has_removed_script) | (nl.map(foreign_letter_share) > CFG["clean"]["max_foreign_letter_share"])
+    use_nl = (nl.str.len() > 0) & (nl.str.len() <= c["max_informal_chars"]) & ~bad_script
     print(f"    informal statement included: {use_nl.sum():,}")
     informal = [f"\nOriginal informal text (for reference): {s}\n" if u else "" for s, u in zip(nl, use_nl)]
     ids = "formal_structured-lean-lean_workbook-" + d._row.astype(str)
@@ -351,7 +351,8 @@ def build_datikz_v4(f: Funnel):
     d["_code_tokens"] = count_tokens(d.tikz_code.tolist(), CFG["workers"])
     d = f.log(f"code >= {c['min_code_tokens']} tokens", d[d._code_tokens >= c["min_code_tokens"]])
     cap = d.caption.fillna("").map(clean_text)
-    capline = cap.map(lambda x: f"Original caption: {x}\n" if len(x.split()) >= 3 else "")
+    cap_ok = ~cap.map(has_removed_script) & (cap.map(foreign_letter_share) <= CFG["clean"]["max_foreign_letter_share"])
+    capline = pd.Series([f"Original caption: {x}\n" if ok and len(x.split()) >= 3 else "" for x, ok in zip(cap, cap_ok)], index=cap.index)
     ids = "formal_structured-tikz-datikz_v4-" + d._row.astype(str)
     tid = template_ids(ids)
     tpl = CFG["templates"]["tikz"]

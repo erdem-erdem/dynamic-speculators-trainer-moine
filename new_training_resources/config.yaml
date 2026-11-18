@@ -211,8 +211,13 @@ templates:
 # Stage 3: cleaning
 # ---------------------------------------------------------------------------------------------
 clean:
-  lang_min_conf: 0.9
-  lang_min_chars_for_lid: 20         # shorter text after stripping code/math -> keep (ambiguous)
+  # Language: sources treated as English (user 2026-11-18); language-ID dropped (lid.176 mis-scored technical
+  # English). Script filter instead: drop rows with CJK/Hangul/Arabic/Hebrew/Indic/Thai characters, and rows whose
+  # letters are mostly Greek/Cyrillic. Latin diacritics, Greek, Cyrillic and symbols are allowed otherwise.
+  script_filter: true
+  max_foreign_letter_share: 0.5
+  lang_min_conf: 0.9                 # unused (kept for reference)
+  lang_min_chars_for_lid: 20         # unused
   min_prompt_tokens: 5               # templated prompts excepted
   max_prompt_tokens: 6000
   min_alpha_ratio: 0.25              # "mostly non-text": letters / non-space chars (code/math units exempt)
@@ -272,6 +277,7 @@ dedup:
   cross_domain_keep_priority: [formal_structured, persona_roleplay, science, coding, general_chat, math]
   # Units whose dedup text is a field other than prompt_text (see s2 `_dedup_text`)
   max_per_cluster: {opencharacter: 2}    # D3: same question with up to 2 different characters
+  diversity_threshold: 0.5             # loose clusters for diversity-first sampling (_div_rank)
 
 # ---------------------------------------------------------------------------------------------
 # Stage 4: holdout (fixed across all mixes and scales) and mixes
@@ -305,8 +311,10 @@ domains:
     caps: [{}]
   formal_structured:
     sub_domain_share: {sql: 0.3334, lean: 0.3333, tikz: 0.3333}
-    caps:
-      - {_trivial: {"true": 0.10}, _source: {"*": 0.45}}
+    caps: [{}]
+    sub_caps:                                        # shares of each sub_domain's own target
+      sql: {_trivial: {"true": 0.10}, _source: {"*": 0.45}}    # _source = sql_complexity
+      tikz: {_source: {"*": 0.45}}                             # arxiv / tex / github
 
 mixes:
   default:            # ~1M at scale 1.0; quotas are totals (train+val+test)

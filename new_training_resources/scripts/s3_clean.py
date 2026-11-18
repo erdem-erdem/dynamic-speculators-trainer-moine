@@ -22,7 +22,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from common import load_config, p, update_inventory, write_json  # noqa: E402
-from textutils import count_chat_tokens, count_tokens, english_conf_parallel  # noqa: E402
+from textutils import count_chat_tokens, count_tokens, foreign_letter_share, has_removed_script  # noqa: E402
 
 warnings.filterwarnings("ignore", "This pattern is interpreted")
 CFG = load_config()
@@ -30,7 +30,7 @@ C = CFG["clean"]
 SEED = CFG["seed"]
 
 TEMPLATED = {"synsql", "lean_workbook", "datikz_v4"}
-NO_LID = {"lean_workbook"}                       # formal statement; informal part already LID-gated in s2
+
 NO_ALPHA = {"numinamath", "magicoder_oss", "kodcode", "tulu_personas_code", "synsql", "lean_workbook", "datikz_v4"}
 _OPT_LINE = re.compile(r"^\s*\(?[A-Ea-e][\)\.:]\s+.{1,80}$", re.M)
 _SENT_END = re.compile(r"[.!?](\s|$)")
@@ -74,15 +74,16 @@ def clean_unit(unit: str, base: Path, is_test: bool) -> None:
         funnel[step] = int(len(d))
         print(f"    {step:<45s} {len(d):>10,}")
 
-    # --- language
-    if unit not in NO_LID:
-        conf = english_conf_parallel(df._rule_text.tolist(), C["lang_min_chars_for_lid"], W)
-        df["_en_conf"] = conf
-        bad = conf < C["lang_min_conf"]          # NaN (too short to judge) -> keep
+    # --- language: script filter (user decision; sources treated as English, no language-ID)
+    if C.get("script_filter", True):
+        removed = df.prompt_text.map(has_removed_script)
+        foreign = df._rule_text.map(foreign_letter_share) > C["max_foreign_letter_share"]
+        rules.update({"script_removed": int(removed.sum()), "script_mostly_greek_cyrillic": int((foreign & ~removed).sum())})
+        bad = removed | foreign
         if not is_test:
-            audit(df, pd.Series(bad, index=df.index), "dropped_lang", unit, ["_en_conf"])
+            audit(df, bad, "dropped_script", unit)
         df = df[~bad]
-    log("english (conf >= %.2f)" % C["lang_min_conf"], df)
+    log("script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)", df)
 
     # --- basic quality
     df["prompt_tokens"] = count_chat_tokens(df.messages.map(list).tolist(), W)
