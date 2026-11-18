@@ -651,26 +651,26 @@
       "raw (Synthetic-Dialogue)": 306140,
       "drop code-related questions": 300758,
       "question/profile non-empty": 300758,
-      "<= 2 chars/question, <= 9 pairs/char": 167260,
-      "stage2_out": 167260
+      "<= 2 chars/question, <= 12 pairs/char": 192844,
+      "stage2_out": 192844
     },
     "stage3_funnel": {
-      "stage2_out": 167260,
-      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 165973,
-      "quality (5..6000 tokens, text)": 165969,
-      "safety (harmful-intent regex)": 165965,
-      "short-answer rules (E1/E2/E3)": 158886
+      "stage2_out": 192844,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 191342,
+      "quality (5..6000 tokens, text)": 191338,
+      "safety (harmful-intent regex)": 191334,
+      "short-answer rules (E1/E2/E3)": 183195
     },
     "stage3_rules": {
-      "script_removed": 339,
-      "script_mostly_greek_cyrillic": 948,
+      "script_removed": 397,
+      "script_mostly_greek_cyrillic": 1105,
       "quality_short": 0,
       "quality_long": 0,
       "quality_nontext": 4,
       "safety": 4,
-      "E1": 717,
-      "E2": 4066,
-      "E3": 2296
+      "E1": 840,
+      "E2": 4680,
+      "E3": 2619
     }
   },
   "unit:synsql": {
@@ -748,5 +748,10 @@
       "E2": 0,
       "E3": 0
     }
+  },
+  "dedup": {
+    "input": 2028284,
+    "diversity_loose_clusters": 1765086,
+    "output": 1981518
   }
 }

@@ -118,7 +118,7 @@ build:
   textbookreasoning:
     math_subject_pool_max: 60000    # keep a random slice of the math subject (only <=5-10% is used)
   opencharacter:
-    max_per_character: 9            # D3
+    max_per_character: 12           # D3 (9 -> 12 after dedup left 158.9K < quota; see DECISIONS)
     max_characters_per_question: 2  # D3
     system_prefix: "You are role-playing as the character described below. Stay in character and answer the user's message in their voice.\n\n"
     code_question_regex: '(?i)(```|\b(python|javascript|typescript|java|c\+\+|c#|sql|html|css|regex|bash|php|ruby|golang|kotlin|matlab)\b|\b(write|create|implement|debug|fix|generate|provide)\s+(me\s+)?(a|an|the|some)?\s*(code|function|program|class|method)\s+(to|that|for|which|in)\b|\b(line|lines|piece|snippet) of code\b|\bsource code\b|\bpseudo-?code\b|\bcode snippet\b)'

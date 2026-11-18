@@ -4,8 +4,12 @@ Living record of VERIFY results (guide §16), deviations, and open questions. Ne
 
 ## Status / resume point (2026-11-18)
 
-- Done: stage 1 (download/inspect), stage 2 builders (full), stage 3 clean (running/full), dedup, holdout + assembly,
-  report generator — all tested on 1,000-row samples (`--test`).
+- **All stages done (2026-11-18).** Curated pool 1,981,518 rows; `data/final/default` = 1,000,000 (968K / 16K / 16K),
+  `data/final/default_x0.5` = 500,001, `data/final/full_pool` = 1,961,864 (Parquet only). Zero cross-split near-dups.
+  User-facing summary of decisions and the build process: `DESIGN_DECISIONS.md`. Numbers: `REPORT.md`,
+  `audit/dataset_summary.json`.
+- Note: `run.sh` sets `HF_HUB_OFFLINE=1` (tokenizer load from cache; ~35 s per process otherwise). For downloads run
+  `HF_HUB_OFFLINE=0 ./run.sh scripts/s1_download.py`.
 - Pipeline (all resumable; skip existing outputs unless `--force`), run from `new_training_resources/`:
   1. `./run.sh scripts/s1_download.py` · `./run.sh scripts/s1_inspect.py` · `./run.sh scripts/s1_magpie_distribution.py`
      · `./run.sh scripts/s1_synsql_to_parquet.py`
@@ -193,6 +197,28 @@ Applied before sampling to quota, all in `config.yaml`:
     `--rows/--sub`. Unreachable fixed sub-domain targets flow to the free sub-domains.
 17. **Coding quotas:** Magicoder target 70K and tulu-code 22K fixed; KodCode takes the remainder; domain caps:
     any sub-domain ≤ 50% (relax pass 65%), python ≤ 85%.
+
+## Late changes (after the full clean, 2026-11-18)
+
+18. **Audit-driven rule fixes (guide §7 "tighten and rerun"):**
+    - Coding units (Magicoder, KodCode, tulu-code): **E3 only**. E1/E2 matched program I/O specifications ("print
+      YES/NO", "output in a single line", "NO\n\nExplanation", "classify the …" inside ML tasks): KodCode lost
+      1,221 rows before, 36 after.
+    - E1 "no explanation" no longer spans line breaks; E1 "(select|pick) one of" → "(select|pick|choose) the
+      correct/right/best answer/option" ("Pick one of the following and explain why" was dropped before).
+    - E1 "≤ N words" excludes limits on something other than the answer ("no more than 5 words in all capital
+      letters" in tulu-IF).
+    - `rule_skip`: NuminaMath skips E2 "How many …?" (counting problems need reasoning; 2,112 rows recovered);
+      tulu-IF skips E2 "options:" (format constraint in long writing tasks).
+    - Final rule removals: Magpie E1 910 / E2 6,530 / E3 1,099; Numina E1 303 / E2 1,468; OpenCharacter 717 / 4,066 /
+      2,296; TextbookReasoning 637 / 15,643 / E3→reserve 132,322; tulu-IF 275 / 19 / 1,359; coding E3 43 total.
+19. **Role-play cap 9 → 12 pairs per character** (≤ 2 characters per question unchanged): deduped pool was 158,867
+    < 166,666 quota; after the change 183,171. (Announced to the user before it was needed.)
+20. **Science reserve in use:** 1M train science = 110,825 strict + 25,787 tier 1 + 26,055 tier 2.
+21. **SQL group holdout:** whole databases go to val/test; their ~16K sibling rows are excluded from train
+    (SQL train-eligible 62,795).
+22. **500K variant:** 500,001 rows (formal 71,332 train vs 71,333 target: rounding).
+23. Performance notes: tokenizer preloaded in the parent before forking (`textutils._par`), `TOKENIZERS_PARALLELISM=false`.
 
 ## Limitations (to keep in the report)
 
