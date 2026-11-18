@@ -4,11 +4,18 @@ Living record of VERIFY results (guide §16), deviations, and open questions. Ne
 
 ## Status / resume point (2026-11-18)
 
-- **Stage 1 (download + inspect) done** for all 11 sources (+ `nllg/DaTikZ-V4` and `nllg/DaEdiTikZ` cards only).
-- **Blocked on user decisions** (guide §12): see "Open questions" below. No filtering/dedup has been run.
-- Resume: `./run.sh scripts/s1_download.py` (skips done sources), `./run.sh scripts/s1_inspect.py [key]`,
-  `./run.sh scripts/s1_magpie_distribution.py`, `./run.sh scripts/s1_synsql_to_parquet.py`.
-  Inspection output: `logs/inspect/{key}.txt` (not committed; regenerable).
+- Done: stage 1 (download/inspect), stage 2 builders (full), stage 3 clean (running/full), dedup, holdout + assembly,
+  report generator — all tested on 1,000-row samples (`--test`).
+- Pipeline (all resumable; skip existing outputs unless `--force`), run from `new_training_resources/`:
+  1. `./run.sh scripts/s1_download.py` · `./run.sh scripts/s1_inspect.py` · `./run.sh scripts/s1_magpie_distribution.py`
+     · `./run.sh scripts/s1_synsql_to_parquet.py`
+  2. `./run.sh scripts/s2_build.py` → `data/processed/stage2/{unit}.parquet`
+  3. `./run.sh scripts/s3_clean.py` → `stage3/` + audits · `./run.sh scripts/s3_dedup.py` → `pool/{domain}/{sub}.parquet`
+     · `./run.sh scripts/s3_script_scan.py` (report only)
+  4. `./run.sh scripts/s4_assemble.py --mix default [--scale 0.5] [--rows d=N,...] [--sub d.s=N] [--name X]`
+     → `data/final/{name}/`; first call creates the fixed holdout `data/processed/holdout.parquet`
+  5. `./run.sh scripts/s5_report.py --name default` → `REPORT.md`, `prompt_templates.md`
+- Logs in `logs/`. Long jobs run with `nohup` into `logs/*.log`.
 
 ## Environment
 
@@ -101,7 +108,7 @@ None of the sources is gated or private (checked with `HfApi.dataset_info`, 2026
 - Some `natural_language_statement` values are proof sketches rather than statements; formal statement is primary.
 - Goedel-Pset not needed (quota 55K ≪ 140K).
 
-### DaTikZ-v3 (`nllg/datikz-v3` @ ebc46732)
+### DaTikZ-v3 (`nllg/datikz-v3` @ ebc46732) — inspected, replaced by DaTikZ-V4 (D5)
 - 145,366 train rows (+542 test). Fields: `caption`, `code`, `image`, `pdf`, `uri`, `origin`, `date`.
 - Captions are present but **mostly empty/short**: median 3 words; 81,329 rows < 8 words. arXiv 96,748 rows but only
   20,723 with ≥ 8-word captions; tex.stackexchange 42,654 rows all with text (it is the **question text**, not a
@@ -126,6 +133,66 @@ Applied before sampling to quota, all in `config.yaml`:
 - Lean: exact/near-dup on normalized formal statement; mix both splits; tag stratify where tags exist.
 - TikZ: origin stratify (arXiv vs SE vs other), near-dup on caption.
 - Templates: 3 variants per formal sub-domain.
+
+### DaTikZ-V4 (`nllg/DaTikZ-V4` @ 33734c83) — used (D5)
+- 427,753 rows; `file_id`, `caption` (median 0 words), `vlm_description` (median 104 words, Qwen2.5-VL-7B),
+  `tikz_code`, `source` (arxiv 290,174 / tex 81,749 / github 42,800 / synthetic 13,030), `png_image` (not loaded).
+- Only 127 code files exactly shared with v3. Funnel: drop synthetic → 414,723; description ≥ 25 words → 414,602;
+  exact dedup code → 410,807; exact dedup description → 403,992; code ≥ 150 Qwen3 tokens → 369,720.
+
+### tulu-3-sft-personas-instruction-following (@ fe0c7d35) — used in general_chat (D2)
+- 29,980 rows; `id`, `prompt`, `messages`, `constraints`. No system/persona message (persona only seeded generation).
+- Some rows carry a translated copy ("Instruction en français: …") or ask for output in another language → dropped by
+  `build.tulu_personas_if.drop_multilingual_regex` (1,338 rows).
+
+## Implementation decisions and deviations (all in config.yaml)
+
+1. **Language (user decision):** sources treated as English; language-ID **not used**. fastText lid.176 was tested and
+   scored plainly English technical prompts 0.6–0.89 (would drop 35–85% of code/math/science rows at 0.9). Replaced by
+   a **script filter**: drop rows containing CJK/kana, Hangul, Arabic/Persian/Urdu, Hebrew, Indic or Thai/Lao
+   characters, and rows whose letters are > 50% Greek/Cyrillic. Latin diacritics, Greek, Cyrillic, symbols allowed.
+   Lean informal text and TikZ original captions with such scripts are removed from the prompt (row kept).
+   Magpie's own `language == EN` field is still applied (−11,196 rows). Full-pool scan: `logs/script_scan.md`.
+   (Hebrew, Thai, Korean were grouped with the removed scripts; user named Indian/Arabic/Chinese.)
+2. **Row id:** `{domain}-{sub_domain}-{source_key}-{source_row_index}` (source key added: Magpie 300K/500K row
+   indices collide). `source_row_id` = row index in the raw file.
+3. **Safety:** Magpie `llama_guard_2` unsafe rows dropped (7,250). Cheap harmful-intent regex (`clean.safety_regex`)
+   on chat/code units (audits `audit/dropped_safety_*`). OpenCharacter contained e.g. "When is the best time to rob a
+   convenience store".
+4. **Magpie diversity:** `repeat_count > 0` dropped; `min_neighbor_distance < 0.10` → low-priority tier.
+5. **KodCode:** `instruct` / `complete` / `online_judge` are rewrites of one seed (`question_id` suffix `_I/_C/_OJ`);
+   one style per seed kept, rotated by hash → 172,837 of 351,543.
+6. **NuminaMath:** letter answers (A–E) inside "math-word-problem" treated as hidden MCQ (−1,131); missing-figure regex
+   (−10,430); one-step arithmetic regex; problems < 40 chars dropped.
+7. **E2 multiple choice:** the guide's "A)" / "(B)" pattern would also hit multi-part questions ("(a) explain … (b)
+   derive …"). MCQ = ≥ 3 short option lines, or inline "(A) … (B) … (C)", or "A) / B) / C)" line sequence.
+8. **TextbookReasoning (D4):** E1/E2 drop; E3-only rows kept as reserve: tier 1 if the question starts with
+   "What is/are/does/happens/causes/role…" (`clean.science_reserve_open`), else tier 2. Reserve rows are sampled only
+   after tier-0 rows of the same caps are exhausted. Math subject: random 60K pool (≤ 5–10% used).
+9. **OpenCharacter:** system message = one-line role-play instruction (`build.opencharacter.system_prefix`) + verbatim
+   profile; user = question. Profile and question also in `persona_profile` / `user_turn`. The prefix is an addition
+   to the source profile (guide §6 says add a system message only when the source supplies one) — flagged; set
+   `system_prefix: ""` to remove. Code questions dropped by a tightened regex (5,382 rows, 1.8%).
+10. **SynSQL:** ≤ 5 rows per db chosen round-robin over `question_style`; schema = joined DDLs from `tables.json`
+    (median 6.3K chars ≈ 1.6K tokens); knowledge block only when `external_knowledge` is non-empty. Caps inside the
+    SQL sub-domain: trivial SQL ≤ 10%, any `sql_complexity` ≤ 45%. Holdout split by **db** (no schema shared between
+    train and val/test).
+11. **Lean:** exact dedup of formal statements after normalizing the theorem name (140,214 → 105,045). The informal
+    text is labelled "Original informal text (for reference)" because some rows hold forum remarks / proof sketches.
+12. **TikZ:** source cap 45% within the sub-domain (arxiv would otherwise be 70%).
+13. **Dedup:** own vectorized MinHash (128 perms, word 5-grams, xxh32) + LSH banding (b=9, r=13 for 0.8), star edges
+    verified by estimated Jaccard. Near-dup text: question for persona/SQL (schema would dominate), description for
+    TikZ, name-normalized formal statement for Lean (informal text for cross-domain vs math). Cross-domain keep
+    priority: formal > persona > science > coding > general_chat > math (scarcer pools keep the row).
+14. **Diversity-first sampling (user request):** loose clusters (Jaccard ≥ 0.5) within sub-domain → `_div_rank`;
+    samplers order by (tier, div_rank, seeded random), so one row per near-topic is taken before any second.
+15. **Holdout is fixed across mixes/scales:** val/test (2K + 2K per domain; per sub-domain for formal) are carved once
+    from the full pool with the default domain rules; every mix samples train from the rest. Group splits: persona by
+    question cluster, SQL by db. 500K and 1M variants share the same val/test.
+16. **Custom mixes:** `config.yaml: mixes` (`total_rows` or `train_rows`, optional `sub_domain_rows`) or CLI
+    `--rows/--sub`. Unreachable fixed sub-domain targets flow to the free sub-domains.
+17. **Coding quotas:** Magicoder target 70K and tulu-code 22K fixed; KodCode takes the remainder; domain caps:
+    any sub-domain ≤ 50% (relax pass 65%), python ≤ 85%.
 
 ## Limitations (to keep in the report)
 

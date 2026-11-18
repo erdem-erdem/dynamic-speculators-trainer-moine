@@ -59,6 +59,9 @@ def sample_domain(cand: pd.DataFrame, target: int, dom_cfg: dict, sub_targets: d
     avail = cand.sub_domain.value_counts()
     # clamp fixed sub targets to what exists; the unused part flows to the free sub_domains
     fixed = {s: min(n, int(avail.get(s, 0))) for s, n in sub_targets.items() if s in avail.index}
+    if sum(fixed.values()) > target:
+        f = target / sum(fixed.values())
+        fixed = {s: int(n * f) for s, n in fixed.items()}
     order = cand.sort_values(["_tier", "_div_rank", "_rand"]).index
     sub_arr = cand.sub_domain.loc[order].to_numpy()
     selected = np.zeros(len(order), dtype=bool)
@@ -197,6 +200,15 @@ def main():
     ap.add_argument("--name", default=None)
     ap.add_argument("--no-jsonl", action="store_true")
     ap.add_argument("--test", action="store_true", help="use data/processed/test, holdout 100/100, output final/test_*")
+    ap.add_argument("--only", action="store_true", help="export only the domains named in --rows (others get 0)")
+    ap.add_argument("--query", default=None,
+                    help="pandas query on candidate rows, e.g. \"prompt_tokens <= 2048 and sub_domain != 'editing'\"")
+    ap.add_argument("--max-tier", type=int, default=None,
+                    help="keep rows with _tier <= N (0 = no reserve/low-priority rows)")
+    ap.add_argument("--val-rows", type=int, default=None, help="validation rows per domain (prefix of fixed holdout)")
+    ap.add_argument("--test-rows", type=int, default=None, help="test rows per domain (prefix of fixed holdout)")
+    ap.add_argument("--full", action="store_true", help="no sampling: every eligible pool row goes to train")
+    ap.add_argument("--skip-leak-check", action="store_true")
     a = ap.parse_args()
     global BASE
     if a.test:
@@ -216,34 +228,54 @@ def main():
     print(f"    holdout rows {in_hold.sum():,}; pool rows excluded as holdout-group siblings {sibling.sum():,}")
     cand_all = pool[~in_hold & ~sibling]
 
+    def apply_filters(d: pd.DataFrame) -> pd.DataFrame:
+        if a.max_tier is not None:
+            d = d[d._tier <= a.max_tier]
+        if a.query:
+            d = d.query(a.query, engine="python")
+        return d
+    cand_all = apply_filters(cand_all)
+    print(f"    eligible train candidates after filters: {len(cand_all):,}")
+
     H = CFG["holdout"]
     nhold = lambda d: (H["validation"] + H["test"]) * (len(CFG["domains"][d].get("sub_domain_share", {})) if d in H["per_sub_domain"] else 1)
     if "total_rows" in mix:
         train_rows = {d: int(round(n * scale)) - nhold(d) for d, n in mix["total_rows"].items()}
     else:
         train_rows = {d: int(round(n * scale)) for d, n in mix["train_rows"].items()}
-    train_rows.update(parse_kv(a.rows))
+    explicit = parse_kv(a.rows)
+    if a.only:
+        train_rows = {}
+    train_rows.update(explicit)
     sub_rows = {d: dict(v) for d, v in (mix.get("sub_domain_rows") or {}).items()}
     for k, v in parse_kv(a.sub).items():
-        d, s = k.split(".", 1)
-        sub_rows.setdefault(d, {})[s] = v
+        d, s_ = k.split(".", 1)
+        sub_rows.setdefault(d, {})[s_] = v
+        if a.only and d not in train_rows:
+            train_rows[d] = sum(sub_rows[d].values())
 
     picked, shortfalls = [], {}
+    if a.full:
+        train_rows = {d: int((cand_all.domain == d).sum()) for d in (train_rows or sorted(cand_all.domain.unique()))}
     for dom, target in train_rows.items():
         dcfg = dict(CFG["domains"][dom])
-        subt = dict(dcfg.get("sub_domain_rows") or {})
-        if "total_rows" in mix and subt:   # scale fixed sub_domain rows with the mix scale
-            subt = {s: int(round(n * scale)) for s, n in subt.items()}
-        if dom in sub_rows:
-            subt.update(sub_rows[dom])
-        if dcfg.get("sub_domain_share") and dom in sub_rows:
-            # explicit sub rows override shares; unspecified subs keep their share of the remainder
-            rest = [s for s in dcfg["sub_domain_share"] if s not in sub_rows[dom]]
-            remain = max(0, target - sum(sub_rows[dom].values()))
-            tot_share = sum(dcfg["sub_domain_share"][s] for s in rest) or 1
-            subt.update({s: int(round(remain * dcfg["sub_domain_share"][s] / tot_share)) for s in rest})
         cand = cand_all[cand_all.domain == dom]
-        sel = sample_domain(cand, target, dcfg, subt or None)
+        if a.full:
+            sel = cand.index
+        else:
+            subt = dict(dcfg.get("sub_domain_rows") or {})
+            if subt:  # domain-config sub rows describe the default 1M mix -> scale with this target
+                default_train = CFG["mixes"]["default"]["total_rows"][dom] - nhold(dom)
+                subt = {s_: int(round(n * target / default_train)) for s_, n in subt.items()}
+            if dom in sub_rows:
+                subt.update(sub_rows[dom])
+            if dcfg.get("sub_domain_share") and dom in sub_rows:
+                # explicit sub rows override shares; unspecified subs keep their share of the remainder
+                rest = [x for x in dcfg["sub_domain_share"] if x not in sub_rows[dom]]
+                remain = max(0, target - sum(sub_rows[dom].values()))
+                tot_share = sum(dcfg["sub_domain_share"][x] for x in rest) or 1
+                subt.update({x: int(round(remain * dcfg["sub_domain_share"][x] / tot_share)) for x in rest})
+            sel = sample_domain(cand, target, dcfg, subt or None)
         got = len(sel)
         print(f"    train {dom}: target {target:,} -> {got:,}  {cand.loc[sel].sub_domain.value_counts().to_dict()}")
         if got < target:
@@ -251,12 +283,19 @@ def main():
         picked.append(cand.loc[sel])
     train = pd.concat(picked)
     train["split"] = "train"
-    held = pool[in_hold]
+    held = pool[in_hold & pool.domain.isin(train_rows.keys())]
     final = pd.concat([train, held]).reset_index(drop=True)
-    leak, leak_idx = leak_check(final)
-    final = final.drop(index=leak_idx)
+    if a.skip_leak_check:
+        leak = {"skipped": True}
+    else:
+        leak, leak_idx = leak_check(final)
+        final = final.drop(index=leak_idx)
     print(f"    leak check: {leak}")
     final["sample_order"] = sample_order(final)
+    # optional smaller val/test: prefix of the fixed holdout (sample_order is stratified, so prefixes stay balanced)
+    for sp, n in (("validation", a.val_rows), ("test", a.test_rows)):
+        if n is not None:
+            final = final[(final.split != sp) | (final.sample_order < n)]
     for c in ["persona_profile", "user_turn"]:
         if c not in final:
             final[c] = None
@@ -272,6 +311,8 @@ def main():
         counts[sp] = {f"{d}/{s}": int(n) for (d, s), n in part.groupby(["domain", "sub_domain"]).size().items()}
         print(f"    {sp}: {len(part):,}")
     write_json(out / "manifest.json", {"mix": a.mix, "name": name, "scale": scale, "train_rows_target": train_rows,
+                                       "filters": {"query": a.query, "max_tier": a.max_tier, "full": a.full,
+                                                   "val_rows": a.val_rows, "test_rows": a.test_rows},
                                        "sub_domain_rows": sub_rows, "shortfalls": shortfalls, "leak_check": leak,
                                        "counts": counts, "seed": SEED, "argv": sys.argv})
     print(f"    -> {out}")
