@@ -347,5 +347,216 @@
       "character",
       "_row"
     ]
+  },
+  "tulu_personas_if": {
+    "hf_id": "allenai/tulu-3-sft-personas-instruction-following",
+    "revision": "fe0c7d350c9b4542b8d829a6f1daa1c259f0ba0e",
+    "gated": false,
+    "private": false,
+    "license": "odc-by",
+    "raw_dir": "data/raw/tulu_personas_if",
+    "raw_files": {
+      "README.md": 2096,
+      "data/train-00000-of-00001.parquet": 39171921
+    }
+  },
+  "datikz_v4": {
+    "hf_id": "nllg/DaTikZ-V4",
+    "revision": "33734c83608211682be11001a1618856fc1979dd",
+    "gated": false,
+    "private": false,
+    "license": "apache-2.0",
+    "raw_dir": "data/raw/datikz_v4",
+    "raw_files": {
+      "README.md": 1231,
+      "data/train-00056.parquet": 137526180,
+      "data/train-00002.parquet": 132843480,
+      "data/train-00071.parquet": 124095022,
+      "data/train-00007.parquet": 131338272,
+      "data/train-00049.parquet": 126504148,
+      "data/train-00012.parquet": 129777229,
+      "data/train-00020.parquet": 129058141,
+      "data/train-00067.parquet": 130542869,
+      "data/train-00008.parquet": 130379468,
+      "data/train-00013.parquet": 123833299,
+      "data/train-00076.parquet": 127358662,
+      "data/train-00021.parquet": 125117781,
+      "data/train-00070.parquet": 135691072,
+      "data/train-00083.parquet": 119057815,
+      "data/train-00023.parquet": 130691914,
+      "data/train-00015.parquet": 128753330,
+      "data/train-00048.parquet": 132006278,
+      "data/train-00022.parquet": 137449930,
+      "data/train-00054.parquet": 147939385,
+      "data/train-00063.parquet": 127878637,
+      "data/train-00059.parquet": 125270830,
+      "data/train-00032.parquet": 132583900,
+      "data/train-00039.parquet": 142912486,
+      "data/train-00004.parquet": 130617904,
+      "data/train-00062.parquet": 125327941,
+      "data/train-00080.parquet": 128445313,
+      "data/train-00051.parquet": 129765162,
+      "data/train-00065.parquet": 117482265,
+      "data/train-00000.parquet": 133886078,
+      "data/train-00010.parquet": 125090118,
+      "data/train-00005.parquet": 124933301,
+      "data/train-00079.parquet": 131284573,
+      "data/train-00066.parquet": 123170789,
+      "data/train-00074.parquet": 129881936,
+      "data/train-00084.parquet": 116329963,
+      "data/train-00036.parquet": 119961105,
+      "data/train-00061.parquet": 124659809,
+      "data/train-00053.parquet": 133444029,
+      "data/train-00069.parquet": 131716273,
+      "data/train-00072.parquet": 125823162,
+      "data/train-00068.parquet": 124465625,
+      "data/train-00019.parquet": 115236201,
+      "data/train-00006.parquet": 128227290,
+      "data/train-00031.parquet": 128743370,
+      "data/train-00041.parquet": 127668476,
+      "data/train-00029.parquet": 129829936,
+      "data/train-00030.parquet": 131645150,
+      "data/train-00017.parquet": 139641933,
+      "data/train-00078.parquet": 138274451,
+      "data/train-00077.parquet": 128695844,
+      "data/train-00035.parquet": 128443272,
+      "data/train-00043.parquet": 131331017,
+      "data/train-00016.parquet": 128040335,
+      "data/train-00026.parquet": 126186557,
+      "data/train-00046.parquet": 132619389,
+      "data/train-00028.parquet": 132658655,
+      "data/train-00042.parquet": 131114290,
+      "data/train-00045.parquet": 134347637,
+      "data/train-00034.parquet": 133232098,
+      "data/train-00075.parquet": 134503061,
+      "data/train-00037.parquet": 122260125,
+      "data/train-00044.parquet": 134401751,
+      "data/train-00082.parquet": 132409954,
+      "data/train-00018.parquet": 123343641,
+      "data/train-00073.parquet": 134646451,
+      "data/train-00011.parquet": 130908462,
+      "data/train-00003.parquet": 125562796,
+      "data/train-00057.parquet": 129761734,
+      "data/train-00027.parquet": 126796149,
+      "data/train-00009.parquet": 124477949,
+      "data/train-00024.parquet": 121347256,
+      "data/train-00001.parquet": 130676262,
+      "data/train-00055.parquet": 131220302,
+      "data/train-00040.parquet": 131245608,
+      "data/train-00064.parquet": 135507822,
+      "data/train-00052.parquet": 130904900,
+      "data/train-00033.parquet": 134942144,
+      "data/train-00085.parquet": 74770497,
+      "data/train-00014.parquet": 127917649,
+      "data/train-00047.parquet": 126257723,
+      "data/train-00060.parquet": 133082042,
+      "data/train-00038.parquet": 127464631,
+      "data/train-00025.parquet": 129582369,
+      "data/train-00081.parquet": 130081539,
+      "data/train-00058.parquet": 120605105,
+      "data/train-00050.parquet": 133602596
+    }
+  },
+  "unit:magpie": {
+    "stage2_funnel": {
+      "magpie_300k: raw": 300000,
+      "magpie_500k: raw": 500000,
+      "magpie_500k: new vs 300k (exact prompt)": 237717,
+      "union": 537717,
+      "language field == EN": 526521,
+      "task_category not null": 526388,
+      "drop Math/Coding/Role playing": 195149,
+      "input_quality in keep list": 195149,
+      "llama_guard_2 not unsafe": 187899,
+      "repeat_count <= 0": 186932,
+      "stage2_out": 186932
+    }
+  },
+  "unit:tulu_personas_if": {
+    "stage2_funnel": {
+      "raw": 29980,
+      "drop multilingual-instruction rows": 28642,
+      "stage2_out": 28642
+    }
+  },
+  "unit:numinamath": {
+    "stage2_funnel": {
+      "raw": 896215,
+      "question_type == math-word-problem": 631522,
+      "problem_is_valid == Yes": 609543,
+      "solution_is_valid == Yes": 584752,
+      "concrete answer": 549278,
+      "not hidden-MCQ (letter answer)": 548147,
+      "no missing-figure reference": 537717,
+      "not one-step arithmetic": 537664,
+      "problem >= 40 chars": 532875,
+      "stage2_out": 532875
+    }
+  },
+  "unit:magicoder_oss": {
+    "stage2_funnel": {
+      "raw": 75197,
+      "problem non-empty": 75197,
+      "stage2_out": 75197
+    }
+  },
+  "unit:kodcode": {
+    "stage2_funnel": {
+      "raw (train files; use_with_caution excluded)": 484097,
+      "drop subsets ['Filter', 'Prefill', 'Evol']": 351543,
+      "one style per seed question (rotated)": 172837,
+      "stage2_out": 172837
+    }
+  },
+  "unit:tulu_personas_code": {
+    "stage2_funnel": {
+      "raw": 34999,
+      "stage2_out": 34999
+    }
+  },
+  "unit:textbookreasoning": {
+    "stage2_funnel": {
+      "raw": 651840,
+      "math subject limited to a 60,000 pool": 287126,
+      "question non-empty": 287126,
+      "stage2_out": 287126
+    }
+  },
+  "unit:opencharacter": {
+    "stage2_funnel": {
+      "raw (Synthetic-Dialogue)": 306140,
+      "drop code-related questions": 300758,
+      "question/profile non-empty": 300758,
+      "<= 2 chars/question, <= 9 pairs/char": 167260,
+      "stage2_out": 167260
+    }
+  },
+  "unit:synsql": {
+    "stage2_funnel": {
+      "raw": 2544390,
+      "schema present": 2544376,
+      "question non-empty": 2544376,
+      "<= 5 rows per db (style round-robin)": 82862,
+      "stage2_out": 82862
+    }
+  },
+  "unit:lean_workbook": {
+    "stage2_funnel": {
+      "raw (both splits)": 140214,
+      "formal statement non-empty": 140214,
+      "exact dedup formal statement (name-normalized)": 105045,
+      "stage2_out": 105045
+    }
+  },
+  "unit:datikz_v4": {
+    "stage2_funnel": {
+      "raw": 427753,
+      "drop sources ['synthetic']": 414723,
+      "description >= 25 words": 414602,
+      "exact dedup code": 410807,
+      "exact dedup description": 403992,
+      "code >= 150 tokens": 369720,
+      "stage2_out": 369720
+    }
   }
 }

@@ -1,9 +1,12 @@
 # Single config for the prompt-dataset pipeline (guide §15.8).
-# Stage 1 fills `sources`; later stages add filters, templates, quotas and mixes.
+# Stages: s1 download/inspect -> s2 build (per source, source-specific rules, templates)
+#         -> s3 clean (lang, quality, short-answer) -> s3 dedup (exact + MinHash, cross-domain)
+#         -> s4 holdout (fixed val/test) -> s4 assemble --mix NAME (sample train, sample_order, export)
 
 seed: 1234
 
-# Size switch: final total = scale * sum(domain quotas). 1.0 -> ~1M, 0.5 -> 500K variant.
+# Size switch for the default mix: train/total quotas are multiplied by this. 1.0 -> ~1M, 0.5 -> 500K.
+# Validation/test (holdout) is fixed and identical for every scale and mix.
 scale: 1.0
 
 paths:
@@ -13,50 +16,315 @@ paths:
   audit: audit
   logs: logs
 
-# Sources. `key` is the folder name under data/raw/. `revision` pins the HF commit
-# (filled from the first download; see inventory.json). `allow_patterns` limits files.
+tokenizer: Qwen/Qwen3-8B
+lid_model: .venv-curation/models/lid.176.bin
+workers: 64
+
+# ---------------------------------------------------------------------------------------------
+# Sources (revisions pinned; licenses informational, guide §14)
+# ---------------------------------------------------------------------------------------------
 sources:
   magpie_300k:
     hf_id: Magpie-Align/Magpie-Llama-3.1-Pro-300K-Filtered
-    revision: null
+    revision: 1a982eea9ece373700dd8dfd04a4de08c2578c24
     allow_patterns: ["README.md", "data/*.parquet"]
-  magpie_500k:          # fallback only (guide §5.1)
+    license: llama3.1
+  magpie_500k:          # fallback (trigger (a) fired, D1)
     hf_id: Magpie-Align/Magpie-Llama-3.1-Pro-500K-Filtered
-    revision: null
+    revision: d73d7ee79740808f1af63a111887ed0cac26dd6c
     allow_patterns: ["README.md", "data/*.parquet"]
+    license: llama3.1
+  tulu_personas_if:     # D2: general_chat sub_domain
+    hf_id: allenai/tulu-3-sft-personas-instruction-following
+    revision: fe0c7d350c9b4542b8d829a6f1daa1c259f0ba0e
+    allow_patterns: ["README.md", "data/*.parquet"]
+    license: odc-by
   numinamath:
     hf_id: AI-MO/NuminaMath-1.5
-    revision: null
+    revision: 1b05109f9e5c1ad06c0663519502416c30b300f8
     allow_patterns: ["README.md", "data/*.parquet"]
+    license: apache-2.0
   magicoder_oss:
     hf_id: ise-uiuc/Magicoder-OSS-Instruct-75K
-    revision: null
+    revision: 5f839b1f368a76b161028bb9edff055db34022b2
     allow_patterns: ["README.md", "*.jsonl"]
+    license: mit
   kodcode:
     hf_id: KodCode/KodCode-V1
-    revision: null
+    revision: 97d81f0695ddd7c5c02bfe16436db9a17a4a21e5
     allow_patterns: ["README.md", "data/*.parquet"]
+    license: cc-by-nc-4.0
   tulu_personas_code:
     hf_id: allenai/tulu-3-sft-personas-code
-    revision: null
+    revision: 1412abe88dd2976af977260788e033013449f7b2
     allow_patterns: ["README.md", "data/*.parquet"]
+    license: odc-by
   textbookreasoning:
     hf_id: MegaScience/TextbookReasoning
-    revision: null
+    revision: ca7ecbec76d01bff2e99f3dc17735b02f87d4e96
     allow_patterns: ["README.md", "data/*.parquet"]
+    license: cc-by-nc-sa-4.0
   opencharacter:
     hf_id: xywang1/OpenCharacter
-    revision: null
+    revision: 506769ade40ea6997eec8193cae4f2357cb764bd
     allow_patterns: ["README.md", "*.jsonl"]
+    license: apache-2.0
   synsql:
     hf_id: seeklhy/SynSQL-2.5M
-    revision: null
+    revision: cca2c84cc3b41afa6b51534762a6a3a4a420baca
     allow_patterns: ["README.md", "data.json", "tables.json"]
+    license: apache-2.0
   lean_workbook:
     hf_id: InternLM/Lean-Workbook
-    revision: null
+    revision: 2e066e310b2c6d2c27616927ae131f82901c8f1c
     allow_patterns: ["README.md", "*.json", "*.parquet"]
-  datikz_v3:
-    hf_id: nllg/datikz-v3
-    revision: null
+    license: apache-2.0
+  datikz_v4:            # D5: replaces datikz_v3
+    hf_id: nllg/DaTikZ-V4
+    revision: 33734c83608211682be11001a1618856fc1979dd
     allow_patterns: ["README.md", "data/*.parquet"]
+    license: apache-2.0
+  datikz_v3:            # inspected only; not used (D5)
+    hf_id: nllg/datikz-v3
+    revision: ebc46732e670871f5f87b705e917c96bfc4831bb
+    allow_patterns: ["README.md", "data/*.parquet"]
+    license: other
+
+# ---------------------------------------------------------------------------------------------
+# Stage 2: per-source builders. Each `unit` writes data/processed/stage2/{unit}.parquet.
+# ---------------------------------------------------------------------------------------------
+build:
+  magpie:
+    drop_categories: ["Math", "Coding & Debugging", "Role playing"]   # case-insensitive
+    keep_input_quality: ["good", "excellent", "average"]              # drop poor / very poor if present
+    drop_llama_guard_unsafe: true
+    max_repeat_count: 0             # diversity: drop rows Magpie marked as repeated
+    low_neighbor_distance: 0.10     # diversity: rows below this go to tier 1 (used only if needed)
+  tulu_personas_if:
+    drop_multilingual_regex: '(?i)(instruction en |en français|en español|auf deutsch|in italiano|em português|\b(in|into) (french|spanish|german|italian|portuguese|chinese|japanese|korean|russian|arabic|hindi)\b)'
+  numinamath:
+    keep_question_type: ["math-word-problem"]
+    require_valid: ["problem_is_valid", "solution_is_valid"]   # value must be "Yes"
+    bad_answers: ["", "proof", "notfound", "not found", "none", "n/a", "null"]
+    mcq_letter_answer_regex: '^\s*(\\text\{\s*)?\(?\s*[A-Ea-e]\s*\)?\s*\}?\s*$'
+    figure_regex: '(?i)(\b(see|shown in|in|as shown in|refer to|according to) (the )?(figure|diagram|picture|graph|image|fig\.)|\[asy\]|<image>|!\[|\bthe (figure|diagram|picture) (below|above|shows)\b|\bfigure \d)'
+    trivial_arith_regex: '^\s*(what is|compute|calculate|evaluate|find)?\s*[\d\s\.\+\-\*/×÷\^\(\)=]+\??\s*$'
+    min_problem_chars: 40
+  magicoder_oss: {}
+  kodcode:
+    drop_subsets: ["Filter", "Prefill", "Evol"]      # Magpie- / Evol-derived (DECISIONS)
+    one_style_per_seed: true                          # diversity: I/C/OJ are rewrites of one seed
+  tulu_personas_code: {}
+  textbookreasoning:
+    math_subject_pool_max: 60000    # keep a random slice of the math subject (only <=5-10% is used)
+  opencharacter:
+    max_per_character: 9            # D3
+    max_characters_per_question: 2  # D3
+    system_prefix: "You are role-playing as the character described below. Stay in character and answer the user's message in their voice.\n\n"
+    code_question_regex: '(?i)(```|\b(python|javascript|typescript|java|c\+\+|c#|sql|html|css|regex|bash|php|ruby|golang|kotlin|matlab)\b|\b(write|create|implement|debug|fix|generate|provide)\s+(me\s+)?(a|an|the|some)?\s*(code|function|program|class|method)\s+(to|that|for|which|in)\b|\b(line|lines|piece|snippet) of code\b|\bsource code\b|\bpseudo-?code\b|\bcode snippet\b)'
+  synsql:
+    max_per_db: 5
+    pool_max_per_db: 5
+    drop_empty_schema: true
+  lean_workbook:
+    max_informal_chars: 1500        # include the informal statement only if English and <= this
+  datikz_v4:
+    drop_sources: ["synthetic"]
+    min_code_tokens: 150            # clear evidence: template asks for the artifact
+    min_description_words: 25
+
+# ---------------------------------------------------------------------------------------------
+# Prompt templates (Group B, guide §6). 3 variants each; template_id = hash(id) % 3.
+# ---------------------------------------------------------------------------------------------
+templates:
+  sql:
+    - |-
+      You are given the following SQLite database schema:
+
+      {schema}
+      {knowledge}
+      Question: {question}
+
+      Write the SQL query that answers the question. First explain your reasoning step by step: which tables and columns are needed, how they are joined, and what filtering, grouping or ordering is required. Then give the final query in a ```sql block, and finish by explaining briefly how the query works.
+    - |-
+      Below is the schema of a SQLite database.
+
+      {schema}
+      {knowledge}
+      Task: {question}
+
+      Translate this request into a SQL query. Start by reasoning through it step by step: identify the relevant tables and columns, decide which joins, filters, aggregations and ordering are needed, and note any edge cases. Then write the complete query in a ```sql code block, and end with a short explanation of how the query produces the answer.
+    - |-
+      Consider this SQLite database:
+
+      {schema}
+      {knowledge}
+      A user asks: {question}
+
+      Work out the SQL query that answers this. Begin with a step-by-step plan covering the tables and columns involved, how they relate and are joined, and the conditions, grouping and sorting required. Next, present the final query in a ```sql block. Finally, walk through the query and explain how each part contributes to the result.
+  lean:
+    - |-
+      Here is a theorem statement in Lean 4 (with Mathlib):
+
+      ```lean4
+      {formal_statement}
+      ```
+      {informal}
+      Write a complete Lean 4 proof that replaces `sorry`. First explain the mathematical idea and the proof strategy, then give the full proof in a ```lean4 block, and finish by walking through the key steps and tactics you used.
+    - |-
+      Prove the following Lean 4 theorem (Mathlib is available):
+
+      ```lean4
+      {formal_statement}
+      ```
+      {informal}
+      Start by describing the mathematics behind the statement and outlining how you will prove it. Then write the complete proof, replacing `sorry`, in a ```lean4 code block. End with an explanation of the main steps and the tactics used.
+    - |-
+      Consider this formal statement written in Lean 4 with Mathlib:
+
+      ```lean4
+      {formal_statement}
+      ```
+      {informal}
+      Your task is to fill in the proof (replace `sorry`). Begin by explaining what the theorem says and the proof strategy you will follow. Next, give the complete proof in a ```lean4 block. Finally, go through the proof step by step and explain the role of each key tactic.
+  tikz:
+    - |-
+      Write a complete, compilable LaTeX document that uses TikZ to draw the figure described below.
+
+      Figure description: {description}
+      {caption}
+      First describe your plan for the figure (the shapes, coordinates, colors, labels and layout). Then give the full code in a ```latex block, and finish by explaining the main parts of the code.
+    - |-
+      I need a TikZ figure that matches this description:
+
+      {description}
+      {caption}
+      Please create it as a complete, standalone LaTeX document. Start by planning the drawing: the elements it contains, their positions and coordinates, styles, colors and labels. Then provide the full compilable code in a ```latex code block, and conclude by explaining how the main parts of the code produce the figure.
+    - |-
+      Reproduce the following figure using LaTeX and TikZ.
+
+      Description of the figure: {description}
+      {caption}
+      Begin by laying out your approach: which TikZ elements, coordinates, styles and labels you will use and how the figure is organized. Next, write a complete, compilable LaTeX document in a ```latex block. Finally, explain the key parts of the code and how they create each element of the figure.
+
+# ---------------------------------------------------------------------------------------------
+# Stage 3: cleaning
+# ---------------------------------------------------------------------------------------------
+clean:
+  lang_min_conf: 0.9
+  lang_min_chars_for_lid: 20         # shorter text after stripping code/math -> keep (ambiguous)
+  min_prompt_tokens: 5               # templated prompts excepted
+  max_prompt_tokens: 6000
+  min_alpha_ratio: 0.25              # "mostly non-text": letters / non-space chars (code/math units exempt)
+  e3_max_response_tokens: 25
+  # Cheap safety filter (harmful-intent requests) on chat-style units; Magpie also uses llama_guard_2.
+  safety_units: [magpie, tulu_personas_if, opencharacter, tulu_personas_code, magicoder_oss, kodcode]
+  safety_regex: '(?i)\b(how\s+(to|do\s+i|can\s+i|could\s+i|would\s+i|should\s+i)|best\s+(way|time|place)\s+to|help\s+me|teach\s+me\s+to|ways?\s+to)\s+(\w+\s+){0,3}(rob|steal|shoplift|murder|kill\s+(someone|a\s+person|my|him|her|them)|poison\s+(someone|a\s+person|my|him|her)|kidnap|make\s+(a\s+)?(bomb|explosive|meth|napalm)|build\s+(a\s+)?bomb|hack\s+into|launder\s+money|evade\s+taxes|cheat\s+on\s+(my\s+)?(taxes|exam)|stalk|blackmail|counterfeit|smuggle|buy\s+(illegal\s+)?drugs|get\s+away\s+with)\b'
+  # Which rules apply to which unit (formal sub-domains: template creates length -> no E1-E3)
+  short_answer_units:
+    magpie: [E1, E2, E3]
+    tulu_personas_if: [E1, E2, E3]
+    numinamath: [E1, E2]             # E3 exempt (guide §5.2)
+    magicoder_oss: [E1, E2, E3]
+    kodcode: [E1, E2, E3]
+    tulu_personas_code: [E1, E2, E3]
+    textbookreasoning: [E1, E2, E3]  # E3 -> reserve tier (D4), not dropped
+    opencharacter: [E1, E2, E3]
+  e3_to_reserve_units: [textbookreasoning]
+  E1: # prompt constrains output to be short
+    - '(?i)\b(answer|respond|reply)\s+(with|in|using)\s+(a\s+)?(single|one)\s+(word|number|letter|sentence|phrase)\b'
+    - '(?i)\b(in|with|using)\s+(one|a single|1)\s+(word|sentence|phrase|line)\b'
+    - '(?i)\b(yes\s+or\s+no|yes/no|true\s+or\s+false|true/false)\b'
+    - '(?i)\b(give|provide|output|return|state|write)\s+(only|just)\s+(the\s+)?(final\s+)?(answer|number|value|result|name|letter|option)\b'
+    - '(?i)\b(only|just)\s+(output|give|provide|return)\s+the\b'
+    - '(?i)\bjust\s+the\s+(number|answer|name|letter)\b'
+    - '(?i)\bno\s+(explanation|explanations|reasoning)\b'
+    - '(?i)\b(do\s+not|don''t)\s+(explain|provide\s+(an\s+)?explanation)\b'
+    - '(?i)\bchoose\s+the\s+(correct|best|right)\s+(option|answer|choice)\b'
+    - '(?i)\b(select|pick)\s+(one|the\s+correct)\s+(of|from)?\b'
+    - '(?i)\b(in\s+)?(under|fewer\s+than|less\s+than|no\s+more\s+than|at\s+most)\s+(\d{1,2}|ten|five|twenty)\s+words\b'
+  E2: # inherently closed tasks
+    - '\(A\)[^\n]{1,100}\(B\)[^\n]{1,100}\(C\)'      # inline options (A) .. (B) .. (C)
+    - '(?m)^\s*A[\)\.:]\s.{1,100}\n\s*B[\)\.:]\s.{1,100}\n\s*C[\)\.:]\s'   # A) B) C) option lines
+    - '(?i)\boptions\s*:'
+    - '(?i)\bwhich\s+of\s+the\s+following\b'
+    - '(?i)\b(classify|categorize|label)\s+(the|this|these|each|the following)\b'
+    - '(?i)\bfill\s+in\s+the\s+blank'
+    - '(?i)\btrue\s+or\s+false\s*[:?]'
+    - '(?i)^\s*(what|which)\s+is\s+the\s+(capital|currency|chemical\s+symbol|symbol|si\s+unit|unit|abbreviation|acronym|plural|opposite|synonym|antonym)\s+(of|for)\b[^.?!]{0,80}\??\s*$'
+    - '(?i)^\s*how\s+many\s+[^.?!]{0,80}\??\s*$'
+    - '(?i)^\s*(who|when|where)\s+(is|was|were|did)\s+[^.?!]{0,80}\??\s*$'
+    - '(?i)^\s*name\s+(the|a|one|an)\s+[^.?!]{0,80}[.?]?\s*$'
+  E2_option_lines_min: 3   # >= this many short option lines (A)/(b)/c. ...) -> multiple choice
+  open_ended: # E3(ii): presence of any of these keeps the row
+    - '(?i)\b(explain|explaining|explanation|describe|description|discuss|why|how|step[\s-]by[\s-]step|write|compare|contrast|outline|analy[sz]e|analysis|justify|summari[sz]e|elaborate|give\s+(some\s+)?examples|tell\s+me\s+about|derive|derivation|prove|show\s+that|evaluate|critique|plan|design|implement|create|develop|propose|suggest|recommend|list\s+and|pros\s+and\s+cons|advantages|disadvantages|essay|story|poem|guide|strategy|strategies|steps|process|mechanism|role\s+of|significance|importance|implications|discuss)\b'
+  # D4: for TextbookReasoning only, these question openers count as open-ended when filling from the reserve
+  science_reserve_open: '(?i)^\s*(what\s+(is|are|does|do|was|were)|what\s+happens|what\s+causes|what\s+role)\b'
+
+# ---------------------------------------------------------------------------------------------
+# Stage 3: dedup
+# ---------------------------------------------------------------------------------------------
+dedup:
+  num_perm: 128
+  threshold: 0.8
+  ngram: 5            # word n-grams
+  # When a near-dup crosses domains, keep it in the first domain of this list (scarcer pools first)
+  cross_domain_keep_priority: [formal_structured, persona_roleplay, science, coding, general_chat, math]
+  # Units whose dedup text is a field other than prompt_text (see s2 `_dedup_text`)
+  max_per_cluster: {opencharacter: 2}    # D3: same question with up to 2 different characters
+
+# ---------------------------------------------------------------------------------------------
+# Stage 4: holdout (fixed across all mixes and scales) and mixes
+# ---------------------------------------------------------------------------------------------
+holdout:
+  validation: 2000      # per domain; per sub-domain for `per_sub_domain` domains
+  test: 2000
+  per_sub_domain: [formal_structured]
+  group_split_units: {opencharacter: _group, synsql: _group}   # whole groups go to one split
+
+# Domain sampling rules (used by every mix unless the mix overrides them).
+# caps: list of passes; each pass is {column: {value_or_*: max_share}}; later passes relax caps if short.
+domains:
+  general_chat:
+    caps:
+      - {sub_domain: {"*": 0.50}}                    # D1 (guide: 0.35)
+  math:
+    caps:
+      - {_source: {"*": 0.25}}
+      - {_source: {"*": 0.35}}                       # §11 relaxed Numina caps
+  coding:
+    sub_domain_rows: {magicoder: 70000, tulu_personas_code: 22000}   # kodcode = remainder
+    caps:
+      - {sub_domain: {"*": 0.50}, _lang: {python: 0.85}}
+      - {sub_domain: {"*": 0.65}}                    # §11 relax 50% cap
+  science:
+    caps:
+      - {sub_domain: {"*": 0.25, math: 0.05}}
+      - {sub_domain: {"*": 0.35, math: 0.10}}        # §11
+  persona_roleplay:
+    caps: [{}]
+  formal_structured:
+    sub_domain_share: {sql: 0.3334, lean: 0.3333, tikz: 0.3333}
+    caps:
+      - {_trivial: {"true": 0.10}, _source: {"*": 0.45}}
+
+mixes:
+  default:            # ~1M at scale 1.0; quotas are totals (train+val+test)
+    total_rows:
+      general_chat: 166667
+      math: 166667
+      coding: 166667
+      science: 166667
+      persona_roleplay: 166666
+      formal_structured: 166666
+  # Example custom mix: more math, less role-play. Rows are TRAIN rows here (holdout is fixed).
+  math_heavy_example:
+    train_rows:
+      general_chat: 100000
+      math: 300000
+      coding: 150000
+      science: 150000
+      persona_roleplay: 50000
+      formal_structured: 150000
+    sub_domain_rows:
+      formal_structured: {sql: 60000, lean: 60000, tikz: 30000}

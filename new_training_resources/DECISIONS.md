@@ -131,7 +131,30 @@ Applied before sampling to quota, all in `config.yaml`:
 
 - No generation: response length cannot be measured; it is enforced by evidence-based elimination (§7) and templates (§6).
 
-## Open questions (asked 2026-11-18, awaiting answers)
+## User decisions (2026-11-18)
+
+- **D1 general_chat:** Magpie 300K + 500K-Filtered (500K rows deduped against 300K by prompt text); category cap
+  relaxed from 35% to **~50%** (Information seeking). Fallback trigger (a) fired.
+- **D2 general_chat:** add `allenai/tulu-3-sft-personas-instruction-following` (29,980 rows) as sub_domain
+  `tulu_persona_if` (English-only; drop rows carrying a non-English copy of the instruction; short-answer check).
+  Inspection: it is constraint-following with no persona/system message, so it does **not** fit persona_roleplay.
+- **D3 persona_roleplay:** OpenCharacter only; caps relaxed to **≤ 9 pairs per character** and **≤ 2 characters per
+  question**; splits are made **by question group** (all rows sharing a question stay in one split).
+- **D4 science:** strict §7 rules first. Rows dropped **only by E3** form a reserve pool; reserve rows fill only the
+  gap between the strict pool (after caps) and the quota. E1/E2 stay hard.
+- **D5 TikZ:** **DaTikZ-V4 only** (replaces DaTikZ-v3). Prompt content = `vlm_description` (+ original caption when
+  present). `synthetic` source (13,030 rows, generator unstated) **dropped**. Code ≥ ~150 tokens. Stratify by
+  arxiv / tex / github. Prompts must be explicit instructions (user: "formulated as questions or instructions so the
+  target model generates what we need").
+- **D6 diversity:** cheap per-source diversity levers (section above), user request.
+- **D7 custom mixes:** final pipeline must allow other distributions ("more math, less X") by specifying rows.
+
+## Open questions
+
+(none pending)
+
+## Previously open (resolved above)
+
 
 - Q1 general_chat shortfall under the 35% cap (see Magpie above).
 - Q2 persona_roleplay cannot reach 167K from OpenCharacter.

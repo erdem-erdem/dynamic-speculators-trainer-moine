@@ -18,11 +18,11 @@ def _raw_dir(key: str) -> Path:
     return p(load_config()["paths"]["raw"]) / key
 
 
-def _parquets(key: str, glob: str = "data/*.parquet") -> pd.DataFrame:
+def _parquets(key: str, glob: str = "data/*.parquet", columns=None) -> pd.DataFrame:
     files = sorted(_raw_dir(key).glob(glob))
     if not files:
         raise FileNotFoundError(f"{key}: no files for {glob}")
-    df = pd.concat([pq.read_table(f).to_pandas() for f in files], ignore_index=True)
+    df = pd.concat([pq.read_table(f, columns=columns).to_pandas() for f in files], ignore_index=True)
     df["_row"] = range(len(df))
     return df
 
@@ -46,10 +46,12 @@ def _json(path: Path) -> pd.DataFrame:
 def load_raw(key: str, **kw) -> pd.DataFrame:
     d = _raw_dir(key)
     if key in ("magpie_300k", "magpie_500k", "numinamath", "tulu_personas_code",
-               "textbookreasoning"):
-        return _parquets(key)
+               "textbookreasoning", "tulu_personas_if"):
+        return _parquets(key, **kw)
+    if key == "datikz_v4":  # skip rendered images
+        return _parquets(key, columns=["file_id", "caption", "vlm_description", "tikz_code", "source"])
     if key == "kodcode":
-        return _parquets(key, "data/train-*.parquet")
+        return _parquets(key, "data/train-*.parquet", **kw)
     if key == "datikz_v3":
         return _parquets(key, "data/train-*.parquet")
     if key == "magicoder_oss":
@@ -62,8 +64,8 @@ def load_raw(key: str, **kw) -> pd.DataFrame:
         return _json(d / "lean_workbook.json")
     if key == "lean_workbook_1009":
         return _parquets("lean_workbook", "wkbk_1009.parquet")
-    if key == "synsql":
-        return _json(d / "data.json")
+    if key == "synsql":  # converted once by s1_synsql_to_parquet.py (keeps _row)
+        return pq.read_table(d / "data.parquet", **kw).to_pandas()
     if key == "synsql_tables":
-        return _json(p(load_config()["paths"]["raw"]) / "synsql" / "tables.json")
+        return pq.read_table(p(load_config()["paths"]["raw"]) / "synsql" / "tables.parquet").to_pandas()
     raise KeyError(key)
