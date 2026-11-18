@@ -119,6 +119,7 @@ def _count_chat_chunk(msgs_list):
 def _par(fn, items, workers, chunk=2000):
     if not items:
         return []
+    _tok()  # load once in the parent; forked workers inherit it (avoids ~35 s import per worker)
     chunks = [items[i:i + chunk] for i in range(0, len(items), chunk)]
     if len(chunks) == 1:
         return fn(chunks[0])

@@ -470,6 +470,24 @@
       "llama_guard_2 not unsafe": 187899,
       "repeat_count <= 0": 186932,
       "stage2_out": 186932
+    },
+    "stage3_funnel": {
+      "stage2_out": 186932,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 186394,
+      "quality (5..6000 tokens, text)": 186391,
+      "safety (harmful-intent regex)": 186389,
+      "short-answer rules (E1/E2/E3)": 177850
+    },
+    "stage3_rules": {
+      "script_removed": 538,
+      "script_mostly_greek_cyrillic": 0,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 3,
+      "safety": 2,
+      "E1": 910,
+      "E2": 6530,
+      "E3": 1099
     }
   },
   "unit:tulu_personas_if": {
@@ -477,6 +495,24 @@
       "raw": 29980,
       "drop multilingual-instruction rows": 28642,
       "stage2_out": 28642
+    },
+    "stage3_funnel": {
+      "stage2_out": 28642,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 28609,
+      "quality (5..6000 tokens, text)": 28609,
+      "safety (harmful-intent regex)": 28609,
+      "short-answer rules (E1/E2/E3)": 26956
+    },
+    "stage3_rules": {
+      "script_removed": 32,
+      "script_mostly_greek_cyrillic": 1,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 0,
+      "safety": 0,
+      "E1": 275,
+      "E2": 19,
+      "E3": 1359
     }
   },
   "unit:numinamath": {
@@ -491,6 +527,22 @@
       "not one-step arithmetic": 537664,
       "problem >= 40 chars": 532875,
       "stage2_out": 532875
+    },
+    "stage3_funnel": {
+      "stage2_out": 532875,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 531363,
+      "quality (5..6000 tokens, text)": 531363,
+      "short-answer rules (E1/E2/E3)": 529592
+    },
+    "stage3_rules": {
+      "script_removed": 1499,
+      "script_mostly_greek_cyrillic": 13,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 0,
+      "E1": 303,
+      "E2": 1468,
+      "E3": 0
     }
   },
   "unit:magicoder_oss": {
@@ -498,6 +550,24 @@
       "raw": 75197,
       "problem non-empty": 75197,
       "stage2_out": 75197
+    },
+    "stage3_funnel": {
+      "stage2_out": 75197,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 74824,
+      "quality (5..6000 tokens, text)": 74824,
+      "safety (harmful-intent regex)": 74824,
+      "short-answer rules (E1/E2/E3)": 74823
+    },
+    "stage3_rules": {
+      "script_removed": 373,
+      "script_mostly_greek_cyrillic": 0,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 0,
+      "safety": 0,
+      "E1": 0,
+      "E2": 0,
+      "E3": 1
     }
   },
   "unit:kodcode": {
@@ -506,12 +576,48 @@
       "drop subsets ['Filter', 'Prefill', 'Evol']": 351543,
       "one style per seed question (rotated)": 172837,
       "stage2_out": 172837
+    },
+    "stage3_funnel": {
+      "stage2_out": 172837,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 172717,
+      "quality (5..6000 tokens, text)": 172717,
+      "safety (harmful-intent regex)": 172717,
+      "short-answer rules (E1/E2/E3)": 172681
+    },
+    "stage3_rules": {
+      "script_removed": 113,
+      "script_mostly_greek_cyrillic": 7,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 0,
+      "safety": 0,
+      "E1": 0,
+      "E2": 0,
+      "E3": 36
     }
   },
   "unit:tulu_personas_code": {
     "stage2_funnel": {
       "raw": 34999,
       "stage2_out": 34999
+    },
+    "stage3_funnel": {
+      "stage2_out": 34999,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 34950,
+      "quality (5..6000 tokens, text)": 34950,
+      "safety (harmful-intent regex)": 34950,
+      "short-answer rules (E1/E2/E3)": 34944
+    },
+    "stage3_rules": {
+      "script_removed": 49,
+      "script_mostly_greek_cyrillic": 0,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 0,
+      "safety": 0,
+      "E1": 0,
+      "E2": 0,
+      "E3": 6
     }
   },
   "unit:textbookreasoning": {
@@ -520,6 +626,24 @@
       "math subject limited to a 60,000 pool": 287126,
       "question non-empty": 287126,
       "stage2_out": 287126
+    },
+    "stage3_funnel": {
+      "stage2_out": 287126,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 287125,
+      "quality (5..6000 tokens, text)": 287104,
+      "short-answer rules (E1/E2/E3)": 270824
+    },
+    "stage3_rules": {
+      "script_removed": 1,
+      "script_mostly_greek_cyrillic": 0,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 21,
+      "E1": 637,
+      "E2": 15643,
+      "E3": 132322,
+      "E3_to_reserve_tier1": 49557,
+      "E3_to_reserve_tier2": 82765
     }
   },
   "unit:opencharacter": {
@@ -529,6 +653,24 @@
       "question/profile non-empty": 300758,
       "<= 2 chars/question, <= 9 pairs/char": 167260,
       "stage2_out": 167260
+    },
+    "stage3_funnel": {
+      "stage2_out": 167260,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 165973,
+      "quality (5..6000 tokens, text)": 165969,
+      "safety (harmful-intent regex)": 165965,
+      "short-answer rules (E1/E2/E3)": 158886
+    },
+    "stage3_rules": {
+      "script_removed": 339,
+      "script_mostly_greek_cyrillic": 948,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 4,
+      "safety": 4,
+      "E1": 717,
+      "E2": 4066,
+      "E3": 2296
     }
   },
   "unit:synsql": {
@@ -538,6 +680,22 @@
       "question non-empty": 2544376,
       "<= 5 rows per db (style round-robin)": 82862,
       "stage2_out": 82862
+    },
+    "stage3_funnel": {
+      "stage2_out": 82862,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 82795,
+      "quality (5..6000 tokens, text)": 82795,
+      "short-answer rules (E1/E2/E3)": 82795
+    },
+    "stage3_rules": {
+      "script_removed": 67,
+      "script_mostly_greek_cyrillic": 0,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 0,
+      "E1": 0,
+      "E2": 0,
+      "E3": 0
     }
   },
   "unit:lean_workbook": {
@@ -546,6 +704,22 @@
       "formal statement non-empty": 140214,
       "exact dedup formal statement (name-normalized)": 105045,
       "stage2_out": 105045
+    },
+    "stage3_funnel": {
+      "stage2_out": 105045,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 105045,
+      "quality (5..6000 tokens, text)": 105045,
+      "short-answer rules (E1/E2/E3)": 105045
+    },
+    "stage3_rules": {
+      "script_removed": 0,
+      "script_mostly_greek_cyrillic": 0,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 0,
+      "E1": 0,
+      "E2": 0,
+      "E3": 0
     }
   },
   "unit:datikz_v4": {
@@ -557,6 +731,22 @@
       "exact dedup description": 403992,
       "code >= 150 tokens": 369720,
       "stage2_out": 369720
+    },
+    "stage3_funnel": {
+      "stage2_out": 369720,
+      "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 369579,
+      "quality (5..6000 tokens, text)": 369579,
+      "short-answer rules (E1/E2/E3)": 369579
+    },
+    "stage3_rules": {
+      "script_removed": 137,
+      "script_mostly_greek_cyrillic": 4,
+      "quality_short": 0,
+      "quality_long": 0,
+      "quality_nontext": 0,
+      "E1": 0,
+      "E2": 0,
+      "E3": 0
     }
   }
 }

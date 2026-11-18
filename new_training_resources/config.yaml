@@ -230,9 +230,9 @@ clean:
     magpie: [E1, E2, E3]
     tulu_personas_if: [E1, E2, E3]
     numinamath: [E1, E2]             # E3 exempt (guide §5.2)
-    magicoder_oss: [E1, E2, E3]
-    kodcode: [E1, E2, E3]
-    tulu_personas_code: [E1, E2, E3]
+    magicoder_oss: [E3]          # E1/E2 match program I/O specs (YES/NO, single line) -> audit 2026-11-18
+    kodcode: [E3]          # E1/E2 match program I/O specs (YES/NO, single line) -> audit 2026-11-18
+    tulu_personas_code: [E3]          # E1/E2 match program I/O specs (YES/NO, single line) -> audit 2026-11-18
     textbookreasoning: [E1, E2, E3]  # E3 -> reserve tier (D4), not dropped
     opencharacter: [E1, E2, E3]
   e3_to_reserve_units: [textbookreasoning]
@@ -243,11 +243,11 @@ clean:
     - '(?i)\b(give|provide|output|return|state|write)\s+(only|just)\s+(the\s+)?(final\s+)?(answer|number|value|result|name|letter|option)\b'
     - '(?i)\b(only|just)\s+(output|give|provide|return)\s+the\b'
     - '(?i)\bjust\s+the\s+(number|answer|name|letter)\b'
-    - '(?i)\bno\s+(explanation|explanations|reasoning)\b'
+    - '(?i)\bno[ \t]+(explanation|explanations|reasoning)\b'
     - '(?i)\b(do\s+not|don''t)\s+(explain|provide\s+(an\s+)?explanation)\b'
     - '(?i)\bchoose\s+the\s+(correct|best|right)\s+(option|answer|choice)\b'
-    - '(?i)\b(select|pick)\s+(one|the\s+correct)\s+(of|from)?\b'
-    - '(?i)\b(in\s+)?(under|fewer\s+than|less\s+than|no\s+more\s+than|at\s+most)\s+(\d{1,2}|ten|five|twenty)\s+words\b'
+    - '(?i)\b(select|pick|choose)\s+the\s+(correct|right|best)\s+(answer|option|choice|letter)\b'
+    - '(?i)\b(in\s+)?(under|fewer\s+than|less\s+than|no\s+more\s+than|at\s+most)\s+(\d{1,2}|ten|five|twenty)\s+words\b(?!\s+(in|with|that|written|should|are|using|of|per|each))'
   E2: # inherently closed tasks
     - '\(A\)[^\n]{1,100}\(B\)[^\n]{1,100}\(C\)'      # inline options (A) .. (B) .. (C)
     - '(?m)^\s*A[\)\.:]\s.{1,100}\n\s*B[\)\.:]\s.{1,100}\n\s*C[\)\.:]\s'   # A) B) C) option lines
@@ -260,6 +260,11 @@ clean:
     - '(?i)^\s*how\s+many\s+[^.?!]{0,80}\??\s*$'
     - '(?i)^\s*(who|when|where)\s+(is|was|were|did)\s+[^.?!]{0,80}\??\s*$'
     - '(?i)^\s*name\s+(the|a|one|an)\s+[^.?!]{0,80}[.?]?\s*$'
+  # Per-unit pattern skips (index into E1 / E2 lists), from the 2026-11-18 audit:
+  #   numinamath E2[8] "How many ...?" = real counting problems; tulu_personas_if E2[2] "options:" = format constraint
+  rule_skip:
+    numinamath: {E2: [8]}
+    tulu_personas_if: {E2: [2]}
   E2_option_lines_min: 3   # >= this many short option lines (A)/(b)/c. ...) -> multiple choice
   open_ended: # E3(ii): presence of any of these keeps the row
     - '(?i)\b(explain|explaining|explanation|describe|description|discuss|why|how|step[\s-]by[\s-]step|write|compare|contrast|outline|analy[sz]e|analysis|justify|summari[sz]e|elaborate|give\s+(some\s+)?examples|tell\s+me\s+about|derive|derivation|prove|show\s+that|evaluate|critique|plan|design|implement|create|develop|propose|suggest|recommend|list\s+and|pros\s+and\s+cons|advantages|disadvantages|essay|story|poem|guide|strategy|strategies|steps|process|mechanism|role\s+of|significance|importance|implications|discuss)\b'

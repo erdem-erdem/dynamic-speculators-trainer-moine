@@ -36,10 +36,12 @@ _OPT_LINE = re.compile(r"^\s*\(?[A-Ea-e][\)\.:]\s+.{1,80}$", re.M)
 _SENT_END = re.compile(r"[.!?](\s|$)")
 
 
-def any_match(series: pd.Series, patterns: list[str]) -> tuple[pd.Series, pd.Series]:
+def any_match(series: pd.Series, patterns: list[str], skip=()) -> tuple[pd.Series, pd.Series]:
     """Return (matched bool, first matching pattern index or -1)."""
     hit = pd.Series(-1, index=series.index)
     for i, pat in enumerate(patterns):
+        if i in skip:
+            continue
         m = series.str.contains(pat, regex=True) & (hit < 0)
         hit[m] = i
     return hit >= 0, hit
@@ -70,9 +72,16 @@ def clean_unit(unit: str, base: Path, is_test: bool) -> None:
     print(f"[clean] {unit}: {len(df):,}")
     W = CFG["workers"]
 
+    import time
+    t0 = [time.time()]
+
     def log(step, d):
         funnel[step] = int(len(d))
-        print(f"    {step:<45s} {len(d):>10,}")
+        print(f"    {step:<45s} {len(d):>10,}   [{time.time() - t0[0]:.0f}s]")
+        t0[0] = time.time()
+
+    def tick(what):
+        print(f"      .. {what} [{time.time() - t0[0]:.0f}s]")
 
     # --- language: script filter (user decision; sources treated as English, no language-ID)
     if C.get("script_filter", True):
@@ -116,24 +125,27 @@ def clean_unit(unit: str, base: Path, is_test: bool) -> None:
     df["source_response_tokens"] = pd.array(count_tokens(resp.tolist(), W), dtype="Int64")
     df.loc[resp.str.len() == 0, "source_response_tokens"] = pd.NA
 
+    tick("response tokens")
     # --- short-answer rules
     which = C["short_answer_units"].get(unit, [])
     txt = df._rule_text
     e1 = e2 = e3 = pd.Series(False, index=df.index)
     if "E1" in which:
-        e1, e1i = any_match(txt, C["E1"])
+        e1, e1i = any_match(txt, C["E1"], C.get("rule_skip", {}).get(unit, {}).get("E1", []))
         df["_e1_pat"] = e1i
     if "E2" in which:
-        e2, e2i = any_match(txt, C["E2"])
+        e2, e2i = any_match(txt, C["E2"], C.get("rule_skip", {}).get(unit, {}).get("E2", []))
         opt = txt.map(lambda s: len(_OPT_LINE.findall(s))) >= C["E2_option_lines_min"]
         e2i[opt & ~e2] = 99
         e2 = e2 | opt
         df["_e2_pat"] = e2i
     openk, _ = any_match(txt, C["open_ended"])
+    tick("E1/E2/open regex")
     ev = df._e3_text.fillna("")
     ev_tok = pd.Series(np.where(ev.str.len() < 400, count_tokens(ev.tolist(), W), 10**6), index=df.index)
     one_sentence = (ev.str.len() > 0) & (ev.map(lambda s: len(_SENT_END.findall(s))) <= 1) & ~ev.str.contains("\n") & (ev.str.split().str.len() <= 40)
     short_ev = (ev.str.len() > 0) & ((ev_tok <= C["e3_max_response_tokens"]) | one_sentence)
+    tick("E3 evidence")
     if "E3" in which:
         e3 = short_ev & ~openk
     rules.update({"E1": int(e1.sum()), "E2": int((e2 & ~e1).sum()), "E3": int((e3 & ~e1 & ~e2).sum())})

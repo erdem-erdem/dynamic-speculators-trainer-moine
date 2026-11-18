@@ -1,0 +1,1 @@
+{"id": "coding-magicoder-magicoder_oss-58237", "prompt": "You are given a Python code snippet as follows:\n\n```python\nX = 5\nY = X * 2\nprint(Y)\n```\n\nWhat will be the output of the code snippet above?", "stored_response": "The output of the given code snippet will be:\n```\n10\n```", "e3_evidence": "The output of the given code snippet will be:\n```\n10\n```"}
