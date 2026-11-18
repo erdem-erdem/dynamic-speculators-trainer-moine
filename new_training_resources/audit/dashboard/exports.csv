@@ -1,0 +1,4 @@
+dataset,train,validation,test,total,cross_split_near_duplicates
+default,968000,16000,16000,1000000,0
+default_x0.5,468001,16000,16000,500001,0
+full_pool,1929864,16000,16000,1961864,0

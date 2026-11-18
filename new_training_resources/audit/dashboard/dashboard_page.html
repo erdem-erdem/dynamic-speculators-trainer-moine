@@ -1,0 +1,353 @@
+<meta name="dash-one-writer">
+<style>
+  .sp { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .sp h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+  .sp h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  .sp p { margin: 0; line-height: 1.5; max-width: 72ch; }
+  .sp-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .sp-head { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .sp-num { font-variant-numeric: tabular-nums; }
+  .sp-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: var(--cds-gap-md); }
+  .sp-tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-xs); min-width: 0; }
+  .sp-tile .sp-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .sp-tile .sp-ok { color: var(--color-ok); }
+  .sp-section { display: flex; flex-direction: column; gap: var(--cds-gap-md); min-width: 0; }
+  .sp-chart { position: relative; min-height: 120px; min-width: 0; }
+  .sp-bars { display: grid; grid-template-columns: minmax(90px, max-content) 1fr; gap: 10px var(--cds-gap-md); align-items: center; }
+  .sp-lbl { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sp-track { position: relative; height: 26px; min-width: 0; }
+  .sp-bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 3px; }
+  .sp-bar-muted { background: var(--cds-chart-muted); }
+  .sp-val { position: absolute; top: 50%; transform: translateY(-50%); font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--color-fg); }
+  .sp-stack { display: flex; height: 30px; border-radius: 3px; overflow: hidden; min-width: 0; }
+  .sp-seg { height: 100%; display: flex; align-items: center; padding: 0 6px; overflow: hidden; color: #fff; font-size: 11px; white-space: nowrap; border-right: 1px solid var(--color-bg); box-sizing: border-box; cursor: default; }
+  .sp-seg span { overflow: hidden; text-overflow: ellipsis; text-shadow: 0 0 2px rgba(0,0,0,.35); }
+  .sp-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 9px; font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; z-index: 5; }
+  .sp-tip b { font-weight: var(--cds-font-weight-medium); }
+  .sp-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .sp-legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .sp-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .sp-sw-sq { border-radius: 2px; }
+  .sp-svg text { fill: var(--cds-text-secondary); font-size: 11px; font-family: var(--font-anthropic-sans); }
+  .sp-svg .sp-src { fill: var(--color-fg); font-size: 12px; }
+  .sp-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--cds-gap-md); counter-reset: st; }
+  .sp-steps li { counter-increment: st; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); display: flex; flex-direction: column; gap: 4px; font-size: var(--cds-font-size-caption); line-height: 1.45; color: var(--color-fg-muted); }
+  .sp-steps li b { color: var(--color-fg); font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .sp-steps li b::before { content: counter(st) ". "; color: var(--color-fg-muted); }
+  .sp-tablewrap { overflow-x: auto; }
+  .sp table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .sp th, .sp td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .sp th:first-child, .sp td:first-child, .sp th.sp-l, .sp td.sp-l { text-align: left; }
+  .sp th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+  .sp details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .sp pre { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); overflow-x: auto; font-size: 12px; line-height: 1.5; margin: var(--cds-gap-sm) 0 0; }
+  .sp-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-xl); }
+</style>
+
+<div class="sp">
+  <header class="sp-head" id="overview">
+    <h1>Six-Domain Prompt Dataset</h1>
+    <p><b class="sp-num" data-draw="takeTotal" data-source="exports" data-field="total" data-where="dataset=default">—</b> English prompts in six equally weighted domains, curated from <b class="sp-num" data-draw="takeRaw" data-source="raw_total">—</b> source rows. Every domain reached its quota, and no validation or test prompt has a near-duplicate in train.</p>
+    <p class="sp-muted">Built 2026-11-18 · prompts only (responses are generated later) · seed 1234 · files in <code>new_training_resources/data/final/</code></p>
+  </header>
+
+  <section class="sp-tiles" id="headline">
+    <div class="sp-tile" id="tile-final">
+      <span class="sp-muted">Rows in the 1M dataset</span>
+      <span class="sp-big" data-draw="tFinal" data-source="exports" data-field="total" data-where="dataset=default">—</span>
+      <span class="sp-muted"><span class="sp-num" data-draw="tTrain" data-source="exports" data-field="train" data-where="dataset=default">—</span> train · <span class="sp-num" data-draw="tVal" data-source="exports" data-field="validation" data-where="dataset=default">—</span> val · <span class="sp-num" data-draw="tTest" data-source="exports" data-field="test" data-where="dataset=default">—</span> test</span>
+    </div>
+    <div class="sp-tile" id="tile-pool">
+      <span class="sp-muted">Curated pool to draw from</span>
+      <span class="sp-big" data-draw="tPool" data-source="pool_total">—</span>
+      <span class="sp-muted">all rows that passed every filter and dedup</span>
+    </div>
+    <div class="sp-tile" id="tile-raw">
+      <span class="sp-muted">Source rows read</span>
+      <span class="sp-big" data-draw="tRaw" data-source="raw_total">—</span>
+      <span class="sp-muted">11 public Hugging Face datasets</span>
+    </div>
+    <div class="sp-tile" id="tile-leak">
+      <span class="sp-muted">Train ↔ val/test near-duplicates</span>
+      <span class="sp-big sp-ok" data-draw="tLeak" data-source="exports" data-field="cross_split_near_duplicates" data-where="dataset=default">—</span>
+      <span class="sp-muted">MinHash, Jaccard ≥ 0.8</span>
+    </div>
+  </section>
+
+  <section class="sp-section" id="funnel">
+    <h2>From 6.4M source rows to the final dataset</h2>
+    <p class="sp-muted">Rows left after each stage, all sources together. SynSQL alone is 2.5M rows before its 5-per-database cap.</p>
+    <div class="sp-chart" data-draw="funnelChart" data-source="funnel"></div>
+  </section>
+
+  <div class="sp-two">
+    <section class="sp-section" id="domains">
+      <h2>Each domain: pool available vs. rows used</h2>
+      <div class="sp-legend"><span><i class="sp-sw sp-sw-sq" data-sw="0"></i>used in the 1M dataset</span><span><i class="sp-sw sp-sw-sq" data-sw="muted"></i>curated pool</span></div>
+      <div class="sp-chart" data-draw="domainChart" data-source="domains"></div>
+    </section>
+
+    <section class="sp-section" id="mix">
+      <h2>Sub-domain mix inside each domain (1M dataset)</h2>
+      <p class="sp-muted">Point at a segment for its size. Formal is equal thirds; the others follow the sources, with caps.</p>
+      <div class="sp-chart" data-draw="mixChart" data-source="sub_domains"></div>
+    </section>
+  </div>
+
+  <section class="sp-section" id="sources">
+    <h2>Per source: rows kept at each stage</h2>
+    <div class="sp-legend"><span><i class="sp-sw" data-sw="0"></i>raw</span><span><i class="sp-sw" data-sw="1"></i>after source filters</span><span><i class="sp-sw" data-sw="2"></i>after cleaning</span><span><i class="sp-sw" data-sw="3"></i>in the 1M dataset</span></div>
+    <p class="sp-muted">Log scale. Big drops are intended: SynSQL keeps 5 rows per database, Magpie drops its Math / Coding / Role-play categories, KodCode keeps one style per seed question.</p>
+    <div class="sp-chart" data-draw="sourceChart" data-source="sources"></div>
+  </section>
+
+  <section class="sp-section" id="exports">
+    <h2>Ready-made exports</h2>
+    <div class="sp-tablewrap">
+      <table data-source="exports" data-row-key="dataset">
+        <thead><tr><th data-field="dataset">dataset</th><th data-field="train">train</th><th data-field="validation">validation</th><th data-field="test">test</th><th data-field="total">total</th></tr></thead>
+        <tbody data-draw="exportRows"></tbody>
+      </table>
+    </div>
+    <p class="sp-muted">All three share the same fixed validation/test holdout. Any other mix is one command away (below).</p>
+  </section>
+
+  <section class="sp-section" id="process">
+    <h2>How it was built</h2>
+    <ol class="sp-steps">
+      <li><b>Download &amp; inspect</b>Pinned revisions of 11 sources; schemas, samples and label distributions checked; lineage traced (Magpie-seeded KodCode subsets removed).</li>
+      <li><b>Build per source</b>Source rules (verifiable math answers, no hidden MCQ, 5 rows per database, one style per seed), diversity caps, and plan → artifact → explanation templates for SQL, Lean and TikZ.</li>
+      <li><b>Clean</b>Script filter (no CJK / Arabic / Indic), 5–6,000 tokens, harmful-intent filter, and evidence-based short-answer rules with audited samples.</li>
+      <li><b>Deduplicate</b>Exact and MinHash near-duplicates within and across domains; loose clusters give a diversity rank so variety comes first.</li>
+      <li><b>Hold out</b>2K validation + 2K test per domain (per sub-domain for formal), fixed for every mix; SQL databases and role-play questions never span splits.</li>
+      <li><b>Assemble</b>Capped, diversity-first sampling per domain, final leak check, and a stratified <code>sample_order</code> so any prefix is balanced.</li>
+    </ol>
+    <details id="pull">
+      <summary>Pull your own mix</summary>
+      <pre>cd new_training_resources
+./run.sh scripts/s4_assemble.py --mix default --rows math=300000,persona_roleplay=50000 --name more_math
+./run.sh scripts/s4_assemble.py --mix default --only --rows coding=20000 --val-rows 500 --name code_20k
+./run.sh scripts/s4_assemble.py --mix default --query "prompt_tokens &lt;= 2048" --max-tier 0 --name short
+./run.sh scripts/s4_assemble.py --mix default --sub formal_structured.sql=80000 --name more_sql</pre>
+      <p class="sp-muted">Decisions and where to change them: <code>DESIGN_DECISIONS.md</code>. Full numbers: <code>REPORT.md</code>.</p>
+    </details>
+    <details id="subtable">
+      <summary>All 31 sub-domains</summary>
+      <div class="sp-tablewrap">
+        <table data-source="sub_domains" data-row-key="key">
+          <thead><tr><th data-field="key" class="sp-l">sub-domain</th><th data-field="train">train</th><th data-field="validation">val</th><th data-field="test">test</th><th data-field="curated_pool">pool</th><th data-field="prompt_tokens_median">prompt tok (median)</th><th data-field="stored_response_tokens_median">stored resp tok (median)</th></tr></thead>
+          <tbody data-draw="subRows"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+</div>
+
+<script>
+  dash.calc('raw_total', {
+    inputs: ['sources'], title: 'Source rows read', description: 'Sum of raw rows over all 11 sources.',
+    fn: (sources) => d3.sum(sources, (r) => +r.raw),
+  });
+  dash.calc('pool_total', {
+    inputs: ['domains'], title: 'Curated pool', description: 'Sum of curated pool rows over the six domains.',
+    fn: (domains) => d3.sum(domains, (r) => +r.curated_pool),
+  });
+  dash.calc('funnel', {
+    inputs: ['sources', 'domains', 'exports'], title: 'Rows after each stage',
+    description: 'Source columns summed over sources; pool summed over domains; final from the default export.',
+    fn: (sources, domains, exports) => {
+      const def = exports.find((r) => r.dataset === 'default');
+      return [
+        {stage: 'Source rows read', rows: d3.sum(sources, (r) => +r.raw)},
+        {stage: 'After source filters', rows: d3.sum(sources, (r) => +r.after_source_filters)},
+        {stage: 'After cleaning', rows: d3.sum(sources, (r) => +r.after_cleaning)},
+        {stage: 'Curated pool (deduplicated)', rows: d3.sum(domains, (r) => +r.curated_pool)},
+        {stage: '1M dataset', rows: def ? +def.total : 0},
+      ];
+    },
+  });
+</script>
+
+<script>
+  window.spFmt = d3.format(',');
+  window.spPretty = (s) => String(s).replace(/_/g, ' ');
+  window.spTip = (box) => {
+    let t = box.querySelector(':scope > .sp-tip');
+    if (!t) { t = document.createElement('div'); t.className = 'sp-tip'; t.hidden = true; box.appendChild(t); }
+    return {
+      show(ev, lines) {
+        t.replaceChildren(...lines.map((l, i) => { const e = document.createElement(i ? 'div' : 'b'); e.textContent = l; return e; }));
+        t.hidden = false;
+        const b = box.getBoundingClientRect();
+        let x = ev.clientX - b.left + 12, y = ev.clientY - b.top + 12;
+        const w = t.offsetWidth; if (x + w > b.width) x = Math.max(0, ev.clientX - b.left - w - 12);
+        t.style.left = x + 'px'; t.style.top = y + 'px';
+      },
+      hide() { t.hidden = true; },
+    };
+  };
+  const one = (id, field, where) => {
+    const d = dash.data(id);
+    if (d.status !== 'ok') return null;
+    if (!field) return d.data;
+    const [k, v] = where.split('=');
+    const r = d.data.find((x) => String(x[k]) === v);
+    return r ? r[field] : null;
+  };
+  const num = (el, v) => { el.textContent = v == null ? '—' : spFmt(+v); };
+  dash.draw('takeTotal', (el) => num(el, one('exports', 'total', 'dataset=default')));
+  dash.draw('tFinal', (el) => num(el, one('exports', 'total', 'dataset=default')));
+  dash.draw('tTrain', (el) => num(el, one('exports', 'train', 'dataset=default')));
+  dash.draw('tVal', (el) => num(el, one('exports', 'validation', 'dataset=default')));
+  dash.draw('tTest', (el) => num(el, one('exports', 'test', 'dataset=default')));
+  dash.draw('tLeak', (el) => num(el, one('exports', 'cross_split_near_duplicates', 'dataset=default')));
+  dash.draw('takeRaw', (el) => num(el, one('raw_total')));
+  dash.draw('tRaw', (el) => num(el, one('raw_total')));
+  dash.draw('tPool', (el) => num(el, one('pool_total')));
+  dash.onData(() => {
+    document.querySelectorAll('.sp [data-sw]').forEach((s) => {
+      const k = s.getAttribute('data-sw');
+      s.style.background = k === 'muted' ? 'var(--cds-chart-muted)' : dash.colors[+k % dash.colors.length];
+    });
+  });
+</script>
+
+<script>
+  // Funnel: one bar per stage, value printed
+  dash.draw('funnelChart', (el) => {
+    const d = dash.data('funnel');
+    if (d.status !== 'ok' || !d.data) { el.textContent = d.status === 'error' ? 'Failed to load' : ''; return; }
+    const rows = d.data, max = d3.max(rows, (r) => r.rows) || 1;
+    const grid = document.createElement('div'); grid.className = 'sp-bars';
+    rows.forEach((r, i) => {
+      const l = document.createElement('div'); l.className = 'sp-lbl'; l.textContent = r.stage;
+      const tr = document.createElement('div'); tr.className = 'sp-track';
+      const b = document.createElement('div'); b.className = 'sp-bar';
+      const pct = (r.rows / max) * 100;
+      b.style.width = pct + '%'; b.style.background = dash.colors[i === rows.length - 1 ? 3 : 0]; b.style.opacity = i === rows.length - 1 ? 1 : 0.55 + 0.1 * i;
+      const v = document.createElement('span'); v.className = 'sp-val';
+      v.setAttribute('data-source', 'funnel'); v.setAttribute('data-field', 'rows'); v.setAttribute('data-row', String(i));
+      v.textContent = spFmt(r.rows);
+      v.style.left = `calc(${Math.min(pct, 78)}% + 8px)`;
+      tr.append(b, v); grid.append(l, tr);
+    });
+    el.replaceChildren(grid);
+  });
+
+  // Domains: pool (muted) vs used (color)
+  dash.draw('domainChart', (el) => {
+    const d = dash.data('domains');
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'Failed to load' : ''; return; }
+    const rows = d.data.slice().sort((a, b) => +b.curated_pool - +a.curated_pool);
+    const max = d3.max(rows, (r) => +r.curated_pool) || 1;
+    const tip = spTip(el);
+    const grid = document.createElement('div'); grid.className = 'sp-bars';
+    rows.forEach((r) => {
+      const l = document.createElement('div'); l.className = 'sp-lbl'; l.textContent = spPretty(r.domain);
+      const tr = document.createElement('div'); tr.className = 'sp-track';
+      const pool = document.createElement('div'); pool.className = 'sp-bar sp-bar-muted'; pool.style.width = (+r.curated_pool / max * 100) + '%';
+      const used = document.createElement('div'); used.className = 'sp-bar'; used.style.width = (+r.total / max * 100) + '%'; used.style.background = dash.colors[0];
+      const v = document.createElement('span'); v.className = 'sp-val';
+      v.style.left = `calc(${Math.min(+r.curated_pool / max * 100, 70)}% + 8px)`;
+      const a = document.createElement('span'); a.setAttribute('data-source', 'domains'); a.setAttribute('data-field', 'total'); a.setAttribute('data-where', 'domain=' + encodeURIComponent(r.domain)); a.textContent = spFmt(+r.total);
+      const sep = document.createTextNode(' of ');
+      const p = document.createElement('span'); p.setAttribute('data-source', 'domains'); p.setAttribute('data-field', 'curated_pool'); p.setAttribute('data-where', 'domain=' + encodeURIComponent(r.domain)); p.textContent = spFmt(+r.curated_pool);
+      v.append(a, sep, p);
+      tr.append(pool, used, v);
+      tr.onpointermove = (ev) => tip.show(ev, [spPretty(r.domain), `used ${spFmt(+r.total)} (train ${spFmt(+r.train)})`, `pool ${spFmt(+r.curated_pool)} · ${d3.format('.0%')(+r.total / +r.curated_pool)} used`]);
+      tr.onpointerleave = () => tip.hide();
+      grid.append(l, tr);
+    });
+    el.replaceChildren(grid, el.querySelector(':scope > .sp-tip') || document.createTextNode(''));
+  });
+
+  // Sub-domain mix: 100% stacked bar per domain
+  dash.draw('mixChart', (el) => {
+    const d = dash.data('sub_domains');
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'Failed to load' : ''; return; }
+    const tip = spTip(el);
+    const byDom = d3.group(d.data, (r) => r.domain);
+    const grid = document.createElement('div'); grid.className = 'sp-bars';
+    [...byDom.keys()].sort().forEach((dom) => {
+      const subs = byDom.get(dom).slice().sort((a, b) => +b.total - +a.total);
+      const tot = d3.sum(subs, (r) => +r.total);
+      const l = document.createElement('div'); l.className = 'sp-lbl'; l.textContent = spPretty(dom);
+      const st = document.createElement('div'); st.className = 'sp-stack';
+      subs.forEach((r, i) => {
+        const s = document.createElement('div'); s.className = 'sp-seg';
+        const share = +r.total / tot;
+        s.style.width = (share * 100) + '%';
+        s.style.background = dash.colors[i % dash.colors.length];
+        if (share > 0.11) { const t = document.createElement('span'); t.textContent = spPretty(r.sub_domain); s.append(t); }
+        s.onpointermove = (ev) => tip.show(ev, [`${spPretty(dom)} / ${spPretty(r.sub_domain)}`, `${spFmt(+r.total)} rows · ${d3.format('.1%')(share)}`]);
+        s.onpointerleave = () => tip.hide();
+        st.append(s);
+      });
+      grid.append(l, st);
+    });
+    el.replaceChildren(grid, el.querySelector(':scope > .sp-tip') || document.createTextNode(''));
+  });
+
+  // Sources: dot plot on a log scale
+  dash.draw('sourceChart', (el) => {
+    const d = dash.data('sources');
+    if (d.status !== 'ok') { el.textContent = d.status === 'error' ? 'Failed to load' : ''; return; }
+    const keys = ['raw', 'after_source_filters', 'after_cleaning', 'in_1m_dataset'];
+    const names = ['raw', 'after source filters', 'after cleaning', 'in 1M dataset'];
+    const rows = d.data.slice().sort((a, b) => +b.raw - +a.raw);
+    const W = Math.max(320, el.clientWidth), rowH = 30;
+    const tmp = d3.select(el).append('svg').attr('class', 'sp-svg');
+    const longest = d3.max(rows, (r) => { const t = tmp.append('text').attr('class', 'sp-src').text(r.source); const w = t.node().getComputedTextLength(); t.remove(); return w; }) || 120;
+    tmp.remove();
+    const m = {l: Math.min(Math.max(longest, 110) + 14, W * 0.4), r: 16, t: 8, b: 26};
+    const H = m.t + m.b + rows.length * rowH;
+    const x = d3.scaleLog().domain([10000, 3000000]).range([m.l, W - m.r]).clamp(true);
+    const y = (i) => m.t + i * rowH + rowH / 2;
+    const svg = d3.create('svg').attr('class', 'sp-svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img')
+      .attr('aria-label', 'Rows per source at each pipeline stage, log scale');
+    const ticks = [10000, 30000, 100000, 300000, 1000000, 3000000];
+    svg.append('g').selectAll('line').data(ticks).join('line').attr('x1', x).attr('x2', x).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-grid)');
+    svg.append('g').selectAll('text').data(ticks).join('text').attr('x', x).attr('y', H - 8).attr('text-anchor', 'middle').text((t) => d3.format('~s')(t));
+    const tip = spTip(el);
+    rows.forEach((r, i) => {
+      const g = svg.append('g');
+      g.append('text').attr('class', 'sp-src').attr('x', m.l - 10).attr('y', y(i) + 4).attr('text-anchor', 'end').text(r.source);
+      const vals = keys.map((k) => Math.max(1, +r[k]));
+      g.append('line').attr('x1', x(d3.min(vals))).attr('x2', x(d3.max(vals))).attr('y1', y(i)).attr('y2', y(i)).style('stroke', 'var(--cds-chart-axis)');
+      keys.forEach((k, j) => {
+        g.append('circle').attr('cx', x(Math.max(1, +r[k]))).attr('cy', y(i)).attr('r', j === 3 ? 6 : 4.5)
+          .style('fill', dash.colors[j % dash.colors.length]).style('stroke', 'var(--color-bg)').style('stroke-width', 1.5);
+      });
+      g.append('rect').attr('x', 0).attr('y', y(i) - rowH / 2).attr('width', W).attr('height', rowH).style('fill', 'transparent')
+        .on('pointermove', (ev) => tip.show(ev, [r.source + ' → ' + spPretty(r.domain), ...keys.map((k, j) => `${names[j]}: ${spFmt(+r[k])}`)]))
+        .on('pointerleave', () => tip.hide());
+    });
+    el.replaceChildren(svg.node(), el.querySelector(':scope > .sp-tip') || document.createTextNode(''));
+  });
+
+  dash.draw('exportRows', (tb) => {
+    const d = dash.data('exports');
+    if (d.status !== 'ok') { tb.replaceChildren(); return; }
+    tb.replaceChildren(...d.data.map((r) => {
+      const tr = document.createElement('tr');
+      ['dataset', 'train', 'validation', 'test', 'total'].forEach((k) => {
+        const td = document.createElement('td'); td.textContent = k === 'dataset' ? r[k] : spFmt(+r[k]); tr.append(td);
+      });
+      return tr;
+    }));
+  });
+
+  dash.draw('subRows', (tb) => {
+    const d = dash.data('sub_domains');
+    if (d.status !== 'ok') { tb.replaceChildren(); return; }
+    tb.replaceChildren(...d.data.map((r) => {
+      const tr = document.createElement('tr');
+      ['key', 'train', 'validation', 'test', 'curated_pool', 'prompt_tokens_median', 'stored_response_tokens_median'].forEach((k) => {
+        const td = document.createElement('td');
+        if (k === 'key') { td.className = 'sp-l'; td.textContent = r[k]; } else td.textContent = r[k] === null || r[k] === '' ? '—' : spFmt(Math.round(+r[k]));
+        tr.append(td);
+      });
+      return tr;
+    }));
+  });
+</script>

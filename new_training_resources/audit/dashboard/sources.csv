@@ -1,0 +1,12 @@
+source,unit,domain,raw,after_source_filters,after_cleaning,in_1m_dataset,removed_short_answer,removed_script,science_reserve_rows
+Magpie 300K + 500K,magpie,general_chat,800000,186932,177850,144646,8539,538,0
+Tulu personas-IF,tulu_personas_if,general_chat,29980,28642,26956,22021,1653,33,0
+NuminaMath-1.5,numinamath,math,896215,532875,529592,166667,1771,1512,0
+Magicoder-OSS,magicoder_oss,coding,75197,75197,74823,71346,1,373,0
+KodCode-V1,kodcode,coding,484097,172837,172681,72667,36,120,0
+Tulu personas-code,tulu_personas_code,coding,34999,34999,34944,22654,6,49,0
+TextbookReasoning,textbookreasoning,science,651840,287126,270824,166667,16280,1,132322
+OpenCharacter,opencharacter,persona_roleplay,306140,192844,183195,166666,8139,1502,0
+SynSQL-2.5M,synsql,formal_structured,2544390,82862,82795,55566,0,67,0
+Lean Workbook,lean_workbook,formal_structured,140214,105045,105045,55550,0,0,0
+DaTikZ-V4,datikz_v4,formal_structured,427753,369720,369579,55550,0,141,0

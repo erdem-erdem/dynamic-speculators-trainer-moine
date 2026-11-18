@@ -21,6 +21,8 @@ Living record of VERIFY results (guide §16), deviations, and open questions. Ne
   5. `./run.sh scripts/s5_report.py --name default` → `REPORT.md`, `prompt_templates.md`
 - Logs in `logs/`. Long jobs run with `nohup` into `logs/*.log`.
 
+Visual overview (dashboard artifact): https://claude.ai/artifact/AHWfdZzLbGaL5d3SZEmoUV — data behind it in `audit/dashboard/` (`scripts/s5_dashboard_data.py`).
+
 ## Environment
 
 - Runs on the repo's `.venv` (Python 3.12; datasets 5.0.1, pyarrow 26.0.1, pandas 3.1.1, transformers 5.16.1),

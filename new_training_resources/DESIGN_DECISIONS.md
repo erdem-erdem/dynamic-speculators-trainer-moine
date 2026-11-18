@@ -9,6 +9,10 @@ and on every later stage (later stages skip existing outputs). Deleting `data/pr
 
 ## At a glance (2026-11-18)
 
+Visual overview (dashboard artifact): https://claude.ai/artifact/AHWfdZzLbGaL5d3SZEmoUV — data behind it in `audit/dashboard/` (`scripts/s5_dashboard_data.py`).
+
+
+
 | | rows |
 |---|---:|
 | Raw source rows read (11 sources) | 6,390,825 |
