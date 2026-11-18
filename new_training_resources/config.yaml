@@ -1,0 +1,62 @@
+# Single config for the prompt-dataset pipeline (guide §15.8).
+# Stage 1 fills `sources`; later stages add filters, templates, quotas and mixes.
+
+seed: 1234
+
+# Size switch: final total = scale * sum(domain quotas). 1.0 -> ~1M, 0.5 -> 500K variant.
+scale: 1.0
+
+paths:
+  raw: data/raw
+  processed: data/processed
+  final: data/final
+  audit: audit
+  logs: logs
+
+# Sources. `key` is the folder name under data/raw/. `revision` pins the HF commit
+# (filled from the first download; see inventory.json). `allow_patterns` limits files.
+sources:
+  magpie_300k:
+    hf_id: Magpie-Align/Magpie-Llama-3.1-Pro-300K-Filtered
+    revision: null
+    allow_patterns: ["README.md", "data/*.parquet"]
+  magpie_500k:          # fallback only (guide §5.1)
+    hf_id: Magpie-Align/Magpie-Llama-3.1-Pro-500K-Filtered
+    revision: null
+    allow_patterns: ["README.md", "data/*.parquet"]
+  numinamath:
+    hf_id: AI-MO/NuminaMath-1.5
+    revision: null
+    allow_patterns: ["README.md", "data/*.parquet"]
+  magicoder_oss:
+    hf_id: ise-uiuc/Magicoder-OSS-Instruct-75K
+    revision: null
+    allow_patterns: ["README.md", "*.jsonl"]
+  kodcode:
+    hf_id: KodCode/KodCode-V1
+    revision: null
+    allow_patterns: ["README.md", "data/*.parquet"]
+  tulu_personas_code:
+    hf_id: allenai/tulu-3-sft-personas-code
+    revision: null
+    allow_patterns: ["README.md", "data/*.parquet"]
+  textbookreasoning:
+    hf_id: MegaScience/TextbookReasoning
+    revision: null
+    allow_patterns: ["README.md", "data/*.parquet"]
+  opencharacter:
+    hf_id: xywang1/OpenCharacter
+    revision: null
+    allow_patterns: ["README.md", "*.jsonl"]
+  synsql:
+    hf_id: seeklhy/SynSQL-2.5M
+    revision: null
+    allow_patterns: ["README.md", "data.json", "tables.json"]
+  lean_workbook:
+    hf_id: InternLM/Lean-Workbook
+    revision: null
+    allow_patterns: ["README.md", "*.json", "*.parquet"]
+  datikz_v3:
+    hf_id: nllg/datikz-v3
+    revision: null
+    allow_patterns: ["README.md", "data/*.parquet"]

@@ -1,0 +1,351 @@
+{
+  "magpie_300k": {
+    "hf_id": "Magpie-Align/Magpie-Llama-3.1-Pro-300K-Filtered",
+    "revision": "1a982eea9ece373700dd8dfd04a4de08c2578c24",
+    "gated": false,
+    "private": false,
+    "license": "llama3.1",
+    "raw_dir": "data/raw/magpie_300k",
+    "raw_files": {
+      "README.md": 7752,
+      "data/train-00000-of-00004.parquet": 252082610,
+      "data/train-00002-of-00004.parquet": 253101169,
+      "data/train-00001-of-00004.parquet": 252226037,
+      "data/train-00003-of-00004.parquet": 252519010
+    },
+    "raw_rows": 300000,
+    "columns": [
+      "uuid",
+      "model",
+      "gen_input_configs",
+      "instruction",
+      "response",
+      "conversations",
+      "task_category",
+      "other_task_category",
+      "task_category_generator",
+      "difficulty",
+      "intent",
+      "knowledge",
+      "difficulty_generator",
+      "input_quality",
+      "quality_explanation",
+      "quality_generator",
+      "llama_guard_2",
+      "reward_model",
+      "instruct_reward",
+      "min_neighbor_distance",
+      "repeat_count",
+      "min_similar_uuid",
+      "instruction_length",
+      "response_length",
+      "language",
+      "_row"
+    ]
+  },
+  "magpie_500k": {
+    "hf_id": "Magpie-Align/Magpie-Llama-3.1-Pro-500K-Filtered",
+    "revision": "d73d7ee79740808f1af63a111887ed0cac26dd6c",
+    "gated": false,
+    "private": false,
+    "license": "llama3.1",
+    "raw_dir": "data/raw/magpie_500k",
+    "raw_files": {
+      "README.md": 7813,
+      "data/train-00003-of-00006.parquet": 204255655,
+      "data/train-00004-of-00006.parquet": 204679706,
+      "data/train-00002-of-00006.parquet": 203661210,
+      "data/train-00005-of-00006.parquet": 204828478,
+      "data/train-00001-of-00006.parquet": 203693168,
+      "data/train-00000-of-00006.parquet": 204146734
+    },
+    "raw_rows": 500000,
+    "columns": [
+      "uuid",
+      "model",
+      "gen_input_configs",
+      "instruction",
+      "response",
+      "conversations",
+      "task_category",
+      "other_task_category",
+      "task_category_generator",
+      "difficulty",
+      "intent",
+      "knowledge",
+      "difficulty_generator",
+      "input_quality",
+      "quality_explanation",
+      "quality_generator",
+      "llama_guard_2",
+      "reward_model",
+      "instruct_reward",
+      "min_neighbor_distance",
+      "repeat_count",
+      "min_similar_uuid",
+      "instruction_length",
+      "response_length",
+      "language",
+      "_row"
+    ]
+  },
+  "numinamath": {
+    "hf_id": "AI-MO/NuminaMath-1.5",
+    "revision": "1b05109f9e5c1ad06c0663519502416c30b300f8",
+    "gated": false,
+    "private": false,
+    "license": "apache-2.0",
+    "raw_dir": "data/raw/numinamath",
+    "raw_files": {
+      "README.md": 5017,
+      "data/train-00001-of-00003.parquet": 175917356,
+      "data/train-00000-of-00003.parquet": 195064200,
+      "data/train-00002-of-00003.parquet": 160374171
+    },
+    "raw_rows": 896215,
+    "columns": [
+      "problem",
+      "solution",
+      "answer",
+      "problem_type",
+      "question_type",
+      "problem_is_valid",
+      "solution_is_valid",
+      "source",
+      "synthetic",
+      "_row"
+    ]
+  },
+  "magicoder_oss": {
+    "hf_id": "ise-uiuc/Magicoder-OSS-Instruct-75K",
+    "revision": "5f839b1f368a76b161028bb9edff055db34022b2",
+    "gated": false,
+    "private": false,
+    "license": "mit",
+    "raw_dir": "data/raw/magicoder_oss",
+    "raw_files": {
+      "README.md": 314,
+      "data-oss_instruct-decontaminated.jsonl": 203201169
+    },
+    "raw_rows": 75197,
+    "columns": [
+      "lang",
+      "raw_index",
+      "index",
+      "seed",
+      "openai_fingerprint",
+      "problem",
+      "solution",
+      "_row"
+    ]
+  },
+  "kodcode": {
+    "hf_id": "KodCode/KodCode-V1",
+    "revision": "97d81f0695ddd7c5c02bfe16436db9a17a4a21e5",
+    "gated": false,
+    "private": false,
+    "license": "cc-by-nc-4.0",
+    "raw_dir": "data/raw/kodcode",
+    "raw_files": {
+      "README.md": 8667,
+      "data/train-00000-of-00015.parquet": 197831411,
+      "data/train-00014-of-00015.parquet": 132219063,
+      "data/train-00012-of-00015.parquet": 253876211,
+      "data/train-00002-of-00015.parquet": 153532003,
+      "data/train-00007-of-00015.parquet": 138219945,
+      "data/train-00004-of-00015.parquet": 209731339,
+      "data/train-00010-of-00015.parquet": 159193525,
+      "data/use_with_caution-00000-of-00001.parquet": 21034298,
+      "data/train-00011-of-00015.parquet": 207531397,
+      "data/train-00005-of-00015.parquet": 220810452,
+      "data/train-00013-of-00015.parquet": 176645392,
+      "data/train-00009-of-00015.parquet": 145741491,
+      "data/train-00001-of-00015.parquet": 118210721,
+      "data/train-00003-of-00015.parquet": 238516685,
+      "data/train-00008-of-00015.parquet": 180889663,
+      "data/train-00006-of-00015.parquet": 88660500
+    },
+    "raw_rows": 484097,
+    "columns": [
+      "version",
+      "style",
+      "subset",
+      "question_id",
+      "question",
+      "solution",
+      "test",
+      "test_info",
+      "gpt_pass_sequence",
+      "gpt_pass_trial_num",
+      "gpt_difficulty",
+      "gpt_pass_percentage",
+      "trials",
+      "chosen_trial",
+      "metadata",
+      "benchmark_similarity",
+      "benchmark_instruction",
+      "benchmark_task_id",
+      "filter_reason",
+      "_row"
+    ]
+  },
+  "tulu_personas_code": {
+    "hf_id": "allenai/tulu-3-sft-personas-code",
+    "revision": "1412abe88dd2976af977260788e033013449f7b2",
+    "gated": false,
+    "private": false,
+    "license": null,
+    "raw_dir": "data/raw/tulu_personas_code",
+    "raw_files": {
+      "README.md": 1539,
+      "data/train-00000-of-00001.parquet": 38600399
+    },
+    "raw_rows": 34999,
+    "columns": [
+      "id",
+      "prompt",
+      "messages",
+      "_row"
+    ]
+  },
+  "textbookreasoning": {
+    "hf_id": "MegaScience/TextbookReasoning",
+    "revision": "ca7ecbec76d01bff2e99f3dc17735b02f87d4e96",
+    "gated": false,
+    "private": false,
+    "license": "cc-by-nc-sa-4.0",
+    "raw_dir": "data/raw/textbookreasoning",
+    "raw_files": {
+      "README.md": 4752,
+      "data/train-00000-of-00001.parquet": 532362586
+    },
+    "raw_rows": 651840,
+    "columns": [
+      "question",
+      "answer",
+      "subject",
+      "reference_answer",
+      "_row"
+    ]
+  },
+  "opencharacter": {
+    "hf_id": "xywang1/OpenCharacter",
+    "revision": "506769ade40ea6997eec8193cae4f2357cb764bd",
+    "gated": false,
+    "private": false,
+    "license": "apache-2.0",
+    "raw_dir": "data/raw/opencharacter",
+    "raw_files": {
+      "synthetic_dialogue.jsonl": 1160768746,
+      "README.md": 2870,
+      "synthetic_character.jsonl": 33760131
+    },
+    "raw_rows": 306140,
+    "columns": [
+      "question_id",
+      "question",
+      "question_source",
+      "character_id",
+      "persona",
+      "character",
+      "character_answer",
+      "_row"
+    ]
+  },
+  "synsql": {
+    "hf_id": "seeklhy/SynSQL-2.5M",
+    "revision": "cca2c84cc3b41afa6b51534762a6a3a4a420baca",
+    "gated": false,
+    "private": false,
+    "license": "apache-2.0",
+    "raw_dir": "data/raw/synsql",
+    "raw_files": {
+      "tables.json": 306634395,
+      "README.md": 3528,
+      "data.json": 9363133877
+    }
+  },
+  "lean_workbook": {
+    "hf_id": "InternLM/Lean-Workbook",
+    "revision": "2e066e310b2c6d2c27616927ae131f82901c8f1c",
+    "gated": false,
+    "private": false,
+    "license": "apache-2.0",
+    "raw_dir": "data/raw/lean_workbook",
+    "raw_files": {
+      "lean_workbook.json": 94484955,
+      "wkbk_1009.parquet": 4600174,
+      "README.md": 1120
+    },
+    "raw_rows": 140214,
+    "columns": [
+      "natural_language_statement",
+      "answer",
+      "tags",
+      "formal_statement",
+      "split",
+      "proof",
+      "_row"
+    ]
+  },
+  "datikz_v3": {
+    "hf_id": "nllg/datikz-v3",
+    "revision": "ebc46732e670871f5f87b705e917c96bfc4831bb",
+    "gated": false,
+    "private": false,
+    "license": "other",
+    "raw_dir": "data/raw/datikz_v3",
+    "raw_files": {
+      "README.md": 1384,
+      "data/train-00004-of-00014.parquet": 380832138,
+      "data/train-00001-of-00014.parquet": 442469897,
+      "data/train-00008-of-00014.parquet": 453182761,
+      "data/train-00012-of-00014.parquet": 451309052,
+      "data/train-00007-of-00014.parquet": 462399307,
+      "data/train-00005-of-00014.parquet": 469932584,
+      "data/train-00006-of-00014.parquet": 470338245,
+      "data/train-00010-of-00014.parquet": 460059352,
+      "data/train-00009-of-00014.parquet": 447423297,
+      "data/train-00013-of-00014.parquet": 441343486,
+      "data/test-00000-of-00001.parquet": 33517195,
+      "data/train-00000-of-00014.parquet": 411535637,
+      "data/train-00011-of-00014.parquet": 457632176,
+      "data/train-00003-of-00014.parquet": 460641264,
+      "data/train-00002-of-00014.parquet": 466896071
+    },
+    "raw_rows": 145366,
+    "columns": [
+      "caption",
+      "code",
+      "image",
+      "pdf",
+      "uri",
+      "origin",
+      "date",
+      "_row"
+    ]
+  },
+  "lean_workbook_1009": {
+    "raw_rows": 25214,
+    "columns": [
+      "id",
+      "status",
+      "tactic",
+      "state_before",
+      "state_after",
+      "natural_language_statement",
+      "answer",
+      "formal_statement",
+      "_row"
+    ]
+  },
+  "opencharacter_profiles": {
+    "raw_rows": 20000,
+    "columns": [
+      "character_id",
+      "persona",
+      "character",
+      "_row"
+    ]
+  }
+}
