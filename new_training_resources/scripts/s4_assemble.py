@@ -34,13 +34,15 @@ from textutils import stable_hash  # noqa: E402
 CFG = load_config()
 SEED = CFG["seed"]
 BASE = p(CFG["paths"]["processed"])
+POOL_DIR = BASE / "pool"                 # v2: --profile v2 -> data/processed/v2/refined_pool
+HOLD_PATH = BASE / "holdout.parquet"     # v2: data/processed/v2/holdout.parquet
 OUT_COLS = ["id", "domain", "sub_domain", "source_dataset", "source_subset", "source_row_id", "messages",
             "prompt_text", "template_id", "per_prompt_content_type", "prompt_tokens", "source_response_tokens",
             "meta", "license", "split", "sample_order", "persona_profile", "user_turn"]
 
 
 def load_pool() -> pd.DataFrame:
-    files = sorted((BASE / "pool").glob("*/*.parquet"))
+    files = sorted(POOL_DIR.glob("*/*.parquet"))
     df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
     df["_rand"] = df.id.map(lambda s: stable_hash(f"{SEED}:{s}"))
     return df
@@ -72,7 +74,7 @@ def sample_domain(cand: pd.DataFrame, target: int, dom_cfg: dict, sub_targets: d
     sub_caps = dom_cfg.get("sub_caps") or {}
     sub_cols = {col for spec in sub_caps.values() for col in spec}
     for caps in passes:
-        cols = {col: cand[col].loc[order].astype(str).str.lower().to_numpy()
+        cols = {col: cand[col].loc[order].astype(object).where(cand[col].loc[order].notna(), "").astype(str).str.lower().to_numpy()
                 for col in set(caps) | sub_cols if col in cand}
         free_target = target - sum(fixed.values())
         for i in range(len(order)):
@@ -95,7 +97,7 @@ def sample_domain(cand: pd.DataFrame, target: int, dom_cfg: dict, sub_targets: d
                     continue
                 v = cols[col][i]
                 lim = spec.get(v, spec.get("*"))
-                if lim is None or v in ("", "nan", "none"):
+                if lim is None or v in ("", "nan", "none", "<na>"):
                     continue
                 k = (col, v, scope)
                 if counts.get(k, 0) >= lim * base:
@@ -132,7 +134,7 @@ def sample_order(df: pd.DataFrame) -> pd.Series:
 
 # ------------------------------------------------------------------ holdout
 def make_holdout(pool: pd.DataFrame) -> pd.DataFrame:
-    path = BASE / "holdout.parquet"
+    path = HOLD_PATH
     if path.exists():
         return pd.read_parquet(path)
     H = CFG["holdout"]
@@ -209,10 +211,20 @@ def main():
     ap.add_argument("--test-rows", type=int, default=None, help="test rows per domain (prefix of fixed holdout)")
     ap.add_argument("--full", action="store_true", help="no sampling: every eligible pool row goes to train")
     ap.add_argument("--skip-leak-check", action="store_true")
+    ap.add_argument("--profile", choices=["v1", "v2"], default="v1",
+                    help="v2: refined pool (data/processed/v2/refined_pool), its own holdout, and the domains / "
+                         "mixes / holdout sections of v2/config_v2.yaml")
     a = ap.parse_args()
-    global BASE
+    global BASE, POOL_DIR, HOLD_PATH
+    if a.profile == "v2":
+        import yaml
+        ov = yaml.safe_load(open(p("v2/config_v2.yaml")))
+        for k in ("domains", "mixes", "holdout"):
+            CFG[k] = ov[k]
+        POOL_DIR, HOLD_PATH = BASE / "v2" / "refined_pool", BASE / "v2" / "holdout.parquet"
     if a.test:
         BASE = BASE / "test"
+        POOL_DIR, HOLD_PATH = BASE / "pool", BASE / "holdout.parquet"
         CFG["holdout"]["validation"] = CFG["holdout"]["test"] = 100
     mix = CFG["mixes"][a.mix]
     scale = a.scale if a.scale is not None else (CFG["scale"] if "total_rows" in mix else 1.0)
@@ -310,7 +322,7 @@ def main():
             part.to_json(out / f"{sp}.jsonl", orient="records", lines=True, force_ascii=False)
         counts[sp] = {f"{d}/{s}": int(n) for (d, s), n in part.groupby(["domain", "sub_domain"]).size().items()}
         print(f"    {sp}: {len(part):,}")
-    write_json(out / "manifest.json", {"mix": a.mix, "name": name, "scale": scale, "train_rows_target": train_rows,
+    write_json(out / "manifest.json", {"profile": a.profile, "mix": a.mix, "name": name, "scale": scale, "train_rows_target": train_rows,
                                        "filters": {"query": a.query, "max_tier": a.max_tier, "full": a.full,
                                                    "val_rows": a.val_rows, "test_rows": a.test_rows},
                                        "sub_domain_rows": sub_rows, "shortfalls": shortfalls, "leak_check": leak,

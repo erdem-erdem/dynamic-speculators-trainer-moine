@@ -1,0 +1,67 @@
+# v2 refined-pool recipe. Read by scripts/v2/p5_refine.py (refine section) and by
+# `s4_assemble.py --profile v2` (domains / mixes / holdout sections). The v1 config.yaml is not changed.
+
+refine:
+  # same-meaning dedup: cosine threshold per domain (Qwen3-Embedding-0.6B, top-16 neighbours).
+  # PROVISIONAL until you pick them from audit/v2/semdup_samples/ (gate after P3).
+  # a domain value may be {sub_domain: threshold, "*": default}
+  semdup_threshold: {general_chat: 0.93, math: 0.95, coding: 0.93, science: 0.93, persona_roleplay: 0.95,
+                     formal_structured: {"*": 0.95, lean: 0.98}}
+  holdout_group_threshold: 0.90     # rows linked at >= this go wholly to one split (no near-meaning leak)
+  drop_ood_flagged: true            # P4 bench_hits flag == True
+
+  # refined-pool sizes (rows incl. validation + test). "all" = every row left after filters + dedup.
+  targets:
+    general_chat: all
+    math: 375000
+    coding: 240000                  # capped by what dedup leaves (~223K at 0.93)
+    science: {reserve_max_share: 0.16}   # all strict rows + reserve up to 16 % of science
+    persona_roleplay: 166000
+    formal_structured: {sql: all, lean: all, tikz: 75000}   # ~ mean of sql / lean after dedup
+
+  # light quality score in [0, 1] per row (picks the kept row of a dup group and the order inside a cluster)
+  quality:
+    numinamath_source: {olympiads: 1.0, olympiads_ref: 1.0, aops_forum: 1.0, amc_aime: 1.0, cn_contest: 1.0,
+                        inequalities: 1.0, number_theory: 1.0, synthetic_math: 0.8, cn_k12: 0.8, metamath: 0.7,
+                        orca_math: 0.6}
+    kodcode_pass_1: 0.6             # gpt_pass_percentage == 1.0 (often trivial); others 1.0
+    magpie_difficulty: {very hard: 1.0, hard: 1.0, medium: 1.0, easy: 0.85, very easy: 0.6}
+    sql_complexity: {Highly Complex: 1.0, Complex: 1.0, Moderate: 0.9, Simple: 0.7}
+    opener_penalty_subs: [general_chat, math, science, persona_roleplay, formal_structured/tikz]
+    opener_penalty_from_share: 0.002   # openers above this share of their sub-domain get a growing penalty
+
+  # caps inside the refined pool (share of the domain or sub-domain target), applied greedily in quality /
+  # cluster round-robin order (same sampler as v1)
+  caps:
+    math: [{_source: {orca_math: 0.15, cn_k12: 0.25, synthetic_math: 0.25, "*": 0.30}, sub_domain: {"*": 0.45}},
+           {_source: {orca_math: 0.20, "*": 0.35}, sub_domain: {"*": 0.55}}]
+    coding: [{m_subset: {Taco: 0.20, "*": 0.20}, _kod_pass1: {"true": 0.12}},
+             {m_subset: {"*": 0.30}, _kod_pass1: {"true": 0.20}}]
+    tikz: [{_source: {arxiv: 0.55, "*": 0.40}}, {_source: {"*": 0.70}}]
+    opener_max_share: 0.005         # any one opener <= 0.5 % of its sub-domain (content-opener subs only)
+  persona:
+    max_rows_per_question_group: 2  # distinct characters per same-meaning question group (raised if short)
+    max_rows_per_character: 10
+    profile_dup_threshold: 0.95     # near-identical character profiles count as one character for the cap
+
+# --- used by s4_assemble.py --profile v2 -------------------------------------------------------------------
+holdout:
+  validation: 2000
+  test: 2000
+  per_sub_domain: [formal_structured]
+  group_split_units: {opencharacter: _group, synsql: _group}
+
+domains:              # inside the refined pool the recipe already balanced things; mixes only cap lightly
+  general_chat: {caps: [{}]}
+  math: {caps: [{}]}
+  coding: {caps: [{}]}
+  science: {caps: [{}]}
+  persona_roleplay: {caps: [{}]}
+  formal_structured:
+    sub_domain_share: {sql: 0.3334, lean: 0.3333, tikz: 0.3333}
+    caps: [{}]
+
+mixes:
+  refined_1m:         # equal domains, totals incl. holdout (as v1 default)
+    total_rows: {general_chat: 166667, math: 166667, coding: 166667, science: 166667, persona_roleplay: 166666,
+                 formal_structured: 166666}
