@@ -1,0 +1,1692 @@
+{
+  "columns": [
+    "id",
+    "domain",
+    "sub_domain",
+    "source_dataset",
+    "source_subset",
+    "source_row_id",
+    "messages",
+    "prompt_text",
+    "template_id",
+    "per_prompt_content_type",
+    "prompt_tokens",
+    "source_response_tokens",
+    "meta",
+    "license",
+    "split",
+    "sample_order",
+    "persona_profile",
+    "user_turn",
+    "topic_cluster",
+    "near_copy",
+    "reserve_tier",
+    "prompt_length_band",
+    "phrasing",
+    "quality_score",
+    "has_latex",
+    "has_code",
+    "has_list",
+    "has_table"
+  ],
+  "total": 1394128,
+  "split": {
+    "train": 1358128,
+    "validation": 18000,
+    "test": 18000
+  },
+  "domain_split": {
+    "coding": {
+      "test": 3000,
+      "train": 234029,
+      "validation": 3000
+    },
+    "formal_structured": {
+      "test": 3000,
+      "train": 236690,
+      "validation": 3000
+    },
+    "general_chat": {
+      "test": 3000,
+      "train": 197466,
+      "validation": 3000
+    },
+    "math": {
+      "test": 3000,
+      "train": 355942,
+      "validation": 3000
+    },
+    "persona_roleplay": {
+      "test": 3000,
+      "train": 160000,
+      "validation": 3000
+    },
+    "science": {
+      "test": 3000,
+      "train": 174001,
+      "validation": 3000
+    }
+  },
+  "sub_split": {
+    "coding/kodcode": {
+      "test": 1812,
+      "train": 127855,
+      "validation": 1812
+    },
+    "coding/magicoder": {
+      "test": 812,
+      "train": 72767,
+      "validation": 812
+    },
+    "coding/tulu_personas_code": {
+      "test": 376,
+      "train": 33407,
+      "validation": 376
+    },
+    "formal_structured/lean": {
+      "test": 1000,
+      "train": 85881,
+      "validation": 1000
+    },
+    "formal_structured/sql": {
+      "test": 1000,
+      "train": 72784,
+      "validation": 1000
+    },
+    "formal_structured/tikz": {
+      "test": 1000,
+      "train": 78025,
+      "validation": 1000
+    },
+    "general_chat/advice_seeking": {
+      "test": 483,
+      "train": 31794,
+      "validation": 483
+    },
+    "general_chat/brainstorming": {
+      "test": 71,
+      "train": 4693,
+      "validation": 72
+    },
+    "general_chat/creative_writing": {
+      "test": 61,
+      "train": 4058,
+      "validation": 62
+    },
+    "general_chat/data_analysis": {
+      "test": 138,
+      "train": 9086,
+      "validation": 138
+    },
+    "general_chat/editing": {
+      "test": 73,
+      "train": 4847,
+      "validation": 74
+    },
+    "general_chat/information_seeking": {
+      "test": 1293,
+      "train": 85164,
+      "validation": 1294
+    },
+    "general_chat/planning": {
+      "test": 162,
+      "train": 10659,
+      "validation": 162
+    },
+    "general_chat/reasoning": {
+      "test": 321,
+      "train": 21105,
+      "validation": 321
+    },
+    "general_chat/tulu_persona_if": {
+      "test": 398,
+      "train": 26060,
+      "validation": 394
+    },
+    "math/algebra": {
+      "test": 1667,
+      "train": 192891,
+      "validation": 1667
+    },
+    "math/calculus": {
+      "test": 59,
+      "train": 7460,
+      "validation": 60
+    },
+    "math/combinatorics": {
+      "test": 249,
+      "train": 30893,
+      "validation": 250
+    },
+    "math/geometry": {
+      "test": 483,
+      "train": 59496,
+      "validation": 484
+    },
+    "math/inequalities": {
+      "test": 69,
+      "train": 8640,
+      "validation": 69
+    },
+    "math/logic_and_puzzles": {
+      "test": 122,
+      "train": 13971,
+      "validation": 122
+    },
+    "math/number_theory": {
+      "test": 309,
+      "train": 37972,
+      "validation": 309
+    },
+    "math/other": {
+      "test": 42,
+      "train": 4619,
+      "validation": 39
+    },
+    "persona_roleplay/opencharacter": {
+      "test": 3000,
+      "train": 160000,
+      "validation": 3000
+    },
+    "science/biology": {
+      "test": 545,
+      "train": 40766,
+      "validation": 545
+    },
+    "science/chemistry": {
+      "test": 316,
+      "train": 16497,
+      "validation": 316
+    },
+    "science/cs": {
+      "test": 189,
+      "train": 11468,
+      "validation": 190
+    },
+    "science/economics": {
+      "test": 13,
+      "train": 725,
+      "validation": 13
+    },
+    "science/math": {
+      "test": 664,
+      "train": 30462,
+      "validation": 664
+    },
+    "science/medicine": {
+      "test": 832,
+      "train": 57196,
+      "validation": 833
+    },
+    "science/physics": {
+      "test": 441,
+      "train": 16887,
+      "validation": 439
+    }
+  },
+  "source_domain": {
+    "AI-MO/NuminaMath-1.5||math": 361942,
+    "InternLM/Lean-Workbook||formal_structured": 87881,
+    "KodCode/KodCode-V1||coding": 131479,
+    "Magpie-Align/Magpie-Llama-3.1-Pro-300K-Filtered||general_chat": 144324,
+    "Magpie-Align/Magpie-Llama-3.1-Pro-500K-Filtered||general_chat": 32290,
+    "MegaScience/TextbookReasoning||science": 180001,
+    "allenai/tulu-3-sft-personas-code||coding": 34159,
+    "allenai/tulu-3-sft-personas-instruction-following||general_chat": 26852,
+    "ise-uiuc/Magicoder-OSS-Instruct-75K||coding": 74391,
+    "nllg/DaTikZ-V4||formal_structured": 80025,
+    "seeklhy/SynSQL-2.5M||formal_structured": 74784,
+    "xywang1/OpenCharacter||persona_roleplay": 166000
+  },
+  "prompt_tokens_sub": {
+    "coding/kodcode": {
+      "count": 131479.0,
+      "mean": 362.9,
+      "std": 199.5,
+      "min": 9.0,
+      "10%": 141.0,
+      "25%": 216.0,
+      "50%": 329.0,
+      "75%": 469.0,
+      "90%": 625.0,
+      "max": 5293.0
+    },
+    "coding/magicoder": {
+      "count": 74391.0,
+      "mean": 272.6,
+      "std": 98.5,
+      "min": 51.0,
+      "10%": 169.0,
+      "25%": 208.0,
+      "50%": 257.0,
+      "75%": 319.0,
+      "90%": 391.0,
+      "max": 5383.0
+    },
+    "coding/tulu_personas_code": {
+      "count": 34159.0,
+      "mean": 250.8,
+      "std": 76.9,
+      "min": 19.0,
+      "10%": 161.0,
+      "25%": 197.0,
+      "50%": 241.0,
+      "75%": 294.0,
+      "90%": 353.0,
+      "max": 816.0
+    },
+    "formal_structured/lean": {
+      "count": 87881.0,
+      "mean": 252.5,
+      "std": 76.7,
+      "min": 115.0,
+      "10%": 174.0,
+      "25%": 203.0,
+      "50%": 242.0,
+      "75%": 285.0,
+      "90%": 334.0,
+      "max": 1743.0
+    },
+    "formal_structured/sql": {
+      "count": 74784.0,
+      "mean": 1606.1,
+      "std": 469.9,
+      "min": 149.0,
+      "10%": 1027.0,
+      "25%": 1273.0,
+      "50%": 1582.0,
+      "75%": 1909.0,
+      "90%": 2221.0,
+      "max": 4080.0
+    },
+    "formal_structured/tikz": {
+      "count": 80025.0,
+      "mean": 259.1,
+      "std": 89.6,
+      "min": 104.0,
+      "10%": 177.0,
+      "25%": 204.0,
+      "50%": 243.0,
+      "75%": 293.0,
+      "90%": 354.0,
+      "max": 1244.0
+    },
+    "general_chat/advice_seeking": {
+      "count": 32760.0,
+      "mean": 90.1,
+      "std": 87.0,
+      "min": 12.0,
+      "10%": 31.0,
+      "25%": 42.0,
+      "50%": 63.0,
+      "75%": 102.0,
+      "90%": 175.0,
+      "max": 1028.0
+    },
+    "general_chat/brainstorming": {
+      "count": 4836.0,
+      "mean": 114.3,
+      "std": 115.6,
+      "min": 17.0,
+      "10%": 32.0,
+      "25%": 45.0,
+      "50%": 72.0,
+      "75%": 134.0,
+      "90%": 250.0,
+      "max": 952.0
+    },
+    "general_chat/creative_writing": {
+      "count": 4181.0,
+      "mean": 180.7,
+      "std": 181.7,
+      "min": 16.0,
+      "10%": 35.0,
+      "25%": 52.0,
+      "50%": 100.0,
+      "75%": 254.0,
+      "90%": 454.0,
+      "max": 1027.0
+    },
+    "general_chat/data_analysis": {
+      "count": 9362.0,
+      "mean": 154.2,
+      "std": 158.4,
+      "min": 14.0,
+      "10%": 34.0,
+      "25%": 56.0,
+      "50%": 96.0,
+      "75%": 192.0,
+      "90%": 343.9,
+      "max": 1371.0
+    },
+    "general_chat/editing": {
+      "count": 4994.0,
+      "mean": 156.5,
+      "std": 168.1,
+      "min": 16.0,
+      "10%": 33.0,
+      "25%": 49.0,
+      "50%": 86.0,
+      "75%": 196.8,
+      "90%": 389.0,
+      "max": 1114.0
+    },
+    "general_chat/information_seeking": {
+      "count": 87751.0,
+      "mean": 62.3,
+      "std": 78.1,
+      "min": 11.0,
+      "10%": 22.0,
+      "25%": 27.0,
+      "50%": 39.0,
+      "75%": 66.0,
+      "90%": 114.0,
+      "max": 1102.0
+    },
+    "general_chat/planning": {
+      "count": 10983.0,
+      "mean": 118.3,
+      "std": 135.6,
+      "min": 12.0,
+      "10%": 33.0,
+      "25%": 45.0,
+      "50%": 69.0,
+      "75%": 127.0,
+      "90%": 261.0,
+      "max": 1044.0
+    },
+    "general_chat/reasoning": {
+      "count": 21747.0,
+      "mean": 118.0,
+      "std": 110.0,
+      "min": 16.0,
+      "10%": 37.0,
+      "25%": 53.0,
+      "50%": 84.0,
+      "75%": 138.0,
+      "90%": 236.0,
+      "max": 1037.0
+    },
+    "general_chat/tulu_persona_if": {
+      "count": 26852.0,
+      "mean": 68.1,
+      "std": 27.9,
+      "min": 20.0,
+      "10%": 42.0,
+      "25%": 51.0,
+      "50%": 63.0,
+      "75%": 78.0,
+      "90%": 96.0,
+      "max": 551.0
+    },
+    "math/algebra": {
+      "count": 196225.0,
+      "mean": 83.9,
+      "std": 55.7,
+      "min": 17.0,
+      "10%": 40.0,
+      "25%": 52.0,
+      "50%": 69.0,
+      "75%": 98.0,
+      "90%": 142.0,
+      "max": 2056.0
+    },
+    "math/calculus": {
+      "count": 7579.0,
+      "mean": 78.4,
+      "std": 55.4,
+      "min": 23.0,
+      "10%": 36.0,
+      "25%": 45.0,
+      "50%": 63.0,
+      "75%": 96.0,
+      "90%": 137.0,
+      "max": 1520.0
+    },
+    "math/combinatorics": {
+      "count": 31392.0,
+      "mean": 92.1,
+      "std": 70.9,
+      "min": 16.0,
+      "10%": 43.0,
+      "25%": 56.0,
+      "50%": 75.0,
+      "75%": 107.0,
+      "90%": 152.0,
+      "max": 2056.0
+    },
+    "math/geometry": {
+      "count": 60463.0,
+      "mean": 90.3,
+      "std": 54.2,
+      "min": 16.0,
+      "10%": 43.0,
+      "25%": 56.0,
+      "50%": 77.0,
+      "75%": 109.0,
+      "90%": 156.0,
+      "max": 1602.0
+    },
+    "math/inequalities": {
+      "count": 8778.0,
+      "mean": 76.3,
+      "std": 43.5,
+      "min": 21.0,
+      "10%": 37.0,
+      "25%": 49.0,
+      "50%": 66.0,
+      "75%": 92.0,
+      "90%": 125.0,
+      "max": 655.0
+    },
+    "math/logic_and_puzzles": {
+      "count": 14215.0,
+      "mean": 93.3,
+      "std": 69.3,
+      "min": 19.0,
+      "10%": 43.0,
+      "25%": 54.0,
+      "50%": 75.0,
+      "75%": 113.0,
+      "90%": 158.0,
+      "max": 1430.0
+    },
+    "math/number_theory": {
+      "count": 38590.0,
+      "mean": 68.3,
+      "std": 50.6,
+      "min": 16.0,
+      "10%": 30.0,
+      "25%": 40.0,
+      "50%": 56.0,
+      "75%": 81.0,
+      "90%": 117.0,
+      "max": 2056.0
+    },
+    "math/other": {
+      "count": 4700.0,
+      "mean": 105.1,
+      "std": 133.3,
+      "min": 14.0,
+      "10%": 33.0,
+      "25%": 45.0,
+      "50%": 67.0,
+      "75%": 117.0,
+      "90%": 196.0,
+      "max": 1590.0
+    },
+    "persona_roleplay/opencharacter": {
+      "count": 166000.0,
+      "mean": 368.2,
+      "std": 43.3,
+      "min": 160.0,
+      "10%": 319.0,
+      "25%": 340.0,
+      "50%": 365.0,
+      "75%": 392.0,
+      "90%": 419.0,
+      "max": 1781.0
+    },
+    "science/biology": {
+      "count": 41856.0,
+      "mean": 31.4,
+      "std": 17.2,
+      "min": 12.0,
+      "10%": 19.0,
+      "25%": 23.0,
+      "50%": 28.0,
+      "75%": 35.0,
+      "90%": 44.0,
+      "max": 560.0
+    },
+    "science/chemistry": {
+      "count": 17129.0,
+      "mean": 62.1,
+      "std": 56.7,
+      "min": 13.0,
+      "10%": 24.0,
+      "25%": 32.0,
+      "50%": 44.0,
+      "75%": 69.0,
+      "90%": 119.0,
+      "max": 1703.0
+    },
+    "science/cs": {
+      "count": 11847.0,
+      "mean": 88.0,
+      "std": 67.6,
+      "min": 13.0,
+      "10%": 29.0,
+      "25%": 41.0,
+      "50%": 69.0,
+      "75%": 113.0,
+      "90%": 171.0,
+      "max": 1053.0
+    },
+    "science/economics": {
+      "count": 751.0,
+      "mean": 82.3,
+      "std": 72.8,
+      "min": 16.0,
+      "10%": 28.0,
+      "25%": 36.0,
+      "50%": 54.0,
+      "75%": 102.0,
+      "90%": 183.0,
+      "max": 642.0
+    },
+    "science/math": {
+      "count": 31790.0,
+      "mean": 87.1,
+      "std": 59.0,
+      "min": 14.0,
+      "10%": 34.0,
+      "25%": 47.0,
+      "50%": 71.0,
+      "75%": 109.0,
+      "90%": 159.0,
+      "max": 1119.0
+    },
+    "science/medicine": {
+      "count": 58861.0,
+      "mean": 35.1,
+      "std": 17.2,
+      "min": 13.0,
+      "10%": 21.0,
+      "25%": 26.0,
+      "50%": 32.0,
+      "75%": 39.0,
+      "90%": 51.0,
+      "max": 461.0
+    },
+    "science/physics": {
+      "count": 17767.0,
+      "mean": 92.6,
+      "std": 68.3,
+      "min": 13.0,
+      "10%": 30.0,
+      "25%": 45.0,
+      "50%": 75.0,
+      "75%": 119.0,
+      "90%": 177.0,
+      "max": 951.0
+    }
+  },
+  "prompt_tokens_domain": {
+    "coding": {
+      "count": 240029.0,
+      "mean": 319.0,
+      "std": 167.4,
+      "min": 9.0,
+      "10%": 155.0,
+      "25%": 208.0,
+      "50%": 280.0,
+      "75%": 387.0,
+      "90%": 535.0,
+      "max": 5383.0
+    },
+    "formal_structured": {
+      "count": 242690.0,
+      "mean": 671.8,
+      "std": 679.4,
+      "min": 104.0,
+      "10%": 185.0,
+      "25%": 221.0,
+      "50%": 282.0,
+      "75%": 1187.0,
+      "90%": 1802.0,
+      "max": 4080.0
+    },
+    "general_chat": {
+      "count": 203466.0,
+      "mean": 86.7,
+      "std": 100.4,
+      "min": 11.0,
+      "10%": 25.0,
+      "25%": 36.0,
+      "50%": 57.0,
+      "75%": 92.0,
+      "90%": 171.0,
+      "max": 1371.0
+    },
+    "math": {
+      "count": 361942.0,
+      "mean": 84.4,
+      "std": 58.8,
+      "min": 14.0,
+      "10%": 39.0,
+      "25%": 51.0,
+      "50%": 70.0,
+      "75%": 100.0,
+      "90%": 144.0,
+      "max": 2056.0
+    },
+    "persona_roleplay": {
+      "count": 166000.0,
+      "mean": 368.2,
+      "std": 43.3,
+      "min": 160.0,
+      "10%": 319.0,
+      "25%": 340.0,
+      "50%": 365.0,
+      "75%": 392.0,
+      "90%": 419.0,
+      "max": 1781.0
+    },
+    "science": {
+      "count": 180001.0,
+      "mean": 55.3,
+      "std": 50.3,
+      "min": 12.0,
+      "10%": 22.0,
+      "25%": 27.0,
+      "50%": 37.0,
+      "75%": 62.0,
+      "90%": 113.0,
+      "max": 1703.0
+    }
+  },
+  "source_response_tokens_domain": {
+    "coding": {
+      "count": 240029.0,
+      "mean": 208.5,
+      "std": 121.6,
+      "min": 11.0,
+      "25%": 122.0,
+      "50%": 188.0,
+      "75%": 269.0,
+      "max": 2068.0
+    },
+    "formal_structured": {
+      "count": 163054.0,
+      "mean": 774.5,
+      "std": 2711.7,
+      "min": 5.0,
+      "25%": 352.0,
+      "50%": 518.0,
+      "75%": 680.0,
+      "max": 96507.0
+    },
+    "general_chat": {
+      "count": 203466.0,
+      "mean": 461.9,
+      "std": 252.1,
+      "min": 1.0,
+      "25%": 293.0,
+      "50%": 469.0,
+      "75%": 617.0,
+      "max": 11474.0
+    },
+    "math": {
+      "count": 361931.0,
+      "mean": 359.0,
+      "std": 251.2,
+      "min": 1.0,
+      "25%": 195.0,
+      "50%": 299.0,
+      "75%": 453.0,
+      "max": 4631.0
+    },
+    "persona_roleplay": {
+      "count": 166000.0,
+      "mean": 384.4,
+      "std": 182.1,
+      "min": 3.0,
+      "25%": 257.0,
+      "50%": 382.0,
+      "75%": 500.0,
+      "max": 1252.0
+    },
+    "science": {
+      "count": 180001.0,
+      "mean": 371.3,
+      "std": 295.4,
+      "min": 6.0,
+      "25%": 161.0,
+      "50%": 285.0,
+      "75%": 519.0,
+      "max": 6161.0
+    }
+  },
+  "content_type": {
+    "coding": {
+      "figure_description": 0,
+      "formal_statement": 0,
+      "function_signature": 82777,
+      "library_docs": 6740,
+      "none": 41962,
+      "persona": 34159,
+      "schema": 0,
+      "seed_snippet": 74391
+    },
+    "formal_structured": {
+      "figure_description": 80025,
+      "formal_statement": 87881,
+      "function_signature": 0,
+      "library_docs": 0,
+      "none": 0,
+      "persona": 0,
+      "schema": 74784,
+      "seed_snippet": 0
+    },
+    "general_chat": {
+      "figure_description": 0,
+      "formal_statement": 0,
+      "function_signature": 0,
+      "library_docs": 0,
+      "none": 203466,
+      "persona": 0,
+      "schema": 0,
+      "seed_snippet": 0
+    },
+    "math": {
+      "figure_description": 0,
+      "formal_statement": 0,
+      "function_signature": 0,
+      "library_docs": 0,
+      "none": 361942,
+      "persona": 0,
+      "schema": 0,
+      "seed_snippet": 0
+    },
+    "persona_roleplay": {
+      "figure_description": 0,
+      "formal_statement": 0,
+      "function_signature": 0,
+      "library_docs": 0,
+      "none": 0,
+      "persona": 166000,
+      "schema": 0,
+      "seed_snippet": 0
+    },
+    "science": {
+      "figure_description": 0,
+      "formal_statement": 0,
+      "function_signature": 0,
+      "library_docs": 0,
+      "none": 180001,
+      "persona": 0,
+      "schema": 0,
+      "seed_snippet": 0
+    }
+  },
+  "length_band": {
+    "coding": {
+      "1024-2047": 0.0042,
+      "128-255": 0.3683,
+      "2048+": 0.0,
+      "256-511": 0.4654,
+      "32-63": 0.0022,
+      "512-1023": 0.1109,
+      "64-127": 0.0488,
+      "<32": 0.0
+    },
+    "formal_structured": {
+      "1024-2047": 0.2265,
+      "128-255": 0.4024,
+      "2048+": 0.0523,
+      "256-511": 0.2814,
+      "32-63": 0.0,
+      "512-1023": 0.0363,
+      "64-127": 0.001,
+      "<32": 0.0
+    },
+    "general_chat": {
+      "1024-2047": 0.0002,
+      "128-255": 0.0999,
+      "2048+": 0.0,
+      "256-511": 0.0406,
+      "32-63": 0.372,
+      "512-1023": 0.013,
+      "64-127": 0.2791,
+      "<32": 0.1953
+    },
+    "math": {
+      "1024-2047": 0.0003,
+      "128-255": 0.1233,
+      "2048+": 0.0,
+      "256-511": 0.0132,
+      "32-63": 0.3908,
+      "512-1023": 0.0013,
+      "64-127": 0.4372,
+      "<32": 0.034
+    },
+    "persona_roleplay": {
+      "1024-2047": 0.0001,
+      "128-255": 0.0003,
+      "2048+": 0.0,
+      "256-511": 0.9945,
+      "32-63": 0.0,
+      "512-1023": 0.0051,
+      "64-127": 0.0,
+      "<32": 0.0
+    },
+    "science": {
+      "1024-2047": 0.0,
+      "128-255": 0.0681,
+      "2048+": 0.0,
+      "256-511": 0.0097,
+      "32-63": 0.3918,
+      "512-1023": 0.0005,
+      "64-127": 0.1649,
+      "<32": 0.365
+    }
+  },
+  "phrasing": {
+    "coding": {
+      "instruction": 0.1802,
+      "question": 0.0006,
+      "statement": 0.8036,
+      "statement+question": 0.0156
+    },
+    "formal_structured": {
+      "instruction": 0.0298,
+      "question": 0.1572,
+      "statement": 0.7368,
+      "statement+question": 0.0762
+    },
+    "general_chat": {
+      "instruction": 0.109,
+      "question": 0.4815,
+      "statement": 0.1418,
+      "statement+question": 0.2677
+    },
+    "math": {
+      "instruction": 0.2754,
+      "question": 0.3449,
+      "statement": 0.3258,
+      "statement+question": 0.054
+    },
+    "persona_roleplay": {
+      "instruction": 0.4623,
+      "question": 0.3448,
+      "statement": 0.1853,
+      "statement+question": 0.0076
+    },
+    "science": {
+      "instruction": 0.1796,
+      "question": 0.7273,
+      "statement": 0.0775,
+      "statement+question": 0.0155
+    }
+  },
+  "format": {
+    "coding": {
+      "has_latex": 0.036,
+      "has_code": 0.7474,
+      "has_list": 0.4693,
+      "has_table": 0.0009
+    },
+    "formal_structured": {
+      "has_latex": 0.1474,
+      "has_code": 0.1953,
+      "has_list": 0.0008,
+      "has_table": 0.0
+    },
+    "general_chat": {
+      "has_latex": 0.0083,
+      "has_code": 0.0163,
+      "has_list": 0.0667,
+      "has_table": 0.0029
+    },
+    "math": {
+      "has_latex": 0.6798,
+      "has_code": 0.0006,
+      "has_list": 0.1054,
+      "has_table": 0.0038
+    },
+    "persona_roleplay": {
+      "has_latex": 0.001,
+      "has_code": 0.0014,
+      "has_list": 0.0037,
+      "has_table": 0.0002
+    },
+    "science": {
+      "has_latex": 0.263,
+      "has_code": 0.0027,
+      "has_list": 0.0319,
+      "has_table": 0.0042
+    }
+  },
+  "near_copy_share": {
+    "coding": 0.0196,
+    "formal_structured": 0.1331,
+    "general_chat": 0.0015,
+    "math": 0.1313,
+    "persona_roleplay": 0.4439,
+    "science": 0.019
+  },
+  "clusters_per_sub": {
+    "coding/kodcode": 416,
+    "coding/magicoder": 273,
+    "coding/tulu_personas_code": 187,
+    "formal_structured/lean": 308,
+    "formal_structured/sql": 288,
+    "formal_structured/tikz": 600,
+    "general_chat/advice_seeking": 182,
+    "general_chat/brainstorming": 70,
+    "general_chat/creative_writing": 65,
+    "general_chat/data_analysis": 98,
+    "general_chat/editing": 71,
+    "general_chat/information_seeking": 297,
+    "general_chat/planning": 105,
+    "general_chat/reasoning": 148,
+    "general_chat/tulu_persona_if": 164,
+    "math/algebra": 531,
+    "math/calculus": 119,
+    "math/combinatorics": 196,
+    "math/geometry": 280,
+    "math/inequalities": 108,
+    "math/logic_and_puzzles": 138,
+    "math/number_theory": 216,
+    "math/other": 79,
+    "persona_roleplay/opencharacter": 428,
+    "science/biology": 224,
+    "science/chemistry": 169,
+    "science/cs": 130,
+    "science/economics": 34,
+    "science/math": 241,
+    "science/medicine": 276,
+    "science/physics": 197
+  },
+  "science_tiers": {
+    "test": {
+      "0": 3000,
+      "1": 0
+    },
+    "train": {
+      "0": 128043,
+      "1": 45958
+    },
+    "validation": {
+      "0": 3000,
+      "1": 0
+    }
+  },
+  "template_ids": {
+    "lean": {
+      "0": 29479,
+      "1": 29318,
+      "2": 29084
+    },
+    "sql": {
+      "0": 24979,
+      "1": 24904,
+      "2": 24901
+    },
+    "tikz": {
+      "0": 26812,
+      "1": 26497,
+      "2": 26716
+    }
+  },
+  "labels": {
+    "math_source": {
+      "cn_k12": 108591,
+      "synthetic_math": 88626,
+      "orca_math": 71709,
+      "olympiads": 63544,
+      "aops_forum": 12593,
+      "cn_contest": 8614,
+      "metamath": 5791,
+      "inequalities": 709,
+      "amc_aime": 700,
+      "olympiads_ref": 553,
+      "number_theory": 512
+    },
+    "kodcode_subset": {
+      "Taco": 31087,
+      "Docs": 19580,
+      "Algorithm": 18533,
+      "Code_Contests": 15055,
+      "Codeforces": 13636,
+      "Leetcode": 12344,
+      "Apps": 7569,
+      "Data_Structure": 7275,
+      "Package": 6400
+    },
+    "kodcode_difficulty": {
+      "easy": 62405,
+      "medium": 35759,
+      "hard": 33315
+    },
+    "magicoder_lang": {
+      "python": 37849,
+      "shell": 4715,
+      "rust": 4679,
+      "cpp": 4668,
+      "typescript": 4660,
+      "java": 4500,
+      "php": 4498,
+      "swift": 4413,
+      "csharp": 4409
+    },
+    "magpie_difficulty": {
+      "medium": 101292,
+      "easy": 70688,
+      "hard": 3553,
+      "very easy": 1012,
+      "very hard": 38
+    },
+    "sql_complexity": {
+      "Complex": 25543,
+      "Moderate": 23134,
+      "Highly Complex": 18581,
+      "Simple": 7526
+    },
+    "sql_style": {
+      "Colloquial": 8404,
+      "Descriptive": 8366,
+      "Concise": 8342,
+      "Formal": 8314,
+      "Multi-turn Dialogue": 8300,
+      "Imperative": 8299,
+      "Vague": 8297,
+      "Metaphorical": 8253,
+      "Interrogative": 8209
+    },
+    "tikz_source": {
+      "arxiv": 44262,
+      "tex": 23411,
+      "github": 12352
+    },
+    "lean_split": {
+      "lean_workbook": 44634,
+      "lean_workbook_plus": 43247
+    },
+    "persona_question_source": {
+      "PH-Instruct": 82953,
+      "Alpaca": 81508,
+      "LIMA": 1539
+    }
+  },
+  "persona": {
+    "rows": 166000,
+    "characters": 19872,
+    "questions": 93325
+  },
+  "sql_databases": 16562,
+  "p5": {
+    "general_chat": {
+      "v1_pool": 204788,
+      "after_ood": 204787,
+      "after_copy_dedup": 204718,
+      "after_opener_cap": 203483,
+      "soft_demoted": 318,
+      "holdout": {
+        "validation": 3000,
+        "test": 3000
+      },
+      "removed_as_holdout_neighbours": 17,
+      "train": 197466,
+      "refined_total": 203466,
+      "train_by_sub_domain": {
+        "information_seeking": 85164,
+        "advice_seeking": 31794,
+        "tulu_persona_if": 26060,
+        "reasoning": 21105,
+        "planning": 10659,
+        "data_analysis": 9086,
+        "editing": 4847,
+        "brainstorming": 4693,
+        "creative_writing": 4058
+      },
+      "train_soft_demoted": 301,
+      "secs": 17
+    },
+    "math": {
+      "v1_pool": 497031,
+      "after_ood": 497009,
+      "after_copy_dedup": 394970,
+      "after_opener_cap": 382636,
+      "soft_demoted": 65705,
+      "holdout": {
+        "validation": 3000,
+        "test": 3000
+      },
+      "removed_as_holdout_neighbours": 819,
+      "train": 355942,
+      "refined_total": 361942,
+      "train_by_sub_domain": {
+        "algebra": 192891,
+        "geometry": 59496,
+        "number_theory": 37972,
+        "combinatorics": 30893,
+        "logic_and_puzzles": 13971,
+        "inequalities": 8640,
+        "calculus": 7460,
+        "other": 4619
+      },
+      "train_soft_demoted": 47521,
+      "secs": 24
+    },
+    "coding": {
+      "v1_pool": 282382,
+      "after_ood": 281909,
+      "after_copy_dedup": 274924,
+      "after_opener_cap": 274924,
+      "soft_demoted": 38876,
+      "holdout": {
+        "validation": 3000,
+        "test": 3000
+      },
+      "removed_as_holdout_neighbours": 2597,
+      "train": 234029,
+      "refined_total": 240029,
+      "train_by_sub_domain": {
+        "kodcode": 127855,
+        "magicoder": 72767,
+        "tulu_personas_code": 33407
+      },
+      "train_soft_demoted": 4699,
+      "secs": 30
+    },
+    "science": {
+      "v1_pool": 269711,
+      "after_ood": 269705,
+      "after_copy_dedup": 265670,
+      "after_opener_cap": 258964,
+      "soft_demoted": 8699,
+      "holdout": {
+        "validation": 3000,
+        "test": 3000
+      },
+      "removed_as_holdout_neighbours": 178,
+      "train": 174001,
+      "refined_total": 180001,
+      "train_by_sub_domain": {
+        "medicine": 57196,
+        "biology": 40766,
+        "math": 30462,
+        "physics": 16887,
+        "chemistry": 16497,
+        "cs": 11468,
+        "economics": 725
+      },
+      "train_reserve_share": 0.2641,
+      "train_tiers": {
+        "0": 128043,
+        "1": 45958
+      },
+      "train_soft_demoted": 3421,
+      "secs": 14
+    },
+    "persona_roleplay": {
+      "v1_pool": 183171,
+      "after_ood": 183167,
+      "characters": 19963,
+      "character_keys": 19623,
+      "question_groups": 95341,
+      "per_group_cap": 4,
+      "per_character_cap": 12,
+      "after_copy_dedup": 180443,
+      "after_opener_cap": 174782,
+      "soft_demoted": 82463,
+      "holdout": {
+        "validation": 3000,
+        "test": 3000
+      },
+      "removed_as_holdout_neighbours": 5692,
+      "train": 160000,
+      "refined_total": 166000,
+      "train_by_sub_domain": {
+        "opencharacter": 160000
+      },
+      "train_soft_demoted": 73682,
+      "secs": 32
+    },
+    "formal_structured": {
+      "v1_pool": 544435,
+      "after_ood": 544432,
+      "after_copy_dedup": 521570,
+      "after_opener_cap": 509901,
+      "soft_demoted": 69944,
+      "holdout": {
+        "validation": 3000,
+        "test": 3000
+      },
+      "removed_as_holdout_neighbours": 8787,
+      "train": 236690,
+      "refined_total": 242690,
+      "train_by_sub_domain": {
+        "lean": 85881,
+        "tikz": 78025,
+        "sql": 72784
+      },
+      "train_soft_demoted": 32295,
+      "secs": 94
+    }
+  },
+  "p4": {
+    "flagged_rows": 509,
+    "by_method": {
+      "emb": 206,
+      "kodcode": 296,
+      "ngram": 75
+    },
+    "by_bench": {
+      "HumanEval": 216,
+      "gsm8k_test": 15,
+      "kodcode_label": 296,
+      "qa": 2,
+      "question": 41,
+      "tool_call": 7
+    },
+    "by_sub_domain": {
+      "coding/kodcode": 465,
+      "coding/magicoder": 5,
+      "coding/tulu_personas_code": 3,
+      "formal_structured/tikz": 3,
+      "general_chat/data_analysis": 1,
+      "math/algebra": 12,
+      "math/geometry": 9,
+      "math/logic_and_puzzles": 1,
+      "persona_roleplay/opencharacter": 4,
+      "science/biology": 1,
+      "science/cs": 1,
+      "science/math": 3,
+      "science/medicine": 1
+    },
+    "review_only_rows": 4745,
+    "thresholds": {
+      "ngram": 13,
+      "ngram_min_alpha": 8,
+      "emb_flag": 0.9,
+      "emb_review": 0.8,
+      "kodcode": 0.9
+    }
+  },
+  "dedup_minhash": {
+    "input": 2028284,
+    "exact_prompt_removed": {
+      "coding/kodcode": 2,
+      "coding/tulu_personas_code": 3,
+      "general_chat/information_seeking": 4,
+      "math/algebra": 1167,
+      "math/calculus": 6,
+      "math/combinatorics": 52,
+      "math/geometry": 83,
+      "math/inequalities": 30,
+      "math/logic_and_puzzles": 445,
+      "math/number_theory": 51,
+      "math/other": 148,
+      "science/biology": 190,
+      "science/chemistry": 107,
+      "science/cs": 22,
+      "science/economics": 1,
+      "science/math": 41,
+      "science/medicine": 189,
+      "science/physics": 59
+    },
+    "exact_dedup_text_removed": {},
+    "near_cross_domain_removed": {
+      "general_chat/information_seeking": 7,
+      "math/algebra": 75,
+      "math/calculus": 8,
+      "math/combinatorics": 44,
+      "math/geometry": 10,
+      "math/inequalities": 33,
+      "math/logic_and_puzzles": 10,
+      "math/number_theory": 57,
+      "math/other": 12,
+      "persona_roleplay/opencharacter": 2,
+      "science/biology": 1,
+      "science/chemistry": 4,
+      "science/cs": 1,
+      "science/math": 13,
+      "science/medicine": 1,
+      "science/physics": 1
+    },
+    "near_within_removed": {
+      "coding/kodcode": 24,
+      "coding/magicoder": 37,
+      "formal_structured/lean": 10161,
+      "formal_structured/tikz": 2823,
+      "general_chat/information_seeking": 7,
+      "math/algebra": 18500,
+      "math/calculus": 432,
+      "math/combinatorics": 2139,
+      "math/geometry": 3677,
+      "math/inequalities": 763,
+      "math/logic_and_puzzles": 1053,
+      "math/number_theory": 3292,
+      "math/other": 474,
+      "persona_roleplay/opencharacter": 22,
+      "science/biology": 76,
+      "science/chemistry": 122,
+      "science/cs": 31,
+      "science/math": 71,
+      "science/medicine": 104,
+      "science/physics": 79
+    },
+    "diversity_loose_clusters": 1765086,
+    "output": 1981518,
+    "per_sub_domain": {
+      "coding/kodcode": 172655,
+      "coding/magicoder": 74786,
+      "coding/tulu_personas_code": 34941,
+      "formal_structured/lean": 94884,
+      "formal_structured/sql": 82795,
+      "formal_structured/tikz": 366756,
+      "general_chat/advice_seeking": 33201,
+      "general_chat/brainstorming": 4843,
+      "general_chat/creative_writing": 4213,
+      "general_chat/data_analysis": 9520,
+      "general_chat/editing": 4994,
+      "general_chat/information_seeking": 88199,
+      "general_chat/planning": 11047,
+      "general_chat/reasoning": 21815,
+      "general_chat/tulu_persona_if": 26956,
+      "math/algebra": 282420,
+      "math/calculus": 14091,
+      "math/combinatorics": 38427,
+      "math/geometry": 78589,
+      "math/inequalities": 11582,
+      "math/logic_and_puzzles": 19029,
+      "math/number_theory": 46682,
+      "math/other": 6211,
+      "persona_roleplay/opencharacter": 183171,
+      "science/biology": 50028,
+      "science/chemistry": 28431,
+      "science/cs": 16788,
+      "science/economics": 1123,
+      "science/math": 58268,
+      "science/medicine": 76107,
+      "science/physics": 38966
+    }
+  },
+  "funnels": {
+    "datikz_v4": {
+      "stage2": {
+        "raw": 427753,
+        "drop sources ['synthetic']": 414723,
+        "description >= 25 words": 414602,
+        "exact dedup code": 410807,
+        "exact dedup description": 403992,
+        "code >= 150 tokens": 369720,
+        "stage2_out": 369720
+      },
+      "stage3": {
+        "stage2_out": 369720,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 369579,
+        "quality (5..6000 tokens, text)": 369579,
+        "short-answer rules (E1/E2/E3)": 369579
+      },
+      "rules": {
+        "script_removed": 137,
+        "script_mostly_greek_cyrillic": 4,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 0,
+        "E1": 0,
+        "E2": 0,
+        "E3": 0
+      }
+    },
+    "kodcode": {
+      "stage2": {
+        "raw (train files; use_with_caution excluded)": 484097,
+        "drop subsets ['Filter', 'Prefill', 'Evol']": 351543,
+        "one style per seed question (rotated)": 172837,
+        "stage2_out": 172837
+      },
+      "stage3": {
+        "stage2_out": 172837,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 172717,
+        "quality (5..6000 tokens, text)": 172717,
+        "safety (harmful-intent regex)": 172717,
+        "short-answer rules (E1/E2/E3)": 172681
+      },
+      "rules": {
+        "script_removed": 113,
+        "script_mostly_greek_cyrillic": 7,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 0,
+        "safety": 0,
+        "E1": 0,
+        "E2": 0,
+        "E3": 36
+      }
+    },
+    "lean_workbook": {
+      "stage2": {
+        "raw (both splits)": 140214,
+        "formal statement non-empty": 140214,
+        "exact dedup formal statement (name-normalized)": 105045,
+        "stage2_out": 105045
+      },
+      "stage3": {
+        "stage2_out": 105045,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 105045,
+        "quality (5..6000 tokens, text)": 105045,
+        "short-answer rules (E1/E2/E3)": 105045
+      },
+      "rules": {
+        "script_removed": 0,
+        "script_mostly_greek_cyrillic": 0,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 0,
+        "E1": 0,
+        "E2": 0,
+        "E3": 0
+      }
+    },
+    "magicoder_oss": {
+      "stage2": {
+        "raw": 75197,
+        "problem non-empty": 75197,
+        "stage2_out": 75197
+      },
+      "stage3": {
+        "stage2_out": 75197,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 74824,
+        "quality (5..6000 tokens, text)": 74824,
+        "safety (harmful-intent regex)": 74824,
+        "short-answer rules (E1/E2/E3)": 74823
+      },
+      "rules": {
+        "script_removed": 373,
+        "script_mostly_greek_cyrillic": 0,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 0,
+        "safety": 0,
+        "E1": 0,
+        "E2": 0,
+        "E3": 1
+      }
+    },
+    "magpie": {
+      "stage2": {
+        "magpie_300k: raw": 300000,
+        "magpie_500k: raw": 500000,
+        "magpie_500k: new vs 300k (exact prompt)": 237717,
+        "union": 537717,
+        "language field == EN": 526521,
+        "task_category not null": 526388,
+        "drop Math/Coding/Role playing": 195149,
+        "input_quality in keep list": 195149,
+        "llama_guard_2 not unsafe": 187899,
+        "repeat_count <= 0": 186932,
+        "stage2_out": 186932
+      },
+      "stage3": {
+        "stage2_out": 186932,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 186394,
+        "quality (5..6000 tokens, text)": 186391,
+        "safety (harmful-intent regex)": 186389,
+        "short-answer rules (E1/E2/E3)": 177850
+      },
+      "rules": {
+        "script_removed": 538,
+        "script_mostly_greek_cyrillic": 0,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 3,
+        "safety": 2,
+        "E1": 910,
+        "E2": 6530,
+        "E3": 1099
+      }
+    },
+    "numinamath": {
+      "stage2": {
+        "raw": 896215,
+        "question_type == math-word-problem": 631522,
+        "problem_is_valid == Yes": 609543,
+        "solution_is_valid == Yes": 584752,
+        "concrete answer": 549278,
+        "not hidden-MCQ (letter answer)": 548147,
+        "no missing-figure reference": 537717,
+        "not one-step arithmetic": 537664,
+        "problem >= 40 chars": 532875,
+        "stage2_out": 532875
+      },
+      "stage3": {
+        "stage2_out": 532875,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 531363,
+        "quality (5..6000 tokens, text)": 531363,
+        "short-answer rules (E1/E2/E3)": 529592
+      },
+      "rules": {
+        "script_removed": 1499,
+        "script_mostly_greek_cyrillic": 13,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 0,
+        "E1": 303,
+        "E2": 1468,
+        "E3": 0
+      }
+    },
+    "opencharacter": {
+      "stage2": {
+        "raw (Synthetic-Dialogue)": 306140,
+        "drop code-related questions": 300758,
+        "question/profile non-empty": 300758,
+        "<= 2 chars/question, <= 12 pairs/char": 192844,
+        "stage2_out": 192844
+      },
+      "stage3": {
+        "stage2_out": 192844,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 191342,
+        "quality (5..6000 tokens, text)": 191338,
+        "safety (harmful-intent regex)": 191334,
+        "short-answer rules (E1/E2/E3)": 183195
+      },
+      "rules": {
+        "script_removed": 397,
+        "script_mostly_greek_cyrillic": 1105,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 4,
+        "safety": 4,
+        "E1": 840,
+        "E2": 4680,
+        "E3": 2619
+      }
+    },
+    "synsql": {
+      "stage2": {
+        "raw": 2544390,
+        "schema present": 2544376,
+        "question non-empty": 2544376,
+        "<= 5 rows per db (style round-robin)": 82862,
+        "stage2_out": 82862
+      },
+      "stage3": {
+        "stage2_out": 82862,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 82795,
+        "quality (5..6000 tokens, text)": 82795,
+        "short-answer rules (E1/E2/E3)": 82795
+      },
+      "rules": {
+        "script_removed": 67,
+        "script_mostly_greek_cyrillic": 0,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 0,
+        "E1": 0,
+        "E2": 0,
+        "E3": 0
+      }
+    },
+    "textbookreasoning": {
+      "stage2": {
+        "raw": 651840,
+        "math subject limited to a 60,000 pool": 287126,
+        "question non-empty": 287126,
+        "stage2_out": 287126
+      },
+      "stage3": {
+        "stage2_out": 287126,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 287125,
+        "quality (5..6000 tokens, text)": 287104,
+        "short-answer rules (E1/E2/E3)": 270824
+      },
+      "rules": {
+        "script_removed": 1,
+        "script_mostly_greek_cyrillic": 0,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 21,
+        "E1": 637,
+        "E2": 15643,
+        "E3": 132322,
+        "E3_to_reserve_tier1": 49557,
+        "E3_to_reserve_tier2": 82765
+      }
+    },
+    "tulu_personas_code": {
+      "stage2": {
+        "raw": 34999,
+        "stage2_out": 34999
+      },
+      "stage3": {
+        "stage2_out": 34999,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 34950,
+        "quality (5..6000 tokens, text)": 34950,
+        "safety (harmful-intent regex)": 34950,
+        "short-answer rules (E1/E2/E3)": 34944
+      },
+      "rules": {
+        "script_removed": 49,
+        "script_mostly_greek_cyrillic": 0,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 0,
+        "safety": 0,
+        "E1": 0,
+        "E2": 0,
+        "E3": 6
+      }
+    },
+    "tulu_personas_if": {
+      "stage2": {
+        "raw": 29980,
+        "drop multilingual-instruction rows": 28642,
+        "stage2_out": 28642
+      },
+      "stage3": {
+        "stage2_out": 28642,
+        "script filter (no CJK/Arabic/Indic/..., not mostly Greek/Cyrillic)": 28609,
+        "quality (5..6000 tokens, text)": 28609,
+        "safety (harmful-intent regex)": 28609,
+        "short-answer rules (E1/E2/E3)": 26956
+      },
+      "rules": {
+        "script_removed": 32,
+        "script_mostly_greek_cyrillic": 1,
+        "quality_short": 0,
+        "quality_long": 0,
+        "quality_nontext": 0,
+        "safety": 0,
+        "E1": 275,
+        "E2": 19,
+        "E3": 1359
+      }
+    }
+  }
+}

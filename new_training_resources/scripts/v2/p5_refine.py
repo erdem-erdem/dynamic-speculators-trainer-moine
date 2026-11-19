@@ -272,9 +272,18 @@ def pick_holdout(d: pd.DataFrame, G: Graph, dom: str):
                 sel = pd.concat([sel, o.drop(sel.index).head(n - len(sel))])
         else:
             sel = o.head(n)
-        sel = sel.sort_values("_rand")
-        split = np.array(["validation"] * nv + ["test"] * nt)[:len(sel)]
-        picked.append(sel.assign(split=split))
+        # stratified assignment: alternate validation / test inside each sub-domain (in round-robin order), then
+        # fix the exact sizes
+        sel = sel.sort_values(["sub_domain", "_tier", "_div_rank", "_rand"])
+        alt = sel.groupby("sub_domain").cumcount() % 2
+        split = np.where(alt.values == 0, "validation", "test")
+        sel = sel.assign(split=split)
+        v, t = sel.index[sel.split == "validation"], sel.index[sel.split == "test"]
+        if len(v) > nv:
+            sel.loc[v[nv:], "split"] = "test"
+        elif len(t) > nt:
+            sel.loc[t[nt:], "split"] = "validation"
+        picked.append(sel)
     h = pd.concat(picked)
     # remove from the pool: near-copies of holdout rows (lexical rule, as for copies but looser) and rows sharing
     # their v1 group (SQL database, role-play question)

@@ -7,7 +7,7 @@ fields, rejected alternatives) is in `DECISIONS.md`; measured numbers are in `RE
 Stages: `[s2]` build · `[s3c]` clean · `[s3d]` dedup · `[s4]` holdout/assembly. Rerunning a stage needs `--force` on it
 and on every later stage (later stages skip existing outputs). Deleting `data/processed/holdout.parquet` re-draws val/test.
 
-v1 phase-by-phase record: `v1/PHASES.md`. v2 refined subsets (in progress): `v2/PLAN.md`, `v2/PROGRESS.md`.
+**Full end-to-end documentation of the released dataset (sources, per-domain handling, every filter and decision, figures): `release/README.md`** — also the card of the private Hub dataset `erdem-erdem/dyn-spec-train-1.4M`. v1 phase-by-phase record: `v1/PHASES.md`. v2 refined subsets (in progress): `v2/PLAN.md`, `v2/PROGRESS.md`.
 
 ## At a glance (2026-11-18)
 
