@@ -5,7 +5,7 @@ Status keys: `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked / n
 
 ## Resume point
 
-**Waiting for approval of `PLAN.md` and the embedding model.** Nothing has run yet.
+Plan approved 2026-11-19 (Qwen3-Embedding-0.6B; new holdout from v2; OOD-only overlap check). Next: P0 setup.
 
 ## Your requests and how each is addressed
 
@@ -22,11 +22,13 @@ Status keys: `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked / n
 | R9 | Cheap, fast benchmark-overlap control | P4 | [ ] |
 | R10 | Keep the full pool; build quality subsets of it | v2 writes only to `data/processed/v2/`, `data/final/refined_*` | [x] decided |
 | R11 | Document v1 steps; v2 files separate | `../v1/PHASES.md`, `v2/` | [x] |
+| R12 | New val/test from v2 (no v1 holdout) | P5 holdout | [x] decided |
+| R13 | Old in-distribution tests retired; keep OOD tests clean (+ GSM8K, MT-Bench) | P4 | [x] decided |
 
 ## Phase checklist
 
 ### P0. Setup
-- [ ] Approve plan + embedding model
+- [x] Approve plan + embedding model (Qwen3-Embedding-0.6B)
 - [ ] Download the model (HF_HUB_OFFLINE=0 once), into the repo's HF cache
 - [ ] Pick runtime: `.venv-vllm` (vLLM 0.31, read-only use) or `.venv` transformers; no package installs into either
 - [ ] Commit the v2 docs
@@ -48,14 +50,14 @@ Status keys: `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked / n
 - [ ] k-means clusters; largest-cluster samples
 
 ### P4. Benchmark overlap
-- [!] Confirm benchmark list
-- [ ] Download benchmark prompts (small), match, flag; hits per benchmark and sub-domain
+- [x] Benchmark list: RedHatAI/speculator_benchmarks @ 2ae86aff (8 files: HumanEval, math_reasoning, summarization, qa, question/MT-Bench, rag, tool_call, translation) + openai/gsm8k test
+- [ ] Download the 8 files (small), match, flag; hits per benchmark and sub-domain
 
 ### P5. Refined recipe + exports
 - [ ] `refined` section in `config.yaml`; sampler supports cluster round-robin + extra balance keys
 - [ ] Test on 1,000 rows
 - [ ] `refined_pool` export; `refined_1m` export; leak check
-- [!] Holdout policy confirmed (keep v1 holdout)
+- [x] Holdout policy: new val/test from the refined pool (`data/processed/v2/holdout.parquet`)
 
 ### P6. Report
 - [ ] `v2/REPORT.md` (v1 vs v2 tables)
@@ -75,3 +77,4 @@ Status keys: `[ ]` to do · `[~]` in progress · `[x]` done · `[!]` blocked / n
   so kNN and k-means will use torch.
 - 2026-11-19 — science/math examined: 28.5 % proof prompts vs 1.4 % in math domain; university topics. You decided to
   keep it in science.
+- 2026-11-19 — Decisions: Qwen3-Embedding-0.6B; new holdout from v2; old in-distribution (Nemotron trajectory) tests retired; overlap check only against the OOD sets (RedHatAI/speculator_benchmarks, as in `ood_set.py` / `external_validation.py`) + GSM8K.

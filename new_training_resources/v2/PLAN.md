@@ -1,6 +1,6 @@
 # v2 — refined, more varied subsets of the v1 pool (plan)
 
-Status: **draft, waiting for approval** (2026-11-19). Progress is tracked in `PROGRESS.md` (living).
+Status: **approved 2026-11-19**; not started. Progress is tracked in `PROGRESS.md` (living).
 v1 record: `../v1/PHASES.md`.
 
 ## Goal
@@ -78,11 +78,16 @@ One row per pool `id`:
 
 ### P4. Benchmark overlap, CPU, minutes (`scripts/v2/p4_bench.py` → `v2/bench_hits.parquet`)
 
-- Benchmarks (prompts only, never trained on): MT-Bench, AlpacaEval, Arena-Hard, HumanEval(+), MBPP(+),
-  LiveCodeBench, GSM8K, MATH-500, AIME 24/25, GPQA, MMLU-Pro sample, IFEval, Spec-Bench; plus whatever the repo's
-  evaluation uses (to confirm with you).
+- **Decided (2026-11-19):** the old in-distribution tests (Nemotron trajectory validation subsets) are retired; the
+  in-distribution val/test now come from v2 itself. Only the **OOD tests** must stay clean.
+- OOD prompts, as used in the repo (`src/speculators/generator/ood_set.py`,
+  `src/speculators/generator/serving/external_validation.py`): `RedHatAI/speculator_benchmarks` @ `2ae86aff`.
+  The OOD set (`output/dflash-lora/ood-v1..v3`) uses **HumanEval, math_reasoning, summarization**; external
+  validation adds **qa, question (= MT-Bench / writing), rag, tool_call, translation**. Check all 8 files.
+- Extra checks you named: **GSM8K** (`openai/gsm8k`, test split; already in the HF cache) and MT-Bench (covered by
+  `question`).
 - Match: the v1 MinHash index (Jaccard ≥ 0.5) + exact 13-word shingles; KodCode `benchmark_similarity` as a second
-  check. Rows are **flagged** (`_bench_hit`), not deleted.
+  check. Rows are **flagged** (`_bench_hit`), then excluded from every v2 export.
 
 ### P5. Refined recipe and sampler (`config.yaml: refined` + `s4_assemble.py --pool refined`)
 
@@ -98,8 +103,11 @@ Selection per sub-domain, in order:
 Output: `data/processed/v2/refined_pool.parquet` (ids + selection reason) and exports `data/final/refined_pool/`,
 `data/final/refined_1m/` (equal domains, as v1 `default`).
 
-**Holdout:** keep the v1 validation / test holdout so v1 and v2 results are comparable; holdout rows that P3 / P4
-flag are reported, not swapped (open question below).
+**Holdout (decided 2026-11-19): new validation / test drawn from the refined pool.** Nothing has been trained or
+tested on v1, so comparability with v1 is not needed. Same rules as v1 (2K + 2K per domain, per sub-domain for
+formal; SQL split by database, role-play by question group), plus: whole same-meaning groups (P3) go to one split,
+and val / test are spread across clusters like train. Written to `data/processed/v2/holdout.parquet`; the v1 holdout
+file is left in place.
 
 ### P6. Report and dashboard (`scripts/v2/p6_report.py` → `v2/REPORT.md`, `audit/v2/`)
 
@@ -109,8 +117,8 @@ flag are reported, not swapped (open question below).
 
 ## Open decisions (yours)
 
-1. Embedding model: Qwen3-Embedding-0.6B (recommended) or another from the table.
-2. Semantic-dup threshold per domain — decided from the P3 samples.
-3. Coding final size — 200K or 230–250K, decided from the P3 dup rate.
-4. Holdout: keep the v1 holdout (recommended) or redraw it from the refined pool.
-5. Benchmark list: confirm or extend.
+Decided 2026-11-19: Qwen3-Embedding-0.6B; new holdout from v2; overlap check against the OOD sets + GSM8K.
+
+Still open:
+1. Semantic-dup threshold per domain — decided from the P3 samples.
+2. Coding final size — 200K or 230–250K, decided from the P3 dup rate.
