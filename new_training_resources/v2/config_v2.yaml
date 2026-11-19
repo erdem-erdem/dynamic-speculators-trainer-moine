@@ -2,22 +2,34 @@
 # `s4_assemble.py --profile v2` (domains / mixes / holdout sections). The v1 config.yaml is not changed.
 
 refine:
-  # same-meaning dedup: cosine threshold per domain (Qwen3-Embedding-0.6B, top-16 neighbours).
-  # PROVISIONAL until you pick them from audit/v2/semdup_samples/ (gate after P3).
-  # a domain value may be {sub_domain: threshold, "*": default}
-  semdup_threshold: {general_chat: 0.93, math: 0.95, coding: 0.93, science: 0.93, persona_roleplay: 0.95,
-                     formal_structured: {"*": 0.95, lean: 0.98}}
-  holdout_group_threshold: 0.90     # rows linked at >= this go wholly to one split (no near-meaning leak)
+  # 1) delete true copies only: same domain, cosine >= copy_cosine AND word-3-gram Jaccard >= copy_jaccard
+  #    (embeddings rate different Python / Lean / TikZ problems as near-identical, wording separates them).
+  #    Lean: equal canonical form (binder names renamed) or cosine >= 0.99 with Jaccard >= 0.8.
+  copy_cosine: 0.95
+  copy_jaccard: 0.5
+  lean_copy: {canonical: true, cosine: 0.99, jaccard: 0.8}
+  # 2) near-copies are kept but demoted: cosine >= soft_cosine to an already-chosen row -> ordered after every
+  #    first-of-its-kind row, so targets below the pool size drop near-copies first.
+  soft_cosine: {"*": 0.93, formal_structured/lean: 0.97}
+  # 3) role-play question groups: same question_id or copy rule above
   drop_ood_flagged: true            # P4 bench_hits flag == True
 
+  # holdout: drawn here, from the refined candidates; rows that are near-copies of a holdout row (cosine >= 0.93 with
+  # word Jaccard >= 0.3, or cosine >= 0.97; Lean: cosine >= 0.99 or Jaccard >= 0.8), or share its SQL database /
+  # role-play question group, are removed from the pool (no near-copy across splits)
+  holdout: {validation: 3000, test: 3000, per_sub_domain: {formal_structured: {validation: 1000, test: 1000}},
+            neighbour_rule: {cosine: 0.93, jaccard: 0.3, cosine_any: 0.97, lean_cosine: 0.99, lean_jaccard: 0.8}}
+
   # refined-pool sizes (rows incl. validation + test). "all" = every row left after filters + dedup.
+  # "~N" = approximate: the last round of the cluster round-robin is completed, so the count lands naturally
+  #        just above N (not a round number).
   targets:
     general_chat: all
-    math: 375000
-    coding: 240000                  # capped by what dedup leaves (~223K at 0.93)
-    science: {reserve_max_share: 0.16}   # all strict rows + reserve up to 16 % of science
-    persona_roleplay: 166000
-    formal_structured: {sql: all, lean: all, tikz: 75000}   # ~ mean of sql / lean after dedup
+    math: "~375000"
+    coding: "~240000"
+    science: "~180000"              # strict rows first, then reserve tier 1, then tier 2
+    persona_roleplay: "~166000"
+    formal_structured: {sql: all, lean: all, tikz: "~80000"}
 
   # light quality score in [0, 1] per row (picks the kept row of a dup group and the order inside a cluster)
   quality:
@@ -40,15 +52,16 @@ refine:
     tikz: [{_source: {arxiv: 0.55, "*": 0.40}}, {_source: {"*": 0.70}}]
     opener_max_share: 0.005         # any one opener <= 0.5 % of its sub-domain (content-opener subs only)
   persona:
-    max_rows_per_question_group: 2  # distinct characters per same-meaning question group (raised if short)
+    max_rows_per_question_group: 2  # distinct characters per question group (raised if short)
     max_rows_per_character: 10
     profile_dup_threshold: 0.95     # near-identical character profiles count as one character for the cap
 
 # --- used by s4_assemble.py --profile v2 -------------------------------------------------------------------
-holdout:
-  validation: 2000
-  test: 2000
+holdout:              # the v2 holdout file is written by p5_refine.py; these numbers only size mixes
+  validation: 3000
+  test: 3000
   per_sub_domain: [formal_structured]
+  per_sub_domain_rows: {validation: 1000, test: 1000}
   group_split_units: {opencharacter: _group, synsql: _group}
 
 domains:              # inside the refined pool the recipe already balanced things; mixes only cap lightly

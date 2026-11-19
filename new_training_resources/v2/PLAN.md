@@ -1,6 +1,6 @@
 # v2 — refined, more varied subsets of the v1 pool (plan)
 
-Status: **approved 2026-11-19**; not started. Progress is tracked in `PROGRESS.md` (living).
+Status: **built 2026-11-19** (see `PROGRESS.md`). After the P3 gate the dedup rule changed: delete only copies (meaning + wording), demote near-copies; holdout 3K + 3K per domain. Current recipe: `config_v2.yaml`. Progress is tracked in `PROGRESS.md` (living).
 v1 record: `../v1/PHASES.md`.
 
 ## Goal

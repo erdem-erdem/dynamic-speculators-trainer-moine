@@ -1,17 +1,24 @@
-"""v2 P5: build the refined pool from the v1 pool + v2 features / embeddings / clusters / OOD flags.
+"""v2 P5: build the refined pool and its validation / test split from the v1 pool + v2 signals.
 
-Per domain, in order (counts logged after every step):
+Per domain (counts logged after every step, all knobs in v2/config_v2.yaml `refine`):
   1. drop OOD-flagged rows (P4)
-  2. same-meaning dedup at the domain's threshold: one row per group, the best by a light quality score
-     (role-play: up to N distinct characters per question group, characters with near-identical profiles merged)
+  2. delete true copies only: cosine >= copy_cosine AND word-3-gram Jaccard >= copy_jaccard (P3b); Lean: equal
+     canonical form, or cosine >= 0.99 with Jaccard >= 0.8. One row per copy group is kept, the best by a light
+     quality score. Role-play: question groups (same question_id or copy rule); <= N distinct characters per group,
+     <= M rows per character (characters with near-identical profiles count as one).
   3. opener cap: one opening phrase <= opener_max_share of its sub-domain (content-opener sub-domains)
-  4. order = cluster round-robin (rank inside its k-means cluster by quality, then seeded random); science reserve
-     rows rank after the strict rows of their cluster, so reserve fills thinly covered clusters first
-  5. capped greedy selection to the target (v1 sampler, s4_assemble.sample_domain)
-Holdout groups: rows linked at >= holdout_group_threshold (or sharing a v1 split group) share `_group`.
+  4. order: cluster round-robin (rank inside the k-means cluster by quality, then seeded random); near-copies
+     (cosine >= soft_cosine to an earlier row in that order) are demoted behind every first-of-its-kind row;
+     science: strict rows, then reserve tier 1, then tier 2
+  5. holdout: validation / test drawn first in that order, spread over sub-domains and clusters; rows that are kNN
+     neighbours (cosine >= neighbour_cosine) of a holdout row, or share its SQL database / role-play question
+     group, are removed from the pool
+  6. train: capped greedy selection (v1 sampler) to target - holdout; "~N" targets finish the last round-robin
+     round, so counts land naturally just above N
 
-Writes data/processed/v2/refined_pool/{domain}/{sub}.parquet (v1 pool schema; `_div_rank` = round-robin rank,
-`_group` = v2 group; v1 values kept as `_v1_div_rank`, `_v1_group`) + v2/p5_stats.json.
+Writes data/processed/v2/refined_pool/{domain}/{sub}.parquet (v1 pool schema; `_div_rank` = v2 order,
+`_group` = id; v1 values kept as `_v1_div_rank`, `_v1_group`), data/processed/v2/holdout.parquet,
+v2/p5_stats.json. The v1 pool is only read.
 
 Usage: ./run.sh scripts/v2/p5_refine.py [--only math] [--dry]
 """
@@ -40,44 +47,49 @@ R = V2CFG["refine"]
 PROC = p(CFG["paths"]["processed"])
 V2 = PROC / "v2"
 SEED = CFG["seed"]
+SOFT_OFFSET = 10**7
 
 
 def log(msg):
     print(msg, flush=True)
 
 
-# ------------------------------------------------------------------ inputs
-def load_domain(dom: str) -> pd.DataFrame:
-    parts = []
-    for f in sorted((PROC / "pool" / dom).glob("*.parquet")):
-        d = pd.read_parquet(f)
-        fe = pd.read_parquet(V2 / "features" / dom / f.name)
-        keep = [c for c in fe.columns if c.startswith("m_") or c in
-                ("id", "len_band", "has_latex", "has_code", "has_list", "has_table", "phrasing", "opener",
-                 "opener_share")]
-        d = d.merge(fe[keep], on="id", how="left")
-        cl = pd.read_parquet(V2 / "clusters" / dom / f.name)
-        d = d.merge(cl, on="id", how="left")
-        parts.append(d)
-    d = pd.concat(parts, ignore_index=True)
-    d["_rand"] = d.id.map(lambda s: stable_hash(f"{SEED}:{s}"))
-    return d
+# ------------------------------------------------------------------ shared inputs
+class Graph:
+    """Global kNN (P3) and lexical edges (P3b), addressed by pool id."""
 
+    def __init__(self):
+        idx = pd.read_parquet(V2 / "knn" / "index.parquet", columns=["id"])
+        self.gid = pd.Series(np.arange(len(idx)), index=idx.id.values)
+        self.I = np.load(V2 / "knn" / "idx.npy", mmap_mode="r")
+        self.S = np.load(V2 / "knn" / "sim.npy", mmap_mode="r")
+        e = np.load(V2 / "knn" / "edges_093.npy")
+        sj = np.load(V2 / "knn" / "edges_093_sim_jacc.npy")
+        self.ea, self.eb, self.es, self.ej = e[0], e[1], sj[0], sj[1]
+        self.lean_canon = pd.read_parquet(V2 / "lean_canonical.parquet").set_index("id").canon
 
-def knn_edges(ids: pd.Series, th: float):
-    """Edges (i, j) between rows of `ids` (positions) with cosine >= th, from the global kNN."""
-    index = pd.read_parquet(V2 / "knn" / "index.parquet", columns=["id"])
-    I = np.load(V2 / "knn" / "idx.npy", mmap_mode="r")
-    S = np.load(V2 / "knn" / "sim.npy", mmap_mode="r")
-    pos = pd.Series(np.arange(len(ids)), index=ids.values)
-    g = index.id.map(pos)  # global row -> local position (NaN if not in this frame)
-    rows = np.nonzero(g.notna().values)[0]
-    loc = g.values
-    ii, ss = np.asarray(I[rows]), np.asarray(S[rows]).astype(np.float32)
-    a_loc = np.repeat(loc[rows], ii.shape[1])
-    b_loc = loc[ii.ravel()]
-    m = (ss.ravel() >= th) & ~np.isnan(b_loc)
-    return a_loc[m].astype(np.int64), b_loc[m].astype(np.int64), ss.ravel()[m]
+    def local(self, ids: pd.Series):
+        """global row -> local position (or -1) for the rows in `ids`."""
+        loc = np.full(len(self.gid), -1, dtype=np.int64)
+        loc[self.gid.loc[ids.values].values] = np.arange(len(ids))
+        return loc
+
+    def lex_edges(self, ids: pd.Series):
+        loc = self.local(ids)
+        a, b = loc[self.ea], loc[self.eb]
+        m = (a >= 0) & (b >= 0)
+        return a[m], b[m], self.es[m], self.ej[m]
+
+    def knn(self, ids: pd.Series, th: float):
+        """Directed kNN edges (local a -> local b) with cosine >= th, both rows in `ids`."""
+        loc = self.local(ids)
+        g = self.gid.loc[ids.values].values
+        I = np.asarray(self.I[g])
+        S = np.asarray(self.S[g]).astype(np.float32)
+        a = np.repeat(np.arange(len(ids)), I.shape[1])
+        b = loc[I.ravel()]
+        m = (S.ravel() >= th) & (b >= 0)
+        return a[m], b[m]
 
 
 def components(n, a, b):
@@ -87,7 +99,28 @@ def components(n, a, b):
     return connected_components(g, directed=False)[1]
 
 
+def load_domain(dom: str) -> pd.DataFrame:
+    parts = []
+    for f in sorted((PROC / "pool" / dom).glob("*.parquet")):
+        d = pd.read_parquet(f)
+        fe = pd.read_parquet(V2 / "features" / dom / f.name)
+        keep = [c for c in fe.columns if c.startswith("m_") or c in
+                ("id", "len_band", "has_latex", "has_code", "has_list", "has_table", "phrasing", "opener",
+                 "opener_share")]
+        d = d.merge(fe[keep], on="id", how="left")
+        d = d.merge(pd.read_parquet(V2 / "clusters" / dom / f.name), on="id", how="left")
+        parts.append(d)
+    d = pd.concat(parts, ignore_index=True)
+    d["_rand"] = d.id.map(lambda s: stable_hash(f"{SEED}:{s}"))
+    return d
+
+
 # ------------------------------------------------------------------ quality
+def content_opener(d):
+    subs = set(R["quality"]["opener_penalty_subs"])
+    return (d.domain.isin(subs) | (d.domain + "/" + d.sub_domain).isin(subs)).values
+
+
 def quality(d: pd.DataFrame) -> np.ndarray:
     Q = R["quality"]
     q = np.ones(len(d))
@@ -99,82 +132,75 @@ def quality(d: pd.DataFrame) -> np.ndarray:
         q *= d.m_difficulty.map(Q["magpie_difficulty"]).fillna(1.0).values
     if "m_sql_complexity" in d:
         q *= d.m_sql_complexity.map(Q["sql_complexity"]).fillna(1.0).values
-    subs = set(Q["opener_penalty_subs"])
-    content = d.domain.isin(subs) | (d.domain + "/" + d.sub_domain).isin(subs)
     t = Q["opener_penalty_from_share"]
     pen = np.clip((d.opener_share.fillna(0).values - t) / (10 * t), 0, 0.3)
-    q *= np.where(content.values, 1 - pen, 1.0)
-    return q
+    return q * np.where(content_opener(d), 1 - pen, 1.0)
 
 
-def content_opener(d):
-    subs = set(R["quality"]["opener_penalty_subs"])
-    return (d.domain.isin(subs) | (d.domain + "/" + d.sub_domain).isin(subs)).values
+# ------------------------------------------------------------------ step 2: copies
+def copy_groups(d: pd.DataFrame, G: Graph) -> np.ndarray:
+    a, b, s, j = G.lex_edges(d.id)
+    lean = (d.sub_domain.values == "lean")
+    lc = R["lean_copy"]
+    nonlean = ~lean[a] & ~lean[b]
+    m = nonlean & (s >= R["copy_cosine"]) & (j >= R["copy_jaccard"])
+    m |= lean[a] & lean[b] & (s >= lc["cosine"]) & (j >= lc["jaccard"])
+    a, b = a[m], b[m]
+    if lean.any() and lc.get("canonical"):
+        canon = d.id.map(G.lean_canon).where(pd.Series(lean, index=d.index))
+        first = pd.Series(np.arange(len(d))).groupby(canon.values).transform("first")
+        pos = np.nonzero(lean & canon.notna().values)[0]
+        f = first.reindex(pos).values.astype(np.int64)
+        k = f != pos
+        a, b = np.concatenate([a, pos[k]]), np.concatenate([b, f[k]])
+    return components(len(d), a, b)
 
 
-# ------------------------------------------------------------------ steps
-def th_array(d: pd.DataFrame, th) -> np.ndarray:
-    """Per-row threshold: a number, or {sub_domain: number, "*": default}."""
-    if isinstance(th, dict):
-        return d.sub_domain.map(lambda x: th.get(x, th["*"])).to_numpy(dtype=float)
-    return np.full(len(d), float(th))
+def keep_best(d: pd.DataFrame, comp: np.ndarray) -> pd.DataFrame:
+    d = d.assign(_copy_group=comp)
+    o = d.sort_values(["_copy_group", "_q", "_rand"], ascending=[True, False, True])
+    return d.loc[o.drop_duplicates("_copy_group").index]
 
 
-def sem_edges(d: pd.DataFrame, th):
-    t = th_array(d, th)
-    a, b, s = knn_edges(d.id, float(t.min()))
-    m = s >= np.maximum(t[a], t[b])
-    return a[m], b[m]
-
-
-def dedup_keep_best(d: pd.DataFrame, th):
-    a, b = sem_edges(d, th)
-    comp = components(len(d), a, b)
-    d = d.assign(_sem_group=comp)
-    order = d.sort_values(["_sem_group", "_q", "_rand"], ascending=[True, False, True])
-    keep = order.drop_duplicates("_sem_group").index
-    return d.loc[keep], d
-
-
-def persona_select(d: pd.DataFrame, th: float, target: int, stats: dict):
+def persona_select(d: pd.DataFrame, comp: np.ndarray, target: int, st: dict) -> pd.DataFrame:
     P = R["persona"]
-    a, b = sem_edges(d, th)
-    d = d.assign(_sem_group=components(len(d), a, b))
-    # merge characters with near-identical profiles
+    # question groups: copy rule (user turn) + same question_id
+    qid = d.m_question_id.astype(str).values
+    first = pd.Series(np.arange(len(d))).groupby(qid).transform("first").values
+    a = np.concatenate([np.arange(len(d)), np.arange(len(d))])
+    b = np.concatenate([first, pd.Series(np.arange(len(d))).groupby(comp).transform("first").values])
+    d = d.assign(_qgroup=components(len(d), a, b))
     pe = np.load(V2 / "emb" / "_extra" / "persona_profiles.npy").astype(np.float32)
     pid = pd.read_parquet(V2 / "emb" / "_extra" / "persona_profiles.ids.parquet").character_id.astype(str).values
     import torch
     x = torch.from_numpy(pe)
     ea, eb = [], []
     for s in range(0, len(x), 4096):
-        sim = x[s:s + 4096] @ x.T
-        r, c = torch.nonzero(sim >= P["profile_dup_threshold"], as_tuple=True)
+        r, c = torch.nonzero((x[s:s + 4096] @ x.T) >= P["profile_dup_threshold"], as_tuple=True)
         ea.append((r + s).numpy())
         eb.append(c.numpy())
-    cc = components(len(pid), np.concatenate(ea), np.concatenate(eb))
-    char_key = pd.Series(cc, index=pid)
-    d["_char_key"] = d.m_character_id.astype(str).map(char_key).fillna(-1).astype(int)
-    stats["characters"] = int(d.m_character_id.nunique())
-    stats["character_keys_after_profile_merge"] = int(d._char_key.nunique())
-    stats["question_groups"] = int(d._sem_group.nunique())
-    freq = d._char_key.map(d._char_key.value_counts())
-    d = d.assign(_char_freq=freq)
+    ck = pd.Series(components(len(pid), np.concatenate(ea), np.concatenate(eb)), index=pid)
+    d["_char_key"] = d.m_character_id.astype(str).map(ck).fillna(-1).astype(int)
+    d["_char_freq"] = d._char_key.map(d._char_key.value_counts())
+    st.update(characters=int(d.m_character_id.nunique()), character_keys=int(d._char_key.nunique()),
+              question_groups=int(d._qgroup.nunique()))
     k, cap = P["max_rows_per_question_group"], P["max_rows_per_character"]
     while True:
-        o = d.sort_values(["_sem_group", "_char_freq", "_q", "_rand"], ascending=[True, True, False, True])
-        o = o.drop_duplicates(["_sem_group", "_char_key"])           # distinct characters inside a group
-        o = o[o.groupby("_sem_group").cumcount() < k]
+        o = d.sort_values(["_qgroup", "_char_freq", "_q", "_rand"], ascending=[True, True, False, True])
+        o = o.drop_duplicates(["_qgroup", "_char_key"])
+        o = o[o.groupby("_qgroup").cumcount() < k]
         o = o.sort_values(["_char_key", "_q", "_rand"], ascending=[True, False, True])
         o = o[o.groupby("_char_key").cumcount() < cap]
-        log(f"    persona: <= {k} per question group, <= {cap} per character -> {len(o):,}")
+        log(f"    persona: <= {k} characters per question group, <= {cap} rows per character -> {len(o):,}")
         if len(o) >= target or (k >= 6 and cap >= 30):
             break
         k, cap = (k + 1, cap) if k < 4 else (k, cap + 2)
-    stats["per_group_cap_used"], stats["per_character_cap_used"] = k, cap
-    return o, d
+    st.update(per_group_cap=k, per_character_cap=cap)
+    return o
 
 
-def opener_cap(d: pd.DataFrame, share: float):
+# ------------------------------------------------------------------ step 3 / 4
+def opener_cap(d: pd.DataFrame, share: float) -> pd.DataFrame:
     co = content_opener(d)
     out = []
     for s, g in d.groupby("sub_domain"):
@@ -187,24 +213,114 @@ def opener_cap(d: pd.DataFrame, share: float):
     return pd.concat(out)
 
 
-def round_robin_rank(d: pd.DataFrame) -> np.ndarray:
-    """Rank inside (sub_domain, cluster) by quality then random; reserve rows (tier > 0) after strict rows."""
-    d = d.assign(_res=(d._tier > 0).astype(int))
-    o = d.sort_values(["sub_domain", "cluster_v2", "_res", "_q", "_rand"], ascending=[True, True, True, False, True])
-    r = o.groupby(["sub_domain", "cluster_v2"]).cumcount()
-    return r.reindex(d.index).values
+def order_rows(d: pd.DataFrame, G: Graph) -> np.ndarray:
+    """v2 order key (`_div_rank`): reserve tier, round-robin rank in cluster, soft near-copy demotion."""
+    o = d.sort_values(["sub_domain", "cluster_v2", "_tier", "_q", "_rand"],
+                      ascending=[True, True, True, False, True])
+    rr = o.groupby(["sub_domain", "cluster_v2"]).cumcount().reindex(d.index).to_numpy()
+    seq = np.lexsort((d._rand.to_numpy(), rr, d._tier.to_numpy()))  # global visiting order
+    soft = R["soft_cosine"]
+    key = (d.domain + "/" + d.sub_domain).to_numpy(dtype=object)
+    th = np.array([soft.get(k, soft["*"]) for k in key], dtype=np.float32)
+    a, b = G.knn(d.id, float(th.min()))
+    loc = G.local(d.id)
+    g = G.gid.loc[d.id.values].values
+    S = np.asarray(G.S[g]).astype(np.float32)
+    I = np.asarray(G.I[g])
+    # neighbour lists (both directions) with cosine >= the row's soft threshold
+    nb_a, nb_b = [], []
+    for col in range(I.shape[1]):
+        lb = loc[I[:, col]]
+        m = (lb >= 0) & (S[:, col] >= th)
+        nb_a.append(np.nonzero(m)[0])
+        nb_b.append(lb[m])
+    na, nbv = np.concatenate(nb_a), np.concatenate(nb_b)
+    na, nbv = np.concatenate([na, nbv]), np.concatenate([nbv, na])
+    srt = np.argsort(na, kind="stable")
+    na, nbv = na[srt], nbv[srt]
+    starts = np.searchsorted(na, np.arange(len(d) + 1))
+    chosen = np.zeros(len(d), dtype=bool)
+    demoted = np.zeros(len(d), dtype=bool)
+    for x in seq:
+        nbr = nbv[starts[x]:starts[x + 1]]
+        if chosen[nbr].any():
+            demoted[x] = True
+        else:
+            chosen[x] = True
+    return rr + SOFT_OFFSET * demoted, demoted
 
 
-def holdout_groups(d: pd.DataFrame, th: float) -> pd.Series:
-    a, b, _ = knn_edges(d.id, th)
-    # also link rows sharing a v1 split group (SQL database, role-play question cluster)
-    g1 = d._group.astype(str).values
-    first = pd.Series(np.arange(len(d))).groupby(g1).transform("first").values
-    m = first != np.arange(len(d))
-    a = np.concatenate([a, np.arange(len(d))[m]])
-    b = np.concatenate([b, first[m]])
-    comp = components(len(d), a, b)
-    return pd.Series([f"v2g-{d.domain.iat[0]}-{c}" for c in comp], index=d.index)
+# ------------------------------------------------------------------ step 5: holdout
+def pick_holdout(d: pd.DataFrame, G: Graph, dom: str):
+    H = R["holdout"]
+    per_sub = H["per_sub_domain"].get(dom)
+    nv, nt = (per_sub["validation"], per_sub["test"]) if per_sub else (H["validation"], H["test"])
+    parts = [(s, g) for s, g in d.groupby("sub_domain")] if per_sub else [(None, d)]
+    picked = []
+    for _, g in parts:
+        o = g.sort_values(["_tier", "_div_rank", "_rand"])
+        o = o.drop_duplicates("_v1_group")  # one row per SQL database / role-play question group
+        o = o.drop_duplicates("_hgroup") if "_hgroup" in o else o
+        n = nv + nt
+        if per_sub is None:
+            # spread over sub-domains in proportion to their size (round-robin order inside each)
+            share = g.sub_domain.value_counts(normalize=True)
+            quota = (share * n).round().astype(int)
+            quota.iloc[0] += n - quota.sum()
+            sel = pd.concat([o[o.sub_domain == s].head(int(q)) for s, q in quota.items()])
+            if len(sel) < n:
+                sel = pd.concat([sel, o.drop(sel.index).head(n - len(sel))])
+        else:
+            sel = o.head(n)
+        sel = sel.sort_values("_rand")
+        split = np.array(["validation"] * nv + ["test"] * nt)[:len(sel)]
+        picked.append(sel.assign(split=split))
+    h = pd.concat(picked)
+    # remove from the pool: near-copies of holdout rows (lexical rule, as for copies but looser) and rows sharing
+    # their v1 group (SQL database, role-play question)
+    a, b, s, j = G.lex_edges(d.id)
+    NR = H["neighbour_rule"]
+    lean = d.sub_domain.values == "lean"
+    m = np.where(lean[a] | lean[b], (s >= NR["lean_cosine"]) | (j >= NR["lean_jaccard"]),
+                 ((s >= NR["cosine"]) & (j >= NR["jaccard"])) | (s >= NR["cosine_any"]))
+    a, b = a[m], b[m]
+    pos = pd.Series(np.arange(len(d)), index=d.index)
+    hp = np.zeros(len(d), dtype=bool)
+    hp[pos.loc[h.index].values] = True
+    near = np.zeros(len(d), dtype=bool)
+    near[b[hp[a]]] = True
+    near[a[hp[b]]] = True
+    near |= d._v1_group.isin(set(h._v1_group)).values if dom in ("persona_roleplay", "formal_structured") else False
+    near &= ~hp
+    return h, d.index[near]
+
+
+# ------------------------------------------------------------------ step 6: train
+def parse_target(t, avail):
+    if t == "all":
+        return avail, False
+    if isinstance(t, str) and t.startswith("~"):
+        return int(t[1:]), True
+    return int(t), False
+
+
+def select_train(d, target, approx, dcfg, sub_targets, sample_domain):
+    sel = sample_domain(d, target, dcfg, sub_targets)
+    if approx and len(sel) and len(sel) < len(d):
+        # finish the last round-robin round: every eligible row with the same order key or lower
+        okey = d._tier.astype(np.int64) * 10**9 + d._div_rank.astype(np.int64)  # sampler order (tier first)
+        last = okey.loc[sel].max()
+        # rows of the same round (same tier, demotion level and round-robin rank) not yet taken; rows earlier in
+        # the order that are missing were blocked by caps and stay out
+        within = (okey == last) & ~d.index.isin(sel)
+        extra = int(within.sum())
+        if extra:
+            sub_t = None
+            if sub_targets:
+                sub_t = {s: n + int((within & (d.sub_domain == s)).sum())
+                         for s, n in sub_targets.items()}
+            sel = sample_domain(d, len(sel) + extra, dcfg, sub_t)
+    return sel
 
 
 # ------------------------------------------------------------------ main
@@ -215,10 +331,10 @@ def main():
     a = ap.parse_args()
     from s4_assemble import sample_domain  # v1 greedy capped sampler
 
+    G = Graph()
     hits = pd.read_parquet(V2 / "bench_hits.parquet")
     flagged = set(hits[hits.flag].id)
-    H = V2CFG["holdout"]
-    all_stats = {}
+    all_stats, holds = {}, []
     doms = [a.only] if a.only else ["general_chat", "math", "coding", "science", "persona_roleplay",
                                     "formal_structured"]
     for dom in doms:
@@ -226,70 +342,85 @@ def main():
         st = {}
         d = load_domain(dom)
         st["v1_pool"] = len(d)
-        log(f"[{dom}] v1 pool {len(d):,}")
         if R["drop_ood_flagged"]:
             d = d[~d.id.isin(flagged)].reset_index(drop=True)
         st["after_ood"] = len(d)
         d["_q"] = quality(d)
-        th = R["semdup_threshold"][dom]
+        comp = copy_groups(d, G)
         tgt = R["targets"][dom]
-        n_hold = (H["validation"] + H["test"]) * (3 if dom in H["per_sub_domain"] else 1)
         if dom == "persona_roleplay":
-            d, full = persona_select(d, th, int(tgt) + 0, st)
+            t, _ = parse_target(tgt, len(d))
+            d = persona_select(d, comp, int(t * 1.05), st)  # 5 % headroom for holdout-neighbour removal
         else:
-            d, full = dedup_keep_best(d, th)
-        st["after_semdup"] = len(d)
-        st["semdup_threshold"] = th
-        d = opener_cap(d, R["caps"]["opener_max_share"])
+            d = keep_best(d, comp)
+        st["after_copy_dedup"] = len(d)
+        d = opener_cap(d, R["caps"]["opener_max_share"]).copy()
         st["after_opener_cap"] = len(d)
-        d = d.copy()
         d["_v1_div_rank"], d["_v1_group"] = d._div_rank, d._group
-        d["_div_rank"] = round_robin_rank(d)
-        d["_kod_pass1"] = (d.get("m_gpt_pass_percentage", pd.Series(0, index=d.index)).astype(float) >= 0.999)
+        d = d.reset_index(drop=True)
+        d["_div_rank"], d["_soft_demoted"] = order_rows(d, G)
+        st["soft_demoted"] = int(d._soft_demoted.sum())
+        d["_kod_pass1"] = d.get("m_gpt_pass_percentage", pd.Series(0, index=d.index)).astype(float) >= 0.999
         d["_reserve"] = d._tier > 0
-        # targets
+        if dom == "persona_roleplay":
+            d["_hgroup"] = d._qgroup
+        h, near = pick_holdout(d, G, dom)
+        st["holdout"] = h.split.value_counts().to_dict()
+        st["removed_as_holdout_neighbours"] = len(near)
+        cand = d.drop(index=h.index.union(near))
+        # train targets
         caps = R["caps"].get(dom, [{}])
-        sub_targets = None
-        if tgt == "all":
-            target = len(d)
-        elif dom == "science":
-            strict = int((d._tier == 0).sum())
-            target = min(len(d), int(strict / (1 - tgt["reserve_max_share"])))
-            caps = [{"_reserve": {"true": tgt["reserve_max_share"]}}]
-        elif dom == "formal_structured":
-            avail = d.sub_domain.value_counts()
-            sub_targets = {s: int(avail.get(s, 0)) if v == "all" else int(v) for s, v in tgt.items()}
-            target = sum(sub_targets.values())
-            caps = [{}]
-        elif dom == "coding":
-            avail = d.sub_domain.value_counts()
-            target = int(tgt)
-            sub_targets = {"magicoder": int(avail.get("magicoder", 0)),
-                           "tulu_personas_code": int(avail.get("tulu_personas_code", 0))}
-        else:
-            target = int(tgt)
+        sub_targets, approx = None, False
         dcfg = {"caps": caps}
         if dom == "formal_structured":
-            dcfg["sub_caps"] = {"tikz": R["caps"]["tikz"][0]}
-        d = d.reset_index(drop=True)
-        sel = sample_domain(d, target, dcfg, sub_targets)
-        d = d.loc[sel]
-        st["target"], st["refined"] = target, len(d)
-        d["_group"] = holdout_groups(d.reset_index(drop=True), R["holdout_group_threshold"]).values
-        st["holdout_groups"] = int(d._group.nunique())
-        st["by_sub_domain"] = d.sub_domain.value_counts().to_dict()
+            avail = cand.sub_domain.value_counts()
+            hs = h.sub_domain.value_counts()
+            sub_targets = {}
+            for s, v in tgt.items():
+                n, ap_ = parse_target(v, int(avail.get(s, 0)))
+                sub_targets[s] = n if v == "all" else max(0, n - int(hs.get(s, 0)))
+                approx |= ap_
+            target = sum(sub_targets.values())
+            dcfg = {"caps": [{}], "sub_caps": {"tikz": R["caps"]["tikz"][0]}}
+        else:
+            n, approx = parse_target(tgt, len(cand))
+            target = n if tgt == "all" else max(0, n - len(h))
+            if dom == "coding":
+                avail = cand.sub_domain.value_counts()
+                sub_targets = {"magicoder": int(avail.get("magicoder", 0)),
+                               "tulu_personas_code": int(avail.get("tulu_personas_code", 0))}
+        sel = select_train(cand, target, approx, dcfg, sub_targets, sample_domain)
+        train = cand.loc[sel].assign(split="train")
+        out = pd.concat([train, h])
+        out["_group"] = out.id  # holdout neighbours are already removed; no sibling rule needed downstream
+        st["train"], st["refined_total"] = len(train), len(out)
+        st["train_by_sub_domain"] = train.sub_domain.value_counts().to_dict()
+        if dom == "science":
+            st["train_reserve_share"] = round(float(train._reserve.mean()), 4)
+            st["train_tiers"] = train._tier.value_counts().to_dict()
+        st["train_soft_demoted"] = int(train._soft_demoted.sum())
         st["secs"] = round(time.time() - t0)
-        log(f"[{dom}] after_ood {st['after_ood']:,} semdup {st['after_semdup']:,} opener {st['after_opener_cap']:,} "
-            f"-> target {target:,} refined {len(d):,} ({st['secs']}s) {st['by_sub_domain']}")
+        log(f"[{dom}] v1 {st['v1_pool']:,} | ood {st['after_ood']:,} | copies {st['after_copy_dedup']:,} | "
+            f"opener {st['after_opener_cap']:,} | holdout {len(h):,} (-{len(near):,} neighbours) | "
+            f"train {len(train):,} | total {len(out):,} ({st['secs']}s)")
+        log(f"    train by sub: {st['train_by_sub_domain']}; demoted near-copies in train {st['train_soft_demoted']:,}")
         all_stats[dom] = st
+        holds.append(h[["id", "split", "domain", "sub_domain"]])
         if not a.dry:
             pool_cols = list(pd.read_parquet(next((PROC / "pool" / dom).glob("*.parquet"))).columns)
-            extra = ["_v1_div_rank", "_v1_group", "_q", "_sem_group", "cluster_v2", "centroid_sim", "_reserve",
-                     "_kod_pass1", "opener", "phrasing", "len_band"]
-            for s, g in d.groupby("sub_domain"):
-                out = V2 / "refined_pool" / dom / f"{s}.parquet"
-                out.parent.mkdir(parents=True, exist_ok=True)
-                g[[c for c in pool_cols if c in g] + [c for c in extra if c in g]].to_parquet(out, index=False)
+            extra = ["_v1_div_rank", "_v1_group", "_q", "_copy_group", "_soft_demoted", "cluster_v2", "centroid_sim",
+                     "_reserve", "_kod_pass1", "opener", "phrasing", "len_band"]
+            for s, g in out.groupby("sub_domain"):
+                f = V2 / "refined_pool" / dom / f"{s}.parquet"
+                f.parent.mkdir(parents=True, exist_ok=True)
+                g[[c for c in pool_cols if c in g] + [c for c in extra if c in g]].to_parquet(f, index=False)
+    if not a.dry:
+        hp = V2 / "holdout.parquet"
+        hold = pd.concat(holds)
+        if a.only and hp.exists():
+            old = pd.read_parquet(hp)
+            hold = pd.concat([old[~old.domain.isin(doms)], hold])
+        hold.assign(_group=hold.id)[["id", "_group", "split", "domain", "sub_domain"]].to_parquet(hp, index=False)
     sp = V2 / ("p5_stats_dry.json" if a.dry else "p5_stats.json")
     old = json.loads(sp.read_text()) if sp.exists() else {}
     old.update(all_stats)

@@ -250,7 +250,9 @@ def main():
     print(f"    eligible train candidates after filters: {len(cand_all):,}")
 
     H = CFG["holdout"]
-    nhold = lambda d: (H["validation"] + H["test"]) * (len(CFG["domains"][d].get("sub_domain_share", {})) if d in H["per_sub_domain"] else 1)
+    sub_h = H.get("per_sub_domain_rows") or {"validation": H["validation"], "test": H["test"]}
+    nhold = lambda d: ((sub_h["validation"] + sub_h["test"]) * len(CFG["domains"][d].get("sub_domain_share", {}))
+                       if d in H["per_sub_domain"] else H["validation"] + H["test"])
     if "total_rows" in mix:
         train_rows = {d: int(round(n * scale)) - nhold(d) for d, n in mix["total_rows"].items()}
     else:

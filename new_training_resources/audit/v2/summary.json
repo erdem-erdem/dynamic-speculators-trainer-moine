@@ -1,0 +1,46 @@
+{
+  "v1 pool": {
+    "rows": 1981518,
+    "by_domain": {
+      "formal_structured": 544435,
+      "math": 497031,
+      "coding": 282382,
+      "science": 269711,
+      "general_chat": 204788,
+      "persona_roleplay": 183171
+    }
+  },
+  "v2 refined pool": {
+    "rows": 1394128,
+    "by_domain": {
+      "math": 361942,
+      "formal_structured": 242690,
+      "coding": 240029,
+      "general_chat": 203466,
+      "science": 180001,
+      "persona_roleplay": 166000
+    }
+  },
+  "v1 1M (default)": {
+    "rows": 1000000,
+    "by_domain": {
+      "coding": 166667,
+      "general_chat": 166667,
+      "math": 166667,
+      "science": 166667,
+      "formal_structured": 166666,
+      "persona_roleplay": 166666
+    }
+  },
+  "v2 1M (refined_1m)": {
+    "rows": 999334,
+    "by_domain": {
+      "coding": 166667,
+      "general_chat": 166667,
+      "math": 166667,
+      "science": 166667,
+      "formal_structured": 166666,
+      "persona_roleplay": 166000
+    }
+  }
+}
