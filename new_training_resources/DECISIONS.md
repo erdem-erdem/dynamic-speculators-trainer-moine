@@ -4,6 +4,8 @@ Living record of VERIFY results (guide §16), deviations, and open questions. Ne
 
 ## Status / resume point (2026-11-18)
 
+- **v2 (refined subsets) started 2026-11-19:** plan `v2/PLAN.md`, progress `v2/PROGRESS.md`. v1 phase record: `v1/PHASES.md`. v1 outputs stay unchanged.
+
 - **All stages done (2026-11-18).** Curated pool 1,981,518 rows; `data/final/default` = 1,000,000 (968K / 16K / 16K),
   `data/final/default_x0.5` = 500,001, `data/final/full_pool` = 1,961,864 (Parquet only). Zero cross-split near-dups.
   User-facing summary of decisions and the build process: `DESIGN_DECISIONS.md`. Numbers: `REPORT.md`,

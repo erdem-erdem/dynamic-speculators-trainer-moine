@@ -7,6 +7,8 @@ fields, rejected alternatives) is in `DECISIONS.md`; measured numbers are in `RE
 Stages: `[s2]` build · `[s3c]` clean · `[s3d]` dedup · `[s4]` holdout/assembly. Rerunning a stage needs `--force` on it
 and on every later stage (later stages skip existing outputs). Deleting `data/processed/holdout.parquet` re-draws val/test.
 
+v1 phase-by-phase record: `v1/PHASES.md`. v2 refined subsets (in progress): `v2/PLAN.md`, `v2/PROGRESS.md`.
+
 ## At a glance (2026-11-18)
 
 Visual overview (dashboard artifact): https://claude.ai/artifact/AHWfdZzLbGaL5d3SZEmoUV — data behind it in `audit/dashboard/` (`scripts/s5_dashboard_data.py`).
