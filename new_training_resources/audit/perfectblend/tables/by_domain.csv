@@ -1,0 +1,13 @@
+domain,pool,exact,exact_loose,near_identical,very_similar,related,distinct,rows
+coding,v1 pool,0,0,2,2898,16956,262526,282382
+formal_structured,v1 pool,0,0,0,1,5,544429,544435
+general_chat,v1 pool,10,3,14,466,1423,202872,204788
+math,v1 pool,142324,102,3238,25263,34557,291547,497031
+persona_roleplay,v1 pool,3135,469,119,3921,8526,167001,183171
+science,v1 pool,5,4,11,527,2392,266772,269711
+coding,v2 refined pool,0,0,2,1024,7800,231203,240029
+formal_structured,v2 refined pool,0,0,0,0,2,242688,242690
+general_chat,v2 refined pool,9,3,12,456,1376,201610,203466
+math,v2 refined pool,77520,71,1151,13987,24761,244452,361942
+persona_roleplay,v2 refined pool,2909,450,108,3591,7766,151176,166000
+science,v2 refined pool,4,2,8,219,911,178857,180001

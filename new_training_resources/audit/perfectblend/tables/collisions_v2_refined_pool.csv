@@ -1,0 +1,8 @@
+source_dataset,Evol-CodeAlpaca,LMSYS-Arena-55k,MetaMathQA,Orca-Math-200k,UltraChat-200k,UltraFeedback,UltraInteract
+AI-MO/NuminaMath-1.5,0,0,9927,68637,0,0,178
+KodCode/KodCode-V1,0,0,0,0,0,0,1
+Magpie-Align/Magpie-Llama-3.1-Pro-300K-Filtered,0,4,0,0,6,7,0
+Magpie-Align/Magpie-Llama-3.1-Pro-500K-Filtered,0,0,0,0,7,0,0
+MegaScience/TextbookReasoning,0,7,2,1,3,0,1
+allenai/tulu-3-sft-personas-code,0,1,0,0,0,0,0
+xywang1/OpenCharacter,6,44,691,6,33,2686,1

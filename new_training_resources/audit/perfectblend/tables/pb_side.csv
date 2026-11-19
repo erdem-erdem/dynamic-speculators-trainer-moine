@@ -1,0 +1,9 @@
+,distinct PB prompts,v1 pool,v2 refined pool
+Orca-Math-200k,190086,128699,68640
+MetaMathQA,145265,15283,10138
+UltraFeedback,62721,1522,1520
+UltraInteract,80966,226,180
+LMSYS-Arena-55k,50282,41,38
+UltraChat-200k,206860,35,35
+Evol-CodeAlpaca,111270,3,3
+AutoIF-61k,38528,0,0

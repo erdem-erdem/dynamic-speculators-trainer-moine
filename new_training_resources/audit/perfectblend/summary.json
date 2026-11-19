@@ -1,0 +1,18 @@
+{
+  "v1 pool": {
+    "exact": 145474,
+    "exact_loose": 578,
+    "near_identical": 3384,
+    "very_similar": 33076,
+    "related": 63859,
+    "distinct": 1735147
+  },
+  "v2 refined pool": {
+    "exact": 80442,
+    "exact_loose": 526,
+    "near_identical": 1281,
+    "very_similar": 19277,
+    "related": 42616,
+    "distinct": 1249986
+  }
+}
