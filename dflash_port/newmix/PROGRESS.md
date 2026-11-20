@@ -189,3 +189,10 @@
 - **24K public push aborted again**, now only on the HF commit rate limit (128 commits / hour; 46 × 429), not storage.
   `scripts/dflash_port/newmix/push_store_retry.sh` reruns the resumable push after 35 min pauses until `hub.json`
   exists (log `/workspace/yusuf/runs/newmix/push_store_24k_retry.log`).
+- **100K store filled** (`output/dflash-lora/activation-store-newmix100k`): 104,400 rows (102,000 train + 1,200 + 1,200
+  extended eval rows) + OOD v4 1,010 rows; no pending files; fill records `fills/20261120T120802Z.json`,
+  `fills/20261120T143505Z.json`. Detailed check (`fills/compare_detail-20261120T144009Z.json`): stored vs batched
+  fresh bit-identical on all 32 rows / layers; vs alone 28 / 32 identical, the same 4 short rows (119–147 tokens) as
+  in the 24K store; alone extraction deterministic. Store correct.
+- **100K public push queued** after the 24K push (`push_store_retry.sh`, `MAX_ATTEMPTS=40`; commit rate limit is per
+  account; log `/workspace/yusuf/runs/newmix/push_store_100k_retry.log`).
