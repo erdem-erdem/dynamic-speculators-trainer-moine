@@ -20,12 +20,16 @@ Writes data/processed/v2/refined_pool/{domain}/{sub}.parquet (v1 pool schema; `_
 `_group` = id; v1 values kept as `_v1_div_rank`, `_v1_group`), data/processed/v2/holdout.parquet,
 v2/p5_stats.json. The v1 pool is only read.
 
-Usage: ./run.sh scripts/v2/p5_refine.py [--only math] [--dry]
+v3 profile (--profile v3): v3/config_v3.yaml is merged over the v2 recipe; adds step 1b, external exclusion
+(drop whole sources, drop rows that are copies of mlabonne/open-perfectblend); outputs in data/processed/v3/.
+
+Usage: ./run.sh scripts/v2/p5_refine.py [--profile v3] [--only math] [--dry]
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
@@ -45,9 +49,11 @@ CFG = load_config()
 V2CFG = yaml.safe_load(open(p("v2/config_v2.yaml")))
 R = V2CFG["refine"]
 PROC = p(CFG["paths"]["processed"])
-V2 = PROC / "v2"
+V2 = PROC / "v2"          # inputs (P1-P4 signals) always come from v2
+OUTD = V2                 # outputs: data/processed/{profile}/
 SEED = CFG["seed"]
 SOFT_OFFSET = 10**7
+NUM = re.compile(r"\d+(?:\.\d+)?")
 
 
 def log(msg):
@@ -146,6 +152,11 @@ def copy_groups(d: pd.DataFrame, G: Graph) -> np.ndarray:
     m = nonlean & (s >= R["copy_cosine"]) & (j >= R["copy_jaccard"])
     m |= lean[a] & lean[b] & (s >= lc["cosine"]) & (j >= lc["jaccard"])
     a, b = a[m], b[m]
+    if d.domain.iat[0] in (R.get("copy_same_numbers") or []):
+        # numbers must match too: the same problem with other numbers is a different problem (different answer)
+        nums = d._dedup_text.map(lambda t: tuple(sorted(NUM.findall(str(t))))).to_numpy(dtype=object)
+        k = np.fromiter((nums[x] == nums[y] for x, y in zip(a, b)), dtype=bool, count=len(a))
+        a, b = a[k], b[k]
     if lean.any() and lc.get("canonical"):
         canon = d.id.map(G.lean_canon).where(pd.Series(lean, index=d.index))
         first = pd.Series(np.arange(len(d))).groupby(canon.values).transform("first")
@@ -185,6 +196,7 @@ def persona_select(d: pd.DataFrame, comp: np.ndarray, target: int, st: dict) -> 
     st.update(characters=int(d.m_character_id.nunique()), character_keys=int(d._char_key.nunique()),
               question_groups=int(d._qgroup.nunique()))
     k, cap = P["max_rows_per_question_group"], P["max_rows_per_character"]
+    prev, prev_k = -1, k
     while True:
         o = d.sort_values(["_qgroup", "_char_freq", "_q", "_rand"], ascending=[True, True, False, True])
         o = o.drop_duplicates(["_qgroup", "_char_key"])
@@ -192,8 +204,9 @@ def persona_select(d: pd.DataFrame, comp: np.ndarray, target: int, st: dict) -> 
         o = o.sort_values(["_char_key", "_q", "_rand"], ascending=[True, False, True])
         o = o[o.groupby("_char_key").cumcount() < cap]
         log(f"    persona: <= {k} characters per question group, <= {cap} rows per character -> {len(o):,}")
-        if len(o) >= target or (k >= 6 and cap >= 30):
-            break
+        if len(o) >= target or (k >= 6 and cap >= 30) or (prev_k == k >= 4 and len(o) - prev < 50):
+            break  # target reached, or raising the per-character cap no longer adds rows
+        prev, prev_k = len(o), k
         k, cap = (k + 1, cap) if k < 4 else (k, cap + 2)
     st.update(per_group_cap=k, per_character_cap=cap)
     return o
@@ -332,12 +345,61 @@ def select_train(d, target, approx, dcfg, sub_targets, sample_domain):
     return sel
 
 
+# ------------------------------------------------------------------ profiles / external exclusion
+def deep_merge(a: dict, b: dict) -> dict:
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) and \
+            not v.get("_replace") else ({x: y for x, y in v.items() if x != "_replace"} if isinstance(v, dict) else v)
+    return out
+
+
+def set_profile(name: str):
+    """v2: v2/config_v2.yaml. Other profiles: {name}/config_{name}.yaml `refine`, merged over v2 (`_replace: true`
+    in a mapping replaces it instead of merging)."""
+    global R, OUTD
+    if name == "v2":
+        return
+    ov = yaml.safe_load(open(p(f"{name}/config_{name}.yaml")))
+    R = deep_merge(V2CFG["refine"], ov.get("refine", {}))
+    OUTD = PROC / name
+
+
+def external_exclusion(dom: str, d: pd.DataFrame, st: dict) -> pd.DataFrame:
+    """Drop whole sources (`exclude.drop_sources`) and rows that are copies of an external dataset
+    (`exclude.external`: exact / punctuation-insensitive exact / near-identical, from the overlap match file)."""
+    X = R.get("exclude") or {}
+    for col, vals in (X.get("drop_sources", {}).get(dom) or {}).items():
+        m = d[col].astype(str).isin([str(v) for v in vals])
+        st[f"dropped_source_{col}"] = {str(k): int(v) for k, v in d.loc[m, col].value_counts().items()}
+        d = d[~m]
+    for name, e in (X.get("external") or {}).items():
+        mt = pd.read_parquet(p(e["match_file"]))
+        mt = mt[mt.domain == dom]
+        rule = e["rule"]
+        cp = pd.Series(False, index=mt.index)
+        if rule.get("exact"):
+            cp |= mt.exact_content | mt.exact_prompt
+        if rule.get("exact_loose"):
+            cp |= mt.loose_content | mt.loose_prompt
+        if rule.get("near_identical"):
+            ni = rule["near_identical"]
+            cp |= (mt.cos1 >= ni["cosine"]) & (mt.jacc1.fillna(0) >= ni["jaccard"])
+        ids = set(mt.id[cp])
+        m = d.id.isin(ids)
+        st[f"dropped_{name}_copies"] = int(m.sum())
+        d = d[~m]
+    return d.reset_index(drop=True)
+
+
 # ------------------------------------------------------------------ main
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only")
     ap.add_argument("--dry", action="store_true", help="counts only, nothing written")
+    ap.add_argument("--profile", default="v2", help="v2 (default) or e.g. v3 -> v3/config_v3.yaml, data/processed/v3")
     a = ap.parse_args()
+    set_profile(a.profile)
     from s4_assemble import sample_domain  # v1 greedy capped sampler
 
     G = Graph()
@@ -354,12 +416,15 @@ def main():
         if R["drop_ood_flagged"]:
             d = d[~d.id.isin(flagged)].reset_index(drop=True)
         st["after_ood"] = len(d)
+        if R.get("exclude"):
+            d = external_exclusion(dom, d, st)
+            st["after_external_exclusion"] = len(d)
         d["_q"] = quality(d)
         comp = copy_groups(d, G)
         tgt = R["targets"][dom]
         if dom == "persona_roleplay":
             t, _ = parse_target(tgt, len(d))
-            d = persona_select(d, comp, int(t * 1.05), st)  # 5 % headroom for holdout-neighbour removal
+            d = persona_select(d, comp, int(t * R["persona"].get("headroom", 1.05)), st)  # for holdout-neighbour removal
         else:
             d = keep_best(d, comp)
         st["after_copy_dedup"] = len(d)
@@ -420,17 +485,18 @@ def main():
             extra = ["_v1_div_rank", "_v1_group", "_q", "_copy_group", "_soft_demoted", "cluster_v2", "centroid_sim",
                      "_reserve", "_kod_pass1", "opener", "phrasing", "len_band"]
             for s, g in out.groupby("sub_domain"):
-                f = V2 / "refined_pool" / dom / f"{s}.parquet"
+                f = OUTD / "refined_pool" / dom / f"{s}.parquet"
                 f.parent.mkdir(parents=True, exist_ok=True)
                 g[[c for c in pool_cols if c in g] + [c for c in extra if c in g]].to_parquet(f, index=False)
     if not a.dry:
-        hp = V2 / "holdout.parquet"
+        hp = OUTD / "holdout.parquet"
         hold = pd.concat(holds)
         if a.only and hp.exists():
             old = pd.read_parquet(hp)
             hold = pd.concat([old[~old.domain.isin(doms)], hold])
         hold.assign(_group=hold.id)[["id", "_group", "split", "domain", "sub_domain"]].to_parquet(hp, index=False)
-    sp = V2 / ("p5_stats_dry.json" if a.dry else "p5_stats.json")
+    OUTD.mkdir(parents=True, exist_ok=True)
+    sp = OUTD / ("p5_stats_dry.json" if a.dry else "p5_stats.json")
     old = json.loads(sp.read_text()) if sp.exists() else {}
     old.update(all_stats)
     write_json(sp, old)

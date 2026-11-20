@@ -211,17 +211,17 @@ def main():
     ap.add_argument("--test-rows", type=int, default=None, help="test rows per domain (prefix of fixed holdout)")
     ap.add_argument("--full", action="store_true", help="no sampling: every eligible pool row goes to train")
     ap.add_argument("--skip-leak-check", action="store_true")
-    ap.add_argument("--profile", choices=["v1", "v2"], default="v1",
-                    help="v2: refined pool (data/processed/v2/refined_pool), its own holdout, and the domains / "
-                         "mixes / holdout sections of v2/config_v2.yaml")
+    ap.add_argument("--profile", choices=["v1", "v2", "v3"], default="v1",
+                    help="v2 / v3: refined pool (data/processed/{v2,v3}/refined_pool), its own holdout, and the "
+                         "domains / mixes / holdout sections of v2/config_v2.yaml (shared by v3)")
     a = ap.parse_args()
     global BASE, POOL_DIR, HOLD_PATH
-    if a.profile == "v2":
+    if a.profile in ("v2", "v3"):
         import yaml
         ov = yaml.safe_load(open(p("v2/config_v2.yaml")))
         for k in ("domains", "mixes", "holdout"):
             CFG[k] = ov[k]
-        POOL_DIR, HOLD_PATH = BASE / "v2" / "refined_pool", BASE / "v2" / "holdout.parquet"
+        POOL_DIR, HOLD_PATH = BASE / a.profile / "refined_pool", BASE / a.profile / "holdout.parquet"
     if a.test:
         BASE = BASE / "test"
         POOL_DIR, HOLD_PATH = BASE / "pool", BASE / "holdout.parquet"

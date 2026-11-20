@@ -1,0 +1,40 @@
+# v3 recipe = v2 recipe (v2/config_v2.yaml `refine`) + the overrides below. Read by
+# `scripts/v2/p5_refine.py --profile v3`; outputs in data/processed/v3/. v2 files are not touched.
+#
+# Why v3: the overlap audit against mlabonne/open-perfectblend (audit/perfectblend/REPORT.md) found 5.9 % of the v2
+# refined pool are copies of PerfectBlend prompts, almost all in math (NuminaMath orca_math = Orca-Math-200k,
+# NuminaMath metamath = MetaMathQA, both ~100 % copies). v3 removes them; "very similar" / "related" rows
+# (e.g. synthetic_math rewrites) are kept.
+
+refine:
+  exclude:
+    # whole sources dropped before anything else (near-100 % copies of a PerfectBlend source)
+    drop_sources:
+      math: {m_source: [orca_math, metamath]}
+    # rows that are copies of a PerfectBlend prompt, all domains (match file from scripts/perfectblend/pb_compare.py)
+    external:
+      perfectblend:
+        match_file: data/processed/perfectblend/pool_vs_pb.parquet
+        rule:
+          exact: true                                  # same text (case and whitespace ignored)
+          exact_loose: true                            # same letters and digits (punctuation ignored)
+          near_identical: {cosine: 0.95, jaccard: 0.5} # = our own copy rule
+
+  # own-filter loosening (needed for >= 300K math once PerfectBlend copies are out):
+  # math copy rule also requires the same numbers ("Find x if 3x+5=11" vs "... 4x+7=15" are different problems).
+  # Those numeric variants stay soft-demoted near-copies, so they are taken only after every distinct problem.
+  copy_same_numbers: [math]
+
+  targets:
+    math: all                # every math row left after the filters (301,907 incl. holdout; >= 300K asked)
+
+  caps:
+    # orca_math is gone; the remaining sources are capped as before (cn_k12 / synthetic_math 25 % then 35 %)
+    math:
+      - {_source: {cn_k12: 0.25, synthetic_math: 0.25, "*": 0.30}, sub_domain: {"*": 0.45}}
+      - {_source: {"*": 0.35}, sub_domain: {"*": 0.55}}
+
+  persona:
+    # 3.7K role-play rows are PerfectBlend copies (UltraFeedback questions); a little more headroom before the
+    # opener cap and holdout-neighbour removal keeps the ~166K target (v2: 1.05)
+    headroom: 1.07
