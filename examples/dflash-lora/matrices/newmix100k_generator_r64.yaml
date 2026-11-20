@@ -1,0 +1,7 @@
+# NEWMIX 102K (user mandate 2026-11-20): train + validation eval + test + OOD v4.
+tier: newmix100k
+runs:
+  - {recipe: examples/dflash-lora/newmix/generator_pt256_kl_r64_100k.yaml, mode: train}
+  - {recipe: examples/dflash-lora/newmix/generator_pt256_kl_r64_100k.yaml, mode: eval}
+  - {recipe: examples/dflash-lora/newmix/generator_pt256_kl_r64_100k.yaml, mode: test}
+  - {recipe: examples/dflash-lora/newmix/generator_pt256_kl_r64_100k.yaml, mode: ood, ood_set: output/dflash-lora/ood-v4}

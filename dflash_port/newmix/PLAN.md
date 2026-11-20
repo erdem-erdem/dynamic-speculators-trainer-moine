@@ -85,3 +85,20 @@ what was done, results and decisions), `TODO.md` (open items). Results that set 
    from the new store (to be designed; the checkpoints are on HF).
 5. Estimates (from the Nemotron run records): 24K 3 ep ≈ 2.5–3 h per arm; 102K 3 ep ≈ 10–12.5 h; val eval
    ≈ 8–9 min, test ≈ 3 min, OOD v4 ≈ 4–6 min.
+
+## Phase 3 (user mandate 2026-11-20, user away): 4 trainings end to end + final artifact
+
+- **Runs (3 epochs each, rank 64, KL + D-PACE, W&B on, models pushed to HF public after each run):**
+
+  | Lane | First | Then |
+  |---|---|---|
+  | GPU 0 | `newmix24k-static-lora-attn-r64-3ep-kl` (4,000 updates, val every 250) | `newmix100k-static-lora-attn-r64-3ep-kl` (17,000 updates, val every 500) |
+  | GPU 1 | `newmix24k-generator-attn-r64-3ep-kl-pt256` | `newmix100k-generator-attn-r64-3ep-kl-pt256` |
+
+  Matrices `examples/dflash-lora/matrices/newmix{24k,100k}_{static,generator}_r64.yaml`: train → eval (validation,
+  main 100 / domain) → test (main 100 / domain) → OOD v4. Launched with `scripts/dflash_port/run_lane.sh`.
+- **Expected time:** 24K ≈ 3 h per arm; 102K ≈ 10–12.5 h per arm; all done ≈ 15–16 h after launch.
+- **After the runs:** comparisons (`compare_arms.py`, paired bootstrap): each arm vs base, generator vs static,
+  100K vs 24K, per domain; NEWMIX 24K vs Nemotron 24K (relative gains: τ and acceptance rate over the base drafter on
+  each run's own eval set, in %); training curves from `result.json` history / W&B; report `reporting/dflash/NEWMIX.md`;
+  results page (artifact) with every figure explained (what it tests, how, what it means).

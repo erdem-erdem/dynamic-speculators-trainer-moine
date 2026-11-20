@@ -1,7 +1,7 @@
 # NEWMIX 24K (user 2026-11-20): static LoRA, attention q/k/v/o, rank 64 (alpha 128), KL + D-PACE, 3 epochs.
 # Nemotron counterpart: abl24k/static_kl_r64.yaml (2 epochs).
 # Data: NEWMIX 24K pool (4,000 rows per category x 6, store activation-store-newmix24k); eval rows: main sets
-# (eval_splits.json, 100 + 100 per category); OOD v4 via the matrix. Planned only: trainings start on the user's go.
+# (eval_splits.json, 100 + 100 per category); OOD v4 via the matrix. Run by the user's mandate 2026-11-20.
 extends: ../common.yaml
 name: newmix24k-static-lora-attn-r64-3ep-kl
 family: baseline

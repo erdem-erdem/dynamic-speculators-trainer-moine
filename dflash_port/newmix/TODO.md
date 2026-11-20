@@ -1,20 +1,15 @@
 # NEWMIX TODO (living; see PLAN.md for the steps)
 
-## Phase 1 — stores
-- [x] Delete `activation-store-mix100k` (records kept in `output/dflash-lora/deleted-store-records/`)
-- [x] Decoding check → **sampling** (greedy loops 2.2 %; `DECODING_CHECK.md`)
-- [x] Code: configurable `categories`
-- [x] Evaluation sets decided (`EVALUATION.md`)
-- [x] Release `n0001-102k` built / pushed (@ a19cde43); OOD v4 pushed (@ a2d39632); recipes + eval split files
-- [x] 24K store filled (+ OOD v4); online ≡ offline difference explained (batch-dependent bf16; store consistent)
-- [ ] 24K store push — public (user), resumed
-- [x] 100K store filled + checked; [ ] public push queued after 24K → record SHA
-- [x] RUNLOG / `dflash_port/PROGRESS.md` / EXPERIMENT_MATRIX pointers
+## Phase 1–2 — done (see PROGRESS.md)
+- [x] stores (24K, 100K) filled + checked; eval sets; base evals; Nemotron cross-eval (XEVAL.md); eval tooling
+- [ ] 24K store public push (retry loop running) → record SHA
+- [ ] 100K store public push (queued after 24K) → record SHA
 
-## Phase 2 — evaluation readiness and training prep (PLAN "Phase 2")
-- [x] `compare_arms.py` / `summarize_runs.py`: any category set
-- [x] `run_arm.py --eval-rows` (main vs extended eval rows); `--checkpoint-from` (cross-eval, guarded)
-- [x] 24K training recipes (static r64, generator r64 shared heads) + matrices; dry-resolved
-- [x] Base evals (main + extended val/test, OOD v4): base τ test 5.859, OOD v4 6.161
-- [x] Old Nemotron checkpoints on new test + OOD v4 (`XEVAL.md`)
-- [ ] STOP: wait for the user's training go
+## Phase 3 — user mandate 2026-11-20 (user away)
+- [ ] GPU 0: 24K static r64 → eval / test / OOD v4 → HF push
+- [ ] GPU 1: 24K generator r64 → eval / test / OOD v4 → HF push
+- [ ] 24K results report (`reporting/dflash/NEWMIX.md` §24K), commit
+- [ ] GPU 0: 100K static r64 → evals → HF push
+- [ ] GPU 1: 100K generator r64 → evals → HF push
+- [ ] 100K results, comparisons (vs base, gen vs static, 100K vs 24K, per domain, NEWMIX vs Nemotron 24K relative gains)
+- [ ] Final results artifact (visual; every figure explained), PROGRESS / RUNLOG / EXPERIMENT_MATRIX, commit

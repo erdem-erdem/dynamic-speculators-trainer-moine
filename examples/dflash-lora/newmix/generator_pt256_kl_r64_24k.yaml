@@ -2,7 +2,7 @@
 # condition 32, output LoRA rank 64, 448,790,720 parameters < 500M), KL + D-PACE, 3 epochs.
 # Nemotron counterparts: abl24k/generator_pt256_kl_r64.yaml (2 epochs), mix100k/generator_pt256_kl_r64.yaml (100K).
 # Data: NEWMIX 24K pool (4,000 rows per category x 6, store activation-store-newmix24k); eval rows: main sets
-# (eval_splits.json, 100 + 100 per category); OOD v4 via the matrix. Planned only: trainings start on the user's go.
+# (eval_splits.json, 100 + 100 per category); OOD v4 via the matrix. Run by the user's mandate 2026-11-20.
 extends: ../common.yaml
 name: newmix24k-generator-attn-r64-3ep-kl-pt256
 family: modules
