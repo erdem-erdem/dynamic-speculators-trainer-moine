@@ -181,3 +181,11 @@
 - **User: push the stores public.** 24K store repo switched to public (`update_repo_settings private=False`) and the
   push resumed with `--visibility public` (log `/workspace/yusuf/runs/newmix/push_store_24k_public.log`). The 100K
   store will be pushed public after its fill. (Trajectories and OOD v4 repos stay private.)
+- **Cross-evaluation done** (12 evals, 13:54–15:00): see `XEVAL.md`. Every Nemotron checkpoint gains +0.18 to +0.25 τ
+  over base on the new test and on OOD v4 (all CIs > 0); generator − static: tie at 24K (r32, r64), static ahead at
+  100K (−0.025 [−0.037, −0.013] test, −0.025 [−0.040, −0.008] OOD). Smallest gains on role-play and chat.
+- **100K fill (train + eval rows) done 14:32**: 104,400 rows; online ≡ offline 32 rows: full 26.0 / summary 4.0 /
+  tokens 0 (same pattern as 24K); OOD v4 pass running.
+- **24K public push aborted again**, now only on the HF commit rate limit (128 commits / hour; 46 × 429), not storage.
+  `scripts/dflash_port/newmix/push_store_retry.sh` reruns the resumable push after 35 min pauses until `hub.json`
+  exists (log `/workspace/yusuf/runs/newmix/push_store_24k_retry.log`).
