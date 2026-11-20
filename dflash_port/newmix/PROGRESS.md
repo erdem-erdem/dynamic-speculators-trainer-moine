@@ -232,3 +232,12 @@
 - **HF (public):** static @ a0f26045, generator @ f88636ee; **24K store @ dee6e7f1** (54,820 entries, 1.53 TB). 100K
   store push started after it.
 - Report started: `reporting/dflash/NEWMIX.md` (24K section).
+- **Results page started** (Data artifact https://claude.ai/artifact/MGQfFU1j2M2k8HKFNhtsuu, private until shared): 10 fixed
+  JSON datasets (`export_page_data.py` output, each carrying its code) uploaded; page source
+  `scripts/dflash_port/newmix/page/index.html` (sections: key figures, vs base, NEWMIX vs Nemotron relative gains,
+  per domain / sub-domain / formal task, OOD v4 per benchmark, training curves + W&B loss, data; every figure with
+  "what it tests / how / what it means"). Scripts parse (esprima); the page has not been rendered by a viewer yet
+  (nobody had it open). Will be updated with the 102K results.
+- **NEWMIX vs Nemotron 24K (relative acceptance-rate gain over each family's base, own test sets):** NEWMIX 24K static
+  +5.0 %, generator +6.2 %; Nemotron MIX24K static r32 +3.1 %, generator r32 +3.5 %; ABL24K r64 (2 ep) static +3.2 %,
+  generator +3.5 %. NEWMIX base τ is lower (5.86 vs 7.25): more headroom.
