@@ -15,7 +15,7 @@ import argparse
 import json
 from pathlib import Path
 
-CATEGORIES = ("math", "code", "stem", "chat")
+CATEGORIES = ("math", "code", "stem", "chat", "science", "roleplay", "formal")  # display order; others follow sorted
 
 
 def _subset_category(name):

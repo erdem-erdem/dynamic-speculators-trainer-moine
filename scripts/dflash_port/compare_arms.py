@@ -29,7 +29,7 @@ import random
 from pathlib import Path
 
 DRAFT_SLOTS = 15  # block 16, anchor excluded
-CATEGORIES = ("math", "code", "stem", "chat")
+CATEGORIES = ("math", "code", "stem", "chat", "science", "roleplay", "formal")  # display order; others follow sorted
 
 
 def _category(subset):

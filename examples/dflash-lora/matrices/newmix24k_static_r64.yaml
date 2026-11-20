@@ -1,0 +1,7 @@
+# NEWMIX 24K (user 2026-11-20): train + validation eval + test + OOD v4. Run only on the user's go.
+tier: newmix24k
+runs:
+  - {recipe: examples/dflash-lora/newmix/static_kl_r64_24k.yaml, mode: train}
+  - {recipe: examples/dflash-lora/newmix/static_kl_r64_24k.yaml, mode: eval}
+  - {recipe: examples/dflash-lora/newmix/static_kl_r64_24k.yaml, mode: test}
+  - {recipe: examples/dflash-lora/newmix/static_kl_r64_24k.yaml, mode: ood, ood_set: output/dflash-lora/ood-v4}

@@ -50,10 +50,12 @@ PLACEHOLDER = "PIN_AT_P0"
 MODES = ("train", "base", "eval", "test", "base_test", "ood", "base_ood")
 
 
-def record_name(mode, group_size=None):
+def record_name(mode, group_size=None, rows_tag=None):
     """`run_record_<mode>.json`; an eval with an extra grouping (`--group-size N`)
     is its own record, `run_record_eval-k<N>.json`."""
     suffix = "" if group_size is None else f"-k{group_size}"
+    if rows_tag:
+        suffix += f"-{rows_tag}"
     return f"run_record_{mode}{suffix}.json"
 
 
@@ -89,6 +91,7 @@ def resolve(
     machine=DEFAULT_MACHINE,
     hub=True,
     materialize=False,
+    eval_rows=None,
 ):
     """The recipe with run-layer and machine overrides applied (validated
     again). The training recipe resolved with this box's drafter pin lives at
@@ -100,6 +103,18 @@ def resolve(
     values.update(output_root=root, input_root=root / "inputs")
     values["wandb"]["enabled"] = wandb
     values["hub_push"] = hub
+    if eval_rows is not None:
+        # Other stored evaluation rows (NEWMIX 2026-11-20: main vs extended
+        # sets): the pool's rows file and its validation / test subset lists
+        # come from the file; train subsets and the store are unchanged.
+        if values.get("pool") is None:
+            raise ValueError("--eval-rows needs a pool recipe")
+        record = json.loads(Path(eval_rows).read_text())
+        values["pool"]["rows"] = Path(eval_rows)
+        for role in ("validation", "test"):
+            values["pool"][f"{role}_subsets"] = [
+                n for n, sub in record["subsets"].items() if sub["role"] == role
+            ]
     if store_mode is not None:
         if values["online"]["activation_store"] is None:
             raise ValueError("--store-mode needs online.activation_store in the recipe")
@@ -185,7 +200,15 @@ def main(argv=None):  # noqa: C901 -- one branch per run mode
     # instead of 4 (M6: K-trained generators at K=1; the static at K=2/8), with
     # its own output name `<tier>-k<N>` and record `run_record_eval-k<N>.json`.
     parser.add_argument("--group-size", type=int)
+    # Modes base / base_test / test only: evaluate on another stored eval-rows
+    # file (make_eval_splits.py), e.g. NEWMIX extended 200 + 200 rows; outputs
+    # `<tier>-<file stem>` and `run_record_<mode>-<file stem>.json`.
+    parser.add_argument("--eval-rows", type=Path)
     args = parser.parse_args(argv)
+    if args.eval_rows is not None and args.mode not in ("base", "base_test", "test"):
+        parser.error("--eval-rows applies to --mode base / base_test / test only")
+    rows_tag = args.eval_rows.stem if args.eval_rows is not None else None
+    eval_name = args.tier if rows_tag is None else f"{args.tier}-{rows_tag}"
     if args.group_size is not None and (args.mode != "eval" or args.group_size < 1):
         parser.error("--group-size N (N >= 1) applies to --mode eval only")
     recipe = args.recipe.resolve()
@@ -199,6 +222,7 @@ def main(argv=None):  # noqa: C901 -- one branch per run mode
         machine=args.machine,
         hub=not args.no_hub,
         materialize=not args.dry_run,
+        eval_rows=None if args.eval_rows is None else args.eval_rows.resolve(),
     )
     cfg = resolved.cfg
     job = training_job(cfg)
@@ -228,6 +252,8 @@ def main(argv=None):  # noqa: C901 -- one branch per run mode
     }
     if args.group_size is not None:
         record["group_size"] = args.group_size
+    if args.eval_rows is not None:
+        record["eval_rows"] = str(args.eval_rows.resolve())
     if args.dry_run:
         print(json.dumps({**record, "configuration": configuration}, indent=2))
         return record
@@ -237,7 +263,7 @@ def main(argv=None):  # noqa: C901 -- one branch per run mode
         train_structure,
     )
 
-    path = cfg.output_root / record_name(args.mode, args.group_size)
+    path = cfg.output_root / record_name(args.mode, args.group_size, rows_tag)
     record.update(status="running", started=time.time())
     write_json(path, record)
     try:
@@ -245,10 +271,10 @@ def main(argv=None):  # noqa: C901 -- one branch per run mode
             result = train_structure(cfg)
             outcome = {"score": result["score"], "updates": result["completed_updates"]}
         elif args.mode == "base":
-            result = offline_eval.evaluate_base(cfg, job, name=args.tier)
+            result = offline_eval.evaluate_base(cfg, job, name=eval_name)
             outcome = {"score": result["validation"]["score"]}
         elif args.mode == "base_test":
-            result = offline_eval.evaluate_base(cfg, job, name=args.tier, split="test")
+            result = offline_eval.evaluate_base(cfg, job, name=eval_name, split="test")
             outcome = {"score": result["test"]["score"]}
         elif args.mode == "base_ood":
             result = offline_eval.evaluate_base(
@@ -261,7 +287,7 @@ def main(argv=None):  # noqa: C901 -- one branch per run mode
             )
             outcome = {"score": result["ood"]["score"]}
         elif args.mode == "test":
-            result = offline_eval.evaluate_job(cfg, job, name=args.tier, split="test")
+            result = offline_eval.evaluate_job(cfg, job, name=eval_name, split="test")
             outcome = {"score": result["test"]["score"]}
         elif args.group_size is None:
             result = offline_eval.evaluate_job(
