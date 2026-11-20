@@ -7,8 +7,8 @@
 - [x] Evaluation sets decided (`EVALUATION.md`)
 - [x] Release `n0001-102k` built / pushed (@ a19cde43); OOD v4 pushed (@ a2d39632); recipes + eval split files
 - [x] 24K store filled (+ OOD v4); online ≡ offline difference explained (batch-dependent bf16; store consistent)
-- [ ] 24K store push — BLOCKED: HF private storage limit (user decision: public / upgrade / no store upload)
-- [ ] 100K store fill (running) → check → push → record SHA
+- [ ] 24K store push — public (user), resumed
+- [ ] 100K store fill (running) → check → push PUBLIC → record SHA
 - [ ] RUNLOG / `dflash_port/PROGRESS.md` / EXPERIMENT_MATRIX pointers
 
 ## Phase 2 — evaluation readiness and training prep (PLAN "Phase 2")

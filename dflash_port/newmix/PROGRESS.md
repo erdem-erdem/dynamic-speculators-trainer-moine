@@ -178,3 +178,6 @@
   hit this. **Needs a user decision** (public / plan upgrade / don't publish stores — they are reproducible from the
   pushed trajectories with `fill_stores.sh`).
 - **Cross-eval of the 6 Nemotron checkpoints running on GPU 0** since 13:54 (log `/workspace/yusuf/runs/newmix/xeval.log`).
+- **User: push the stores public.** 24K store repo switched to public (`update_repo_settings private=False`) and the
+  push resumed with `--visibility public` (log `/workspace/yusuf/runs/newmix/push_store_24k_public.log`). The 100K
+  store will be pushed public after its fill. (Trajectories and OOD v4 repos stay private.)
