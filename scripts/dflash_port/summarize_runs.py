@@ -62,6 +62,11 @@ def table(rows, first="Arm"):
 
 def _find(run_dir, suffix):
     found = sorted(run_dir.glob(f"offline_eval/*/*/*{suffix}"))
+    # NEWMIX (2026-11-20): one run can hold several eval sets (main `<tier>`,
+    # extended `<tier>-eval_splits_200`); never pick one silently.
+    names = {f.parts[-3] for f in found}
+    if len(names) > 1:
+        raise ValueError(f"{run_dir}: {suffix} in several eval sets {sorted(names)}")
     return json.loads(found[-1].read_text()) if found else None
 
 
@@ -149,6 +154,8 @@ def summarize_base(base_dir):
     for split in ("validation", "test", "ood"):
         name = "m0-base.json" if split == "validation" else f"m0-base.{split}.json"
         found = sorted(base_dir.glob(f"offline_eval/*/base/*{name}"))
+        if len({f.parts[-3] for f in found}) > 1:
+            raise ValueError(f"{base_dir}: {name} in several eval sets")
         if found:  # one table per split: the OOD set has its own columns
             data = json.loads(found[-1].read_text())
             parts += [f"**{split}:**", "", table([("base", data[split])]), ""]

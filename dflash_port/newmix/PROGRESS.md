@@ -155,3 +155,26 @@
   (test + OOD v4 each; tier `newmix-xeval`). All 6 pass the guard (dry).
 - **Base evals running on GPU 0** since 13:35 (`scripts/dflash_port/newmix/base_evals.sh`; log
   `/workspace/yusuf/runs/newmix/base_evals.log`).
+- **Base drafter results (readiness test passed; `scripts/dflash_port/newmix/base_evals.sh`, 13:35–13:53, GPU 0):**
+  τ (accepted length per 16-token block incl. bonus), category mean:
+
+  | Set | rows | math | code | chat | science | roleplay | formal | all |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | validation (main) | 600 | 9.644 | 7.576 | 3.365 | 6.169 | 2.555 | 6.664 | **5.996** |
+  | test (main) | 600 | 9.121 | 7.729 | 3.474 | 5.562 | 2.552 | 6.717 | **5.859** |
+  | validation (extended) | 1,200 | 9.176 | 7.502 | 3.414 | 6.134 | 2.655 | 6.885 | 5.961 |
+  | test (extended) | 1,200 | 9.141 | 7.646 | 3.559 | 5.800 | 2.498 | 6.819 | 5.911 |
+
+  OOD v4 (1,010 rows): all 6.161; aime25 8.240, gsm8k 7.420, humaneval 8.663, livecodebench 7.382, math-reasoning
+  7.316, math500 9.070, mbpp 8.583, mt-bench 4.701, qa 3.108, rag 3.810, summarization 2.703, translation 2.941.
+  Observations: the base drafter (trained on Nemotron-like math / code / stem / chat) is strong on math / code and
+  weak on chat (3.4) and role-play (2.5–2.7): the new domains leave room for adaptation. (Nemotron test base: 7.251.)
+- **Bug found and fixed:** `compare_arms.py` globbed all `offline_eval/*` folders and took the last file, so with
+  main + extended results it silently reported the extended set. Now `--eval-name` (or `RUN_DIR#NAME`) selects the
+  set and it refuses when several exist; `summarize_runs.py` refuses mixed sets likewise.
+- **24K store push FAILED: HF "Private storage limit reached for user erdem-erdem"** (111 errors), plus the
+  128-commits / hour rate limit (35 × 429). 3,223 files / 0.09 TB reached the private repo
+  `erdem-erdem/dyn-spec-dflash-store-qwen3-8b-newmix24k` before it stopped. Earlier stores were public, so they never
+  hit this. **Needs a user decision** (public / plan upgrade / don't publish stores — they are reproducible from the
+  pushed trajectories with `fill_stores.sh`).
+- **Cross-eval of the 6 Nemotron checkpoints running on GPU 0** since 13:54 (log `/workspace/yusuf/runs/newmix/xeval.log`).

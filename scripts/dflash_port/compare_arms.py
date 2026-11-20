@@ -36,10 +36,19 @@ def _category(subset):
     return subset.rsplit("-", 1)[0]
 
 
-def load_rows(run_dir, split, variant):
-    """{primary_id: (category, counts)} for one arm."""
+def load_rows(run_dir, split, variant, eval_name=None):
+    """{primary_id: (category, counts)} for one arm. `eval_name` selects one
+    `offline_eval/<name>/` folder; required when a run has several (e.g. NEWMIX
+    main `<tier>` and extended `<tier>-eval_splits_200`), never guessed."""
     run_dir = Path(run_dir)
-    files = sorted(run_dir.glob("offline_eval/*/*/*.json"))
+    names = sorted(p.name for p in (run_dir / "offline_eval").iterdir() if p.is_dir())
+    if eval_name is None:
+        if len(names) != 1:
+            raise ValueError(f"{run_dir}: several eval sets {names}; pass --eval-name")
+        eval_name = names[0]
+    elif eval_name not in names:
+        raise ValueError(f"{run_dir}: no offline_eval/{eval_name} (have {names})")
+    files = sorted(run_dir.glob(f"offline_eval/{eval_name}/*/*.json"))
     if split == "validation":
         base = [f for f in files if f.name.count(".") == 1]
         record = json.loads(base[-1].read_text())
@@ -106,7 +115,7 @@ def bootstrap(arm, ref, groups, resamples, seed):
     return out
 
 
-def main(argv=None):
+def main(argv=None):  # noqa: C901 -- argument parsing + tables
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", required=True, choices=("validation", "test", "ood"))
     parser.add_argument("--arm", action="append", required=True)
@@ -114,6 +123,8 @@ def main(argv=None):
     parser.add_argument("--reference", default=None)
     parser.add_argument("--resamples", type=int, default=10000)
     parser.add_argument("--seed", type=int, default=0)
+    # offline_eval/<name> to read (default: the only one); per arm: RUN_DIR#NAME
+    parser.add_argument("--eval-name", default=None)
     args = parser.parse_args(argv)
     arms = {}
     for spec in args.arm:
@@ -121,7 +132,10 @@ def main(argv=None):
         variant = args.variant
         if "@" in path:
             path, variant = path.split("@", 1)
-        arms[label] = load_rows(path, args.split, variant)
+        eval_name = args.eval_name
+        if "#" in path:
+            path, eval_name = path.split("#", 1)
+        arms[label] = load_rows(path, args.split, variant, eval_name)
     names = list(arms)
     keys = sorted(arms[names[0]])
     for label, rows in arms.items():
