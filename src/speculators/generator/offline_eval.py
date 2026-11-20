@@ -519,6 +519,7 @@ def evaluate_job(  # noqa: C901 -- one record of every offline eval
     cost_cohorts=8,
     split="validation",
     ood=None,
+    checkpoint_from=None,
 ):
     """Evaluate a completed training job offline (a campaign job, or the
     structure-study job used for matched arms, as EAGLE-3 GEN-009/010); writes
@@ -549,13 +550,19 @@ def evaluate_job(  # noqa: C901 -- one record of every offline eval
 
     if split not in SPLITS:
         raise ValueError(f"Unknown split {split!r}")
+    # NEWMIX cross-evaluation (2026-11-20): the checkpoint directory of another
+    # run (e.g. a Nemotron-trained arm) evaluated on this recipe's held-out rows;
+    # test / OOD only (validation reproduces this run's own training).
+    if checkpoint_from is not None and split == "validation":
+        raise ValueError("checkpoint_from applies to test / ood splits only")
     held_out, inputs, fields = (
         ([], None, {}) if split == "validation" else _held_out(cfg, job, split, ood)
     )
     sha = require_git_sha(find_repo_root(Path(__file__)))
 
     def run(runtime, job, output):
-        generator, checkpoint = _load_trained(runtime, job, output)
+        source = output if checkpoint_from is None else Path(checkpoint_from)
+        generator, checkpoint = _load_trained(runtime, job, source)
         conditioning = job.get("training_conditioning_examples")
         record = {
             "git_sha": sha,
@@ -563,6 +570,7 @@ def evaluate_job(  # noqa: C901 -- one record of every offline eval
             "job": job,
             "run": str(output.resolve()),
             "checkpoint_sha256": file_digest(checkpoint),
+            "checkpoint_from": None if checkpoint_from is None else str(source),
             "group_size": validation_group_size(runtime),
         }
         if split != "validation":
@@ -669,7 +677,13 @@ def evaluate_job(  # noqa: C901 -- one record of every offline eval
         write_json(path, record)
         return record
 
-    return campaign.run_one(cfg, job, evaluate=run, local_inputs=inputs)
+    return campaign.run_one(
+        cfg,
+        job,
+        evaluate=run,
+        local_inputs=inputs,
+        foreign_checkpoint=checkpoint_from is not None,
+    )
 
 
 def evaluate_base(cfg, job, *, name, split="validation", ood=None):

@@ -12,9 +12,9 @@
 - [ ] RUNLOG / `dflash_port/PROGRESS.md` / EXPERIMENT_MATRIX pointers
 
 ## Phase 2 — evaluation readiness and training prep (PLAN "Phase 2")
-- [ ] `compare_arms.py` / `summarize_runs.py`: any category set
-- [ ] `run_arm.py --eval-rows` (main vs extended eval rows)
-- [ ] 24K training recipes (static r64, generator r64 shared heads) + matrices; dry-resolve
-- [ ] Base evals on GPU 0 (main val/test, extended val/test, OOD v4) → base numbers
-- [ ] Old Nemotron checkpoints on new test + OOD v4 (design recipe; run on a free GPU)
+- [x] `compare_arms.py` / `summarize_runs.py`: any category set
+- [x] `run_arm.py --eval-rows` (main vs extended eval rows); `--checkpoint-from` (cross-eval, guarded)
+- [x] 24K training recipes (static r64, generator r64 shared heads) + matrices; dry-resolved
+- [ ] Base evals on GPU 0 (main val/test, extended val/test, OOD v4) → base numbers — running
+- [ ] Old Nemotron checkpoints on new test + OOD v4 — recipes + runner ready (dry OK); run after base evals
 - [ ] STOP: wait for the user's training go

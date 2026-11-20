@@ -199,12 +199,16 @@ def run_one(  # noqa: C901 -- shared online/offline run lifecycle
     local_inputs=None,
     evaluate=None,
     base_only=False,
+    foreign_checkpoint=False,
 ):
     """Train one job, or with `evaluate(runtime, job, output)` evaluate the
     completed job offline: its recorded identity must match, nothing in the
     run directory is changed, and training is not run. `base_only` (with
     `evaluate`) evaluates the released drafter with no adapters installed and
-    needs no completed run."""
+    needs no completed run. `foreign_checkpoint` (with `evaluate`): the
+    checkpoint comes from another run trained on other data (NEWMIX
+    cross-evaluation, 2026-11-20); the caller checks architecture compatibility,
+    so this run's own identity is not required."""
     if base_only and evaluate is None:
         raise ValueError("base_only requires evaluate")
     started = time.perf_counter()
@@ -291,7 +295,7 @@ def run_one(  # noqa: C901 -- shared online/offline run lifecycle
             identity = resume_identity(output, identity)
         if evaluate is not None:
             # Evaluation never starts or resumes a run (nothing is written).
-            if not base_only:
+            if not base_only and not foreign_checkpoint:
                 require_trained(output, identity)
         elif not begin_run(output, identity):
             result = json.loads((output / "result.json").read_text())

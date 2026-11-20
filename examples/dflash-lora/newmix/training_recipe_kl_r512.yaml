@@ -1,0 +1,52 @@
+# NEWMIX DFlash training recipe (user 2026-11-20): mix24k/training_recipe.yaml (KL + D-PACE, z-lab drafter,
+# layers [2,10,18,26,34,36]) with the NEWMIX dataset / release (dataset and hub must equal the trajectory recipe's).
+# Rank 512, alpha 1024: only for evaluating the Nemotron MIX100K static r512 checkpoint on NEWMIX rows (cross-eval).
+models:
+  target: Qwen/Qwen3-8B
+  target_revision: b968826d9c46dd6066d109eabc6255188de91218
+  drafter: z-lab/Qwen3-8B-DFlash-b16
+  # Per box: machine.local.yaml (setup.sh --prepare-drafter) supplies the
+  # commit SHA; real runs refuse while this placeholder is unresolved.
+  drafter_revision: PIN_AT_P0
+dataset:
+  source: erdem-erdem/dyn-spec-train-1.4M-decontaminated
+  revision: ecc8ccffd683f3b9c5991af39d6857b4b5e11464
+  configuration: default
+  split: math
+  category: math
+  sample_limit: null
+hidden_states:
+  # Drafter aux layers (z-lab target_layer_ids [1,9,17,25,33] + 1), then the
+  # final verifier state 36 for supervision.
+  layer_ids: [2, 10, 18, 26, 34, 36]
+  dtype: bfloat16
+  sequence_length: 8192
+lora:
+  rank: 512
+  alpha: 1024
+  dropout: 0.05
+  target_modules: [o_proj, v_proj]  # bank-v1 field; train configs set targets
+training:
+  token_budget: 8192
+  noise_std: 0.05  # EAGLE-3 only; DFlash adds no hidden-state noise
+  ttt_steps: 3  # EAGLE-3 only
+  ttt_step_loss_decay: 1.0
+  gradient_checkpointing: false
+  block_drafter:  # presence selects the DFlash family
+    loss_fn: kl_div
+    per_position_loss_weight: dpace
+    dflash_decay_gamma: 4.0  # upstream default
+    dpace_alpha: 0.5  # upstream default
+    anchor_density: 0.0625  # 512 anchors per 8192 tokens (upstream default)
+    validation_anchor_seed: 0
+execution:
+  draft_attn_impl: simple_flex_attention
+  n_workers: 1
+conditioning:
+  max_examples: 8
+  states: prompt
+hub:
+  mode: consumer
+  trajectories_repo: erdem-erdem/dyn-spec-qwen3-8b-trajectories-v2
+  trajectories_revision: a19cde439d0421ff9de5526778b9c3c4b6bb4736
+  release: n0001-102k

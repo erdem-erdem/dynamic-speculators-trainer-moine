@@ -132,3 +132,26 @@
 - **Decisions (user):** rank 64 both arms (generator = MIX100K design); comparability by config match + old Nemotron
   checkpoints on the new sets; prepare eval system now and run base evals on GPU 0. → PLAN.md "Phase 2".
 - **24K store push** still uploading (first waiter fired on a false log match; re-armed on `hub.json`).
+- **Eval tooling (phase 2):**
+  - `compare_arms.py` / `summarize_runs.py`: already append unknown categories; display order now lists the new 6.
+  - `run_arm.py --eval-rows FILE` (modes base / base_test / test): replaces the pool's eval rows and val / test subset
+    lists from a `make_eval_splits.py` file; outputs `<tier>-<stem>` and `run_record_<mode>-<stem>.json` (main and
+    extended results never overwrite each other). Dry-run: extended test = 24 subsets / 2,400 rows.
+  - `run_arm.py --checkpoint-from RUN_DIR` (modes test / ood) + `offline_eval.evaluate_job(checkpoint_from=…)` +
+    `campaign.run_one(foreign_checkpoint=…)`: evaluate another run's checkpoint on this recipe's rows. Normal
+    evaluation requires the run's own recorded identity (data sources, store), so a Nemotron checkpoint could not be
+    evaluated on NEWMIX rows. Guard (`foreign_checkpoint`): 15 settings must match the old run (config adapter /
+    architecture / condition / context / dtypes / target_modules, job arm / adapter dtype, bank LoRA, hidden layers,
+    target / drafter ids and revisions); the record stores the source run, checkpoint dir and configuration sha256.
+    Negative test: r32 recipe vs r64 checkpoint → rejected (bank.lora); static recipe vs generator run → rejected.
+  - Tests: offline_eval / campaign / structure 58 passed; scripts run_arm / matrix 49 passed; lint clean.
+- **24K training recipes** (planned, not run): `newmix/training_recipe_kl_r64.yaml`; `newmix/static_kl_r64_24k.yaml`
+  (`newmix24k-static-lora-attn-r64-3ep-kl`), `newmix/generator_pt256_kl_r64_24k.yaml`
+  (`newmix24k-generator-attn-r64-3ep-kl-pt256`, heads per_type); matrices `newmix24k_{static,generator}_r64.yaml`
+  (train, eval, test, OOD v4). Dry-run: 4,000 updates, 24,000 train rows, validation every 250, 6 categories.
+- **Cross-eval recipes** `examples/dflash-lora/newmix/xeval/` (6 Nemotron checkpoints: MIX24K static r32 / generator
+  r32 per-module; ABL24K static r64 / generator r64 pt256; MIX100K static r512 / generator r64 pt256) +
+  `newmix/training_recipe_kl_r512.yaml`; runner `scripts/dflash_port/newmix/xeval_old_checkpoints.sh GPU`
+  (test + OOD v4 each; tier `newmix-xeval`). All 6 pass the guard (dry).
+- **Base evals running on GPU 0** since 13:35 (`scripts/dflash_port/newmix/base_evals.sh`; log
+  `/workspace/yusuf/runs/newmix/base_evals.log`).

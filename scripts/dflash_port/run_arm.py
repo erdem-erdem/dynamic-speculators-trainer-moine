@@ -25,6 +25,7 @@ without loading models, data, vLLM, HF or W&B.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -183,6 +184,63 @@ def gpus():
     return result.stdout.strip().splitlines()
 
 
+# Settings that must be equal for a checkpoint of another run to be loaded and
+# evaluated on this recipe's rows (--checkpoint-from; NEWMIX cross-evaluation).
+CHECKPOINT_CONFIG_KEYS = (
+    "adapter",
+    "architecture",
+    "condition",
+    "context",
+    "dtype",
+    "generator_dtype",
+    "target_modules",
+)
+
+
+def foreign_checkpoint(run_root, cfg, bank, job):
+    """The checkpoint directory of another completed run whose arm,
+    architecture, LoRA and drafter equal this recipe's; raises on any
+    difference. Returns (directory, provenance record)."""
+    run_root = Path(run_root).resolve()
+    source = run_root / "pretraining" / run_root.name
+    for name in ("checkpoint.pt", "configuration.json", "result.json"):
+        if not (source / name).is_file():
+            raise FileNotFoundError(f"{source / name} missing: not a completed run")
+    old_cfg = json.loads((source / "configuration.json").read_text())
+    old_bank = yaml.safe_load(
+        (run_root / "inputs" / "training_recipe.resolved.yaml").read_text()
+    )
+    old_job = json.loads((run_root / "run_record_train.json").read_text())["job"]
+    new_cfg = cfg.model_dump(mode="json")
+    new_bank = bank.model_dump(mode="json")
+    pairs = {
+        f"config.{k}": (old_cfg.get(k), new_cfg.get(k)) for k in CHECKPOINT_CONFIG_KEYS
+    }
+    pairs["job.arm"] = (old_job["arm"], job["arm"])
+    pairs["job.adapter_dtype"] = (
+        old_job.get("adapter_dtype"),
+        job.get("adapter_dtype"),
+    )
+    pairs["bank.lora"] = (old_bank["lora"], new_bank["lora"])
+    pairs["bank.hidden_states.layer_ids"] = (
+        old_bank["hidden_states"]["layer_ids"],
+        new_bank["hidden_states"]["layer_ids"],
+    )
+    for key in ("target", "target_revision", "drafter", "drafter_revision"):
+        pairs[f"bank.models.{key}"] = (old_bank["models"][key], new_bank["models"][key])
+    differ = {k: v for k, v in pairs.items() if v[0] != v[1]}
+    if differ:
+        raise ValueError(f"--checkpoint-from {run_root}: settings differ {differ}")
+    return source, {
+        "run": str(run_root),
+        "checkpoint_dir": str(source),
+        "checked": sorted(pairs),
+        "source_configuration_sha256": hashlib.sha256(
+            (source / "configuration.json").read_bytes()
+        ).hexdigest(),
+    }
+
+
 def main(argv=None):  # noqa: C901 -- one branch per run mode
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("recipe", type=Path)
@@ -204,7 +262,13 @@ def main(argv=None):  # noqa: C901 -- one branch per run mode
     # file (make_eval_splits.py), e.g. NEWMIX extended 200 + 200 rows; outputs
     # `<tier>-<file stem>` and `run_record_<mode>-<file stem>.json`.
     parser.add_argument("--eval-rows", type=Path)
+    # Modes test / ood only: evaluate the checkpoint of ANOTHER completed run
+    # (its run directory, e.g. a Nemotron-trained arm) on this recipe's rows;
+    # arm / architecture / LoRA / drafter must match (foreign_checkpoint).
+    parser.add_argument("--checkpoint-from", type=Path)
     args = parser.parse_args(argv)
+    if args.checkpoint_from is not None and args.mode not in ("test", "ood"):
+        parser.error("--checkpoint-from applies to --mode test / ood only")
     if args.eval_rows is not None and args.mode not in ("base", "base_test", "test"):
         parser.error("--eval-rows applies to --mode base / base_test / test only")
     rows_tag = args.eval_rows.stem if args.eval_rows is not None else None
@@ -254,6 +318,11 @@ def main(argv=None):  # noqa: C901 -- one branch per run mode
         record["group_size"] = args.group_size
     if args.eval_rows is not None:
         record["eval_rows"] = str(args.eval_rows.resolve())
+    checkpoint_dir = None
+    if args.checkpoint_from is not None:
+        checkpoint_dir, record["checkpoint_from"] = foreign_checkpoint(
+            args.checkpoint_from, cfg, resolved.bank, job
+        )
     if args.dry_run:
         print(json.dumps({**record, "configuration": configuration}, indent=2))
         return record
@@ -283,11 +352,18 @@ def main(argv=None):  # noqa: C901 -- one branch per run mode
             outcome = {"score": result["ood"]["score"]}
         elif args.mode == "ood":
             result = offline_eval.evaluate_job(
-                cfg, job, name=args.tier, split="ood", ood=args.ood_set
+                cfg,
+                job,
+                name=args.tier,
+                split="ood",
+                ood=args.ood_set,
+                checkpoint_from=checkpoint_dir,
             )
             outcome = {"score": result["ood"]["score"]}
         elif args.mode == "test":
-            result = offline_eval.evaluate_job(cfg, job, name=eval_name, split="test")
+            result = offline_eval.evaluate_job(
+                cfg, job, name=eval_name, split="test", checkpoint_from=checkpoint_dir
+            )
             outcome = {"score": result["test"]["score"]}
         elif args.group_size is None:
             result = offline_eval.evaluate_job(

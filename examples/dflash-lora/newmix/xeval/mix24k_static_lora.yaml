@@ -1,0 +1,86 @@
+# NEWMIX cross-evaluation (user 2026-11-20): the Nemotron-trained checkpoint of mix24k/static_lora.yaml (mix24k-static-lora-attn-r32-3ep-kl) evaluated on
+# the NEWMIX test rows (main, 100 / category) and OOD v4 via run_arm.py --checkpoint-from <old run dir>.
+# Arm / adapter / architecture / LoRA rank as the old recipe (checked against its configuration.json); data,
+# store and eval rows from NEWMIX 24K. Not for training.
+extends: ../../common.yaml
+name: mix24k-static-lora-attn-r32-3ep-kl
+family: baseline
+arm: static_lora
+repo_id: erdem-erdem/unused-xeval
+training_recipe: newmix/training_recipe.yaml
+trajectory_recipe: newmix/trajectory_recipe.yaml
+trajectories_path: datasets/dyn-spec-qwen3-8b-trajectories-v2
+categories:
+- math
+- code
+- science
+- chat
+- roleplay
+- formal
+expected_validation_examples: 50
+evaluation_rows:
+  rows_per_subset: 50
+  seed: 20261120
+  test_subset: null
+  donor_subset: null
+pool:
+  train_subsets:
+  - math-00000
+  - math-00001
+  - math-00002
+  - math-00003
+  - code-00000
+  - code-00001
+  - code-00002
+  - code-00003
+  - science-00000
+  - science-00001
+  - science-00002
+  - science-00003
+  - chat-00000
+  - chat-00001
+  - chat-00002
+  - chat-00003
+  - roleplay-00000
+  - roleplay-00001
+  - roleplay-00002
+  - roleplay-00003
+  - formal-00000
+  - formal-00001
+  - formal-00002
+  - formal-00003
+  validation_subsets:
+  - math-00000
+  - math-00002
+  - code-00000
+  - code-00002
+  - science-00000
+  - science-00002
+  - chat-00000
+  - chat-00002
+  - roleplay-00000
+  - roleplay-00002
+  - formal-00000
+  - formal-00002
+  test_subsets:
+  - math-00001
+  - math-00003
+  - code-00001
+  - code-00003
+  - science-00001
+  - science-00003
+  - chat-00001
+  - chat-00003
+  - roleplay-00001
+  - roleplay-00003
+  - formal-00001
+  - formal-00003
+  rows: examples/dflash-lora/newmix/eval_splits.json
+architecture:
+  decoder_width: 256
+  condition_dim: 32
+online:
+  activation_store:
+    path: output/dflash-lora/activation-store-newmix24k
+    mode: read
+provenance_dir: output/dflash-lora/activation-store-newmix24k/provenance/vllm
