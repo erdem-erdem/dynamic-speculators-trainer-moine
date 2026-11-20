@@ -1,7 +1,8 @@
 """Release package for the Hub: data shards + stats used by the README and figures.
 
-Reads data/final/refined_pool/{train,validation,test}.parquet (the final dataset) and adds a few row properties
-from data/processed/v2/refined_pool (topic cluster, near-copy flag, reserve tier, length band, phrasing, quality).
+Reads data/final/{REL_VERSION}_refined_pool/{train,validation,test}.parquet (the final dataset; v3 = decontaminated
+against mlabonne/open-perfectblend) and adds a few row properties from data/processed/{REL_VERSION}/refined_pool
+(topic cluster, near-copy flag, reserve tier, length band, phrasing, quality).
 Writes release/data/{split}-XXXXX-of-YYYYY.parquet and release/stats.json.
 
 Usage: ./run.sh scripts/release/build_release.py
@@ -20,7 +21,8 @@ from common import ROOT, load_config, p, read_json, write_json  # noqa: E402
 
 CFG = load_config()
 PROC = p(CFG["paths"]["processed"])
-FIN = p(CFG["paths"]["final"]) / "refined_pool"
+REL_VERSION = "v3"
+FIN = p(CFG["paths"]["final"]) / ("refined_pool" if REL_VERSION == "v2" else f"{REL_VERSION}_refined_pool")
 OUT = ROOT / "release"
 ROWS_PER_SHARD = 250_000
 
@@ -28,7 +30,7 @@ ROWS_PER_SHARD = 250_000
 def main():
     extra = pd.concat([pd.read_parquet(f, columns=["id", "cluster_v2", "_soft_demoted", "_tier", "len_band", "phrasing",
                                                      "_q", "has_latex" if False else "id"])
-                       for f in sorted((PROC / "v2" / "refined_pool").glob("*/*.parquet"))], ignore_index=True)
+                       for f in sorted((PROC / REL_VERSION / "refined_pool").glob("*/*.parquet"))], ignore_index=True)
     extra = extra.loc[:, ~extra.columns.duplicated()]
     extra = extra.rename(columns={"cluster_v2": "topic_cluster", "_soft_demoted": "near_copy", "_tier": "reserve_tier",
                                   "len_band": "prompt_length_band", "phrasing": "phrasing", "_q": "quality_score"})
@@ -104,7 +106,9 @@ def main():
     sq = allf[allf.sub_domain == "sql"]
     stats["sql_databases"] = int(meta[sq.index].map(lambda m: m.get("db_id")).nunique())
     # pipeline stats carried over
-    stats["p5"] = read_json(PROC / "v2" / "p5_stats.json")
+    stats["p5"] = read_json(PROC / REL_VERSION / "p5_stats.json")
+    if REL_VERSION != "v2":
+        stats["perfectblend"] = read_json(ROOT / REL_VERSION / f"check_{REL_VERSION}.json")
     stats["p4"] = read_json(PROC / "v2" / "p4_stats.json")
     stats["dedup_minhash"] = read_json(PROC / "pool" / "dedup_stats.json")
     funnels = {}

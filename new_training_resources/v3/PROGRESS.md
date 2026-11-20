@@ -58,6 +58,16 @@ Math sources v2 → v3: cn_k12 108.6K → 105.9K, synthetic_math 88.6K → 105.7
 Holdout: redrawn by the same rule (3K/3K per domain; formal 1K/1K per sub-domain), so validation/test of the
 domains whose pool changed differ from v2. The OOD-benchmark exclusion (P4) is inherited.
 
-## Not done / open
-- Release card (`release/README.md`) and the HF dataset still describe v2 (1.39M); not updated or pushed.
+## Release (2026-11-20)
+Pushed privately to **`erdem-erdem/dyn-spec-train-1.4M-decontaminated`** (Hub commit `69aefea7`; loads with
+`load_dataset`: 1,298,080 / 18,000 / 18,000). `release/` was rebuilt from v3 (`build_release.py` REL_VERSION = "v3";
+new figure `decontamination.png`, new funnel stage). The dataset card describes decontamination as step 5
+(section 9.1 benchmarks, 9.2 open-perfectblend) with no version labels. The v2 repo `erdem-erdem/dyn-spec-train-1.4M`
+is unchanged.
+
+Card notes added for v3: math topic evenness drops (algebra 90 → 72 %, logic_and_puzzles 86 → 48 %) because the
+topic clusters predate decontamination and orca_math's clusters are now nearly empty; math phrasing shifts (fewer
+plain questions, more LaTeX: 68 % → 83 %).
+
+## Open
 - v3 "very similar" math rows (21K) are mostly synthetic_math rewrites of MetaMathQA / MATH problems — kept by request.

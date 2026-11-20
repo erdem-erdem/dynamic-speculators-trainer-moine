@@ -57,3 +57,14 @@ new_training_resources/
 
 Final outputs are in `data/final/` with `REPORT.md`, `DECISIONS.md`, `inventory.json` and `prompt_templates.md`. The final
 message should give the row counts per domain and split, the list of unresolved items, and every deviation from the guide.
+
+## Versions and releases
+
+| Version | Local data | Docs | Hugging Face (private) |
+|---|---|---|---|
+| v1 pool / mixes | `data/final/full_pool`, `default`, `default_x0.5` | `v1/PHASES.md`, `REPORT.md` | — |
+| v2 refined pool (1,394,128) | `data/final/refined_pool`, `refined_1m` | `v2/PLAN.md`, `v2/PROGRESS.md`, `v2/REPORT.md` | `erdem-erdem/dyn-spec-train-1.4M` |
+| v3 = v2 decontaminated against open-perfectblend (1,334,080) | `data/final/v3_refined_pool`, `v3_refined_1m` | `v3/PROGRESS.md`, `audit/perfectblend/REPORT.md` | `erdem-erdem/dyn-spec-train-1.4M-decontaminated` |
+
+The dataset card of the latest release is `release/README.md` (built by `scripts/release/build_release.py` and
+`figures.py`; it describes the build as one process, without version labels). The v2 card is in git history (09b0099).

@@ -72,10 +72,12 @@ def main():
               ("After cleaning (script, quality, safety, short-answer)", S["dedup_minhash"]["input"]),
               ("After exact + MinHash near-duplicate removal", S["dedup_minhash"]["output"]),
               ("After OOD-benchmark overlap removal", sum(v["after_ood"] for v in p5.values())),
+              ("After removing open-perfectblend copies (+ 2 copied math sources)",
+               sum(v["after_external_exclusion"] for v in p5.values())),
               ("After meaning-and-wording copy removal", sum(v["after_copy_dedup"] for v in p5.values())),
               ("After repeated-opening cap", sum(v["after_opener_cap"] for v in p5.values())),
               ("Final dataset (quota-driven, diversity-first selection)", S["total"])]
-    fig, ax = plt.subplots(figsize=(9, 3.9))
+    fig, ax = plt.subplots(figsize=(9, 4.3))
     hbar(ax, [s for s, _ in stages], [v for _, v in stages], ["#2a78d6"] * (len(stages) - 1) + ["#0d4a8f"])
     ax.set_xscale("linear")
     ax.set_title("Rows remaining after each processing stage")
@@ -209,6 +211,36 @@ def main():
     ax.set_title("NuminaMath source mix: cleaned pool (open) vs final (filled, value)")
     ax.grid(axis="y", visible=False)
     save(fig, "math_sources.png")
+    fig_decontamination(S)
+
+
+def fig_decontamination(S):
+    """PerfectBlend overlap category per domain: before decontamination (same recipe without the step) vs final."""
+    pb = S["perfectblend"]
+    cats = ["exact", "exact_loose", "near_identical", "very_similar"]
+    names = {"exact": "exact", "exact_loose": "exact (punct. ignored)", "near_identical": "near-identical",
+             "very_similar": "very similar (kept)"}
+    fig, axes = plt.subplots(1, 2, figsize=(12, 5.6), sharey=True)
+    for ax, (ver, title) in zip(axes, [("v2", "Without the decontamination step"), ("v3", "Final dataset")]):
+        cb = pb[ver]["cat_by_domain"]
+        y = np.arange(len(DOMS))[::-1]
+        for j, c in enumerate(cats):
+            vals = [cb.get(d, {}).get(c, 0) / max(1, sum(cb.get(d, {}).values())) * 100 for d in DOMS]
+            ax.barh(y + (1.5 - j) * 0.21, vals, height=0.19, color=["#0d4a8f", "#2a78d6", "#7fb0ea", "#cfd8e3"][j],
+                    edgecolor=SURF, linewidth=1, label=names[c])
+            for yi, v in zip(y, vals):
+                if v >= 0.05:
+                    ax.text(v + 0.3, yi + (1.5 - j) * 0.21, f"{v:.1f}%", va="center", fontsize=7.5, color=INK2)
+        ax.set_yticks(y, [NICE[d] for d in DOMS])
+        ax.grid(axis="y", visible=False)
+        ax.set_title(title, fontsize=11)
+        ax.set_xlabel("% of domain rows whose prompt matches an open-perfectblend prompt")
+        ax.set_xlim(0, 30)
+    axes[1].legend(loc="lower right", frameon=False, fontsize=8.5)
+    fig.suptitle("Overlap with mlabonne/open-perfectblend, by match strength", x=0.01, ha="left",
+                 fontweight="bold", fontsize=13)
+    fig.tight_layout()
+    save(fig, "decontamination.png")
 
 
 if __name__ == "__main__":
