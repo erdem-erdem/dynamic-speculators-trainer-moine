@@ -36,7 +36,7 @@ def _category(subset):
     return subset.rsplit("-", 1)[0]
 
 
-def load_rows(run_dir, split, variant, eval_name=None):
+def load_rows(run_dir, split, variant, eval_name=None, stage=None):
     """{primary_id: (category, counts)} for one arm. `eval_name` selects one
     `offline_eval/<name>/` folder; required when a run has several (e.g. NEWMIX
     main `<tier>` and extended `<tier>-eval_splits_200`), never guessed."""
@@ -49,6 +49,13 @@ def load_rows(run_dir, split, variant, eval_name=None):
     elif eval_name not in names:
         raise ValueError(f"{run_dir}: no offline_eval/{eval_name} (have {names})")
     files = sorted(run_dir.glob(f"offline_eval/{eval_name}/*/*.json"))
+    # A run folder can hold the base drafter's records (stage `base`) next to
+    # the trained arm's (`pretraining`): never pick one silently.
+    stages = sorted({f.parent.name for f in files})
+    if stage is not None:
+        files = [f for f in files if f.parent.name == stage]
+    elif len(stages) > 1:
+        raise ValueError(f"{run_dir}: several stages {stages}; pass RUN_DIR#NAME!stage")
     if split == "validation":
         base = [f for f in files if f.name.count(".") == 1]
         record = json.loads(base[-1].read_text())
@@ -133,9 +140,12 @@ def main(argv=None):  # noqa: C901 -- argument parsing + tables
         if "@" in path:
             path, variant = path.split("@", 1)
         eval_name = args.eval_name
+        stage = None
+        if "!" in path:
+            path, stage = path.split("!", 1)
         if "#" in path:
             path, eval_name = path.split("#", 1)
-        arms[label] = load_rows(path, args.split, variant, eval_name)
+        arms[label] = load_rows(path, args.split, variant, eval_name, stage)
     names = list(arms)
     keys = sorted(arms[names[0]])
     for label, rows in arms.items():

@@ -214,3 +214,12 @@
   (`push_store_retry.sh`, 24K then 100K). **Still to do by the next session:** check lane logs / HF pushes; run
   `scripts/dflash_port/newmix/analysis.py` (→ `output/dflash-lora/newmix/analysis/analysis.json`); write
   `reporting/dflash/NEWMIX.md` and the results artifact (curves, per-domain, NEWMIX vs Nemotron 24K relative gains).
+- **24K static r64 done** (GPU 0; train 131 min, 15:09–17:20; eval 6.3 min, test 1.6, OOD 1.7; HF push in background).
+  Test (600 rows) τ 6.102 vs base 5.859: **+0.242 [+0.221, +0.264]** (Nemotron-trained ABL24K static r64 on the same
+  rows: +0.182 [+0.160, +0.206]). Per domain Δτ: math +0.238, code +0.312, chat +0.111, science +0.208, roleplay
+  +0.096, **formal +0.489** (Nemotron checkpoint: +0.227 / +0.257 / +0.098 / +0.201 / +0.059 / +0.251). OOD v4:
+  +0.225 [+0.204, +0.245] (Nemotron checkpoint +0.181). GPU 0 moved on to the 102K static run (17:32).
+- **Bug found and fixed (compare_arms):** a run folder holds the base drafter's records (stage `base`) next to the
+  trained arm's (`pretraining`); `load_rows` took the last file of either. Now it refuses when two stages match;
+  select with `RUN_DIR#NAME!stage`. `analysis.py` reads trained arms from `pretraining` explicitly. (A first,
+  wrong comparison read the trained file as "base" and showed +0.000; caught because it was exactly zero.)

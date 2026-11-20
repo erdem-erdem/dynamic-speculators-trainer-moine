@@ -73,7 +73,7 @@ def rows_for(run_dir, split, eval_name, base=False):
                 out[str(pid)] = (ca._category(subset), cohort["counts"])  # noqa: SLF001
         return out
     try:
-        return ca.load_rows(run_dir, split, "coef-2_donor-correct", eval_name)
+        return ca.load_rows(run_dir, split, "coef-2_donor-correct", eval_name, "pretraining")
     except (FileNotFoundError, ValueError, IndexError):
         return None
 
