@@ -57,3 +57,31 @@ what was done, results and decisions), `TODO.md` (open items). Results that set 
     72 / 80 HumanEval answers).
 - **Context:** responses capped at min(4,096, 8,192 − prompt tokens); the longest prompt in the pool is 5.4K tokens.
 - **Seeds:** selection seed 20261120; response seed 0 (as r0001).
+
+## Phase 2 (user, 2026-11-20): training config, evaluation readiness, comparability
+
+**Decisions:**
+- **Config (planned, not started; trainings only on the user's go):** rank 64 for both arms; everything else as
+  MIX100K / ABL24K: KL + D-PACE (α 0.5), AdamW lr 1e-4, wd 0.01, clip 0.85, warmup 100, 18 rows / update, one LoRA
+  per row, attention q/k/v/o of all 5 drafter layers, coefficient α/r = 2, seed 42.
+  - Static LoRA r64 (Nemotron match: ABL24K static r64, 2 ep).
+  - Generator = the MIX100K generator exactly: shared heads (`head_sharing: per_type`), decoder 256, condition 32,
+    r64, 448,790,720 parameters (< 500M). Nemotron match: ABL24K generator r64 (2 ep) and MIX100K generator.
+  - 24K: 3 epochs = 4,000 updates, validation every 250. 102K: 3 epochs = 17,000 updates, validation every 500.
+  - Later: per-module heads as a comparison (must stay < 500M: decoder ≈ 128 or rank 32).
+- **Comparability:** (a) config match (relative gaps: generator − static, − base); (b) **old Nemotron checkpoints
+  evaluated on the new sets** (new test 100 / category + OOD v4). Not chosen: adding Nemotron eval rows to the new
+  stores.
+- **Evaluation readiness (now, GPU 0):** comparison scripts take any category set (6 new + OOD v4 subsets); an eval-rows
+  override so one trained run can be evaluated on the main or the extended (200 + 200) rows; base-drafter evals
+  (`base`, `base_test`, `base_ood`) on the 24K store as the end-to-end test (= the "base drafter" arm).
+
+**Steps:**
+1. Code: generic categories in `compare_arms.py` / `summarize_runs.py`; `run_arm.py --eval-rows FILE`.
+2. Training recipes for 24K (static r64, generator r64) and matrices, dry-resolved only.
+3. Base evals on GPU 0 (main val / test, extended val / test, OOD v4).
+4. Old checkpoints (MIX24K r32 static / generator, ABL24K r64 static / generator, MIX100K static r512 / generator r64)
+   evaluated on new test + OOD v4: needs a recipe whose drafter / adapter matches the checkpoint but whose rows come
+   from the new store (to be designed; the checkpoints are on HF).
+5. Estimates (from the Nemotron run records): 24K 3 ep ≈ 2.5–3 h per arm; 102K 3 ep ≈ 10–12.5 h; val eval
+   ≈ 8–9 min, test ≈ 3 min, OOD v4 ≈ 4–6 min.

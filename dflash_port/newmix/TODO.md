@@ -1,15 +1,20 @@
 # NEWMIX TODO (living; see PLAN.md for the steps)
 
+## Phase 1 — stores
 - [x] Delete `activation-store-mix100k` (records kept in `output/dflash-lora/deleted-store-records/`)
 - [x] Decoding check → **sampling** (greedy loops 2.2 %; `DECODING_CHECK.md`)
-- [x] Code: configurable `categories` (regression: only the 5 known `modal` failures after the fallback fix)
-- [x] Evaluation sets decided (`EVALUATION.md`): 100 + 100 stratified (+ 200 + 200 saved), OOD v4 (1,010 rows)
-- [x] Release `n0001-102k` built, packaged, pushed (trajectories @ a19cde43); OOD v4 pushed (@ a2d39632)
-- [x] Recipes + eval split files (`examples/dflash-lora/newmix/`), dry-resolved
-- [ ] Fill 24K and 100K stores (extended eval rows + OOD v4; online ≡ offline check) — running
-- [ ] Push both stores to HF (private); record SHAs in PROGRESS and RUNLOG
-- [ ] Update `dflash_port/PROGRESS.md`, `RUNLOG.md`, `EXPERIMENT_MATRIX.md` pointers
-- [ ] Commit locally
-- [ ] STOP: wait for the user's training go (24K: base vs static LoRA vs shared-head generator < 500M, equal rank)
-- [ ] Later (after go): `compare_arms.py` / `summarize_runs.py` still hard-code the 4 Nemotron categories; offline
-      eval `--mode ood` must point at OOD v4
+- [x] Code: configurable `categories`
+- [x] Evaluation sets decided (`EVALUATION.md`)
+- [x] Release `n0001-102k` built / pushed (@ a19cde43); OOD v4 pushed (@ a2d39632); recipes + eval split files
+- [x] 24K store filled (+ OOD v4); online ≡ offline difference explained (batch-dependent bf16; store consistent)
+- [ ] 24K store push (running) → record SHA
+- [ ] 100K store fill (running) → check → push → record SHA
+- [ ] RUNLOG / `dflash_port/PROGRESS.md` / EXPERIMENT_MATRIX pointers
+
+## Phase 2 — evaluation readiness and training prep (PLAN "Phase 2")
+- [ ] `compare_arms.py` / `summarize_runs.py`: any category set
+- [ ] `run_arm.py --eval-rows` (main vs extended eval rows)
+- [ ] 24K training recipes (static r64, generator r64 shared heads) + matrices; dry-resolve
+- [ ] Base evals on GPU 0 (main val/test, extended val/test, OOD v4) → base numbers
+- [ ] Old Nemotron checkpoints on new test + OOD v4 (design recipe; run on a free GPU)
+- [ ] STOP: wait for the user's training go

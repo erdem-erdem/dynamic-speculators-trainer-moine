@@ -101,3 +101,34 @@
   (port 8001); extended recipe (covers main) with the 32-row online ≡ offline check, then OOD v4. Logs
   `/workspace/yusuf/runs/newmix/fill_{24k,100k}.log`. Note: both extractors started in the same second and share
   one server log name (`output/dflash-lora/logs/extractor-20261120T115913Z.log`); provenance dirs are per store.
+- **Fill progress 12:29:** extraction began ≈ 12:07 (extractor startup incl. strict-provenance checkpoint hashing ≈ 8 min).
+  24K: 16,512 / 26,400 rows (1.0 TB); 100K: 12,800 / 104,400 rows; ≈ 61 MB per row → 100K store ≈ 6.4 TB (33 TB free).
+  ETA 24K ≈ 12:45 (+ OOD v4), 100K ≈ 15:00.
+- **24K store filled 12:53** (`output/dflash-lora/activation-store-newmix24k`): 26,400 rows (24,000 train + 1,200 + 1,200
+  extended eval rows) = 52,800 entries (prompt summary + full), + OOD v4 1,010 rows (2,020 entries); no pending files.
+  Fill records `fills/20261120T120802Z.json`, `fills/20261120T125332Z.json`.
+- **Online ≡ offline check: not bit-identical this time** (full hidden states max |diff| 26.0, summary 4.0, tokens
+  identical; earlier stores: full 0.0). Investigated with `scripts/dflash_port/newmix/compare_detail.{py,sh}` (own
+  extractor, provenance outside the store; same extractor settings verified), 32 rows (the check's first 16 + 16 from
+  the middle), record `fills/compare_detail-20261120T131332Z.json`:
+  - stored vs fresh extraction **run concurrently (as in the fill): bit-identical on all 32 rows, every layer**;
+  - stored vs fresh extraction **one row alone**: 28 / 32 identical; the 4 others equal exactly the alone-vs-batched
+    difference; extracting a row alone twice is identical (deterministic);
+  - the 4 rows are the only very short sequences (119–147 tokens); alone, vLLM runs them with a different GEMM shape
+    than in a batch (bf16 batch-variance). Size: per-layer max relative |diff| ≤ 1.8e-3 (layer 36), mean |diff| ≈
+    1.4–2 % of mean |h| on those rows, growing with depth (layer 2: 0.06 abs; layer 36: 26 abs).
+  - Why earlier stores showed 0.0: Nemotron rows have long answers, so the check's first 32 rows had no such short
+    sequence. **Conclusion:** the store is correct and internally consistent; training and offline eval read only the
+    store. No action; noted as an extraction property (sequence-length / batch dependent bf16 numerics).
+- **24K store push started 13:15** (private, `erdem-erdem/dyn-spec-dflash-store-qwen3-8b-newmix24k`, nice / ionice so
+  the 100K fill keeps priority); log `/workspace/yusuf/runs/newmix/push_store_24k.log`.
+- **Brainstorm (user): config, eval readiness, estimates.** Facts gathered: Nemotron configs (MIX24K r32 static /
+  1.1B per-module generator; ABL24K 2 ep sweep; MIX100K static r512 / generator r64 shared heads 0.45B; all KL +
+  D-PACE, lr 1e-4, 18 rows / update). Timings from run records (`/workspace/yusuf/runs/dflash/*/run_record_*.json`):
+  ABL24K 2,667 updates 107–129 min; MIX24K 4,000 updates static 172 / generator 183 min; MIX100K 16,667 updates
+  static 716 / generator 752 min; evals (500 rows) val 7–8 min, test 2.1–2.3 min, OOD v3 1.2–1.4 min. Eval system:
+  offline modes exist and read the store; OOD v4 attaches; gaps: 4 hard-coded categories in `compare_arms.py` /
+  `summarize_runs.py`, no eval-rows override, no DFlash serving benchmark.
+- **Decisions (user):** rank 64 both arms (generator = MIX100K design); comparability by config match + old Nemotron
+  checkpoints on the new sets; prepare eval system now and run base evals on GPU 0. → PLAN.md "Phase 2".
+- **24K store push** still uploading (first waiter fired on a false log match; re-armed on `hub.json`).
