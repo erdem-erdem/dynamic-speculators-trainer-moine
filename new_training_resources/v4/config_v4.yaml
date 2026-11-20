@@ -1,0 +1,35 @@
+# v4 recipe = v3 (decontaminated refined pool) with the formal_structured domain rebuilt.
+# Read by scripts/v4/formal_v4.py. Other domains are taken unchanged from data/processed/v3/refined_pool.
+#
+# Why (user, 2026-11-20): formal was 243K rows (18 % of rows, 46 % of all prompt tokens; SQL alone 5.6 % of rows but
+# 33.9 % of prompt tokens), one task per sub-domain with 3 phrasings, and 13 % near-copies. Goals: 45-50K rows per
+# sub-domain, no near-copies, minimal repetition, and more variety in what the target model writes.
+
+formal:
+  # candidates = v3 formal steps (OOD drop, open-perfectblend exclusion, copy dedup, opener cap), then:
+  near_copies: drop                 # rows with cosine >= soft threshold (0.93; Lean 0.97) to an earlier row are removed
+  holdout: {validation: 1000, test: 1000}    # per sub-domain; same neighbour rule as v3
+
+  sql:
+    max_per_db: 3                   # 16,562 databases; <= 3 questions each, round-robin over question styles
+    drop_duplicate_query: true      # the same SQL text twice in one database counts as a repeat
+    target: all                     # every row left (lands at ~45-46K after holdout same-database removal)
+    caps: [{_category: {"*": 0.30}}, {}]   # SQL feature class (window / cte / subquery / case / multi_join / join / aggregate / filter)
+    long_context_share: 0.5         # half full schema, half only the tables the query uses + 1 distractor table
+    distractor_tables: 1
+    tasks: {write_query: 0.40, explain_query: 0.15, fix_query: 0.15, rewrite_query: 0.15, write_question: 0.15}
+
+  lean:
+    drop_duplicate_informal: true   # the same informal problem formalized twice counts as a repeat
+    target: "~46000"
+    caps: [{_category: {inequality: 0.35, "*": 0.30}}, {_category: {inequality: 0.45, "*": 0.35}}]
+    proof_known_quality: {true: 1.0, false: 0.85}   # Lean Workbook ships a proof for ~12 % of statements
+    tasks: {prove: 0.40, formalize: 0.25, explain_statement: 0.15, informal_proof: 0.20}
+
+  tikz:
+    drop_external_files: true       # \addplot table {file.dat}, \includegraphics, \input{...}: not reproducible
+    target: "~47500"
+    # figure type from the code; source share as in the earlier recipe (arXiv ~55 %, others <= 40 %)
+    caps: [{_category: {"*": 0.25}, _source: {arxiv: 0.55, "*": 0.40}}, {_category: {"*": 0.35}, _source: {"*": 0.70}}]
+    max_code_tokens_in_prompt: 1500 # code-showing tasks only for code <= this
+    tasks: {draw: 0.40, modify_code: 0.25, explain_code: 0.15, refactor_code: 0.20}

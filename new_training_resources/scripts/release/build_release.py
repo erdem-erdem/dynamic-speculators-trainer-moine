@@ -21,7 +21,7 @@ from common import ROOT, load_config, p, read_json, write_json  # noqa: E402
 
 CFG = load_config()
 PROC = p(CFG["paths"]["processed"])
-REL_VERSION = "v3"
+REL_VERSION = "v4"
 FIN = p(CFG["paths"]["final"]) / ("refined_pool" if REL_VERSION == "v2" else f"{REL_VERSION}_refined_pool")
 OUT = ROOT / "release"
 ROWS_PER_SHARD = 250_000
@@ -107,8 +107,24 @@ def main():
     stats["sql_databases"] = int(meta[sq.index].map(lambda m: m.get("db_id")).nunique())
     # pipeline stats carried over
     stats["p5"] = read_json(PROC / REL_VERSION / "p5_stats.json")
+    stats["release_version"] = REL_VERSION
     if REL_VERSION != "v2":
-        stats["perfectblend"] = read_json(ROOT / REL_VERSION / f"check_{REL_VERSION}.json")
+        pbj = read_json(ROOT / REL_VERSION / f"check_{REL_VERSION}.json")
+        stats["perfectblend"] = {"without": pbj["v2"], "final": pbj[REL_VERSION]}
+    if (PROC / REL_VERSION / "formal_stats.json").exists():
+        stats["formal"] = read_json(PROC / REL_VERSION / "formal_stats.json")
+    fo = allf[allf.domain == "formal_structured"]
+    if "task_type" in fo:
+        stats["formal_task_split"] = {f"{s}/{t}": v for (s, t), v in fo.groupby(["sub_domain", "task_type"]).split
+                                      .value_counts().unstack(fill_value=0).to_dict("index").items()}
+        stats["formal_task_tokens"] = {f"{s}/{t}": float(v) for (s, t), v in
+                                       fo.groupby(["sub_domain", "task_type"]).prompt_tokens.median().items()}
+    tok = allf.prompt_tokens.sum()
+    stats["prompt_token_share_domain"] = (allf.groupby("domain").prompt_tokens.sum() / tok).round(4).to_dict()
+    stats["prompt_token_share_sub"] = {f"{d}/{s}": round(float(v / tok), 4) for (d, s), v in
+                                       allf.groupby(["domain", "sub_domain"]).prompt_tokens.sum().items()}
+    stats["row_share_sub"] = {f"{d}/{s}": round(float(v / len(allf)), 4) for (d, s), v in
+                              allf.groupby(["domain", "sub_domain"]).size().items()}
     stats["p4"] = read_json(PROC / "v2" / "p4_stats.json")
     stats["dedup_minhash"] = read_json(PROC / "pool" / "dedup_stats.json")
     funnels = {}

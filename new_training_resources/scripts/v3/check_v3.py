@@ -1,5 +1,6 @@
-"""v3 checks: PerfectBlend overlap categories for v2 vs v3 refined pool (same rule as audit/perfectblend), source
-counts, split sizes, and that no id is in two splits. Writes v3/check_v3.json; prints Markdown tables."""
+"""Release checks: PerfectBlend overlap categories for the pipeline without decontamination (v2) vs a decontaminated
+version (default v3; `check_v3.py v4` for v4), source counts, split sizes, and that no id is in two splits.
+Writes {ver}/check_{ver}.json; prints Markdown tables."""
 import json
 import sys
 from pathlib import Path
@@ -29,8 +30,9 @@ def load(ver):
     return d.merge(h, on="id", how="left").fillna({"split": "train"})
 
 
+NEW = sys.argv[1] if len(sys.argv) > 1 else "v3"
 out = {}
-for ver in ("v2", "v3"):
+for ver in ("v2", NEW):
     d = load(ver).merge(M[["id", "cat"]], on="id", how="left")
     assert d.cat.notna().all() and d.id.is_unique
     out[ver] = {"rows": len(d), "by_split": d.split.value_counts().to_dict(),
@@ -39,18 +41,18 @@ for ver in ("v2", "v3"):
                 "cat_by_domain": pd.crosstab(d.domain, d.cat).reindex(columns=CATS, fill_value=0).to_dict("index"),
                 "math_sources": d[d.domain == "math"]._source.value_counts().to_dict(),
                 "math_sub_domains": d[d.domain == "math"].sub_domain.value_counts().to_dict()}
-v2, v3 = out["v2"], out["v3"]
-print("| category | v2 | v3 |\n|---|---:|---:|")
+v2, v3 = out["v2"], out[NEW]
+print(f"| category | v2 | {NEW} |\n|---|---:|---:|")
 for c in CATS:
     print(f"| {c} | {v2['cat'][c]:,} | {v3['cat'][c]:,} |")
-print(f"| total | {v2['rows']:,} | {v3['rows']:,} |\n\n| domain | v2 | v3 |\n|---|---:|---:|")
+print(f"| total | {v2['rows']:,} | {v3['rows']:,} |\n\n| domain | v2 | {NEW} |\n|---|---:|---:|")
 for k in v2["by_domain"]:
     print(f"| {k} | {v2['by_domain'][k]:,} | {v3['by_domain'].get(k, 0):,} |")
-print("\nmath sources v2 -> v3")
+print(f"\nmath sources v2 -> {NEW}")
 for k in sorted(set(v2["math_sources"]) | set(v3["math_sources"]), key=lambda k: -v2["math_sources"].get(k, 0)):
     print(f"  {k}: {v2['math_sources'].get(k, 0):,} -> {v3['math_sources'].get(k, 0):,}")
-print("\nmath sub-domains v2 -> v3")
+print(f"\nmath sub-domains v2 -> {NEW}")
 for k in v2["math_sub_domains"]:
     print(f"  {k}: {v2['math_sub_domains'][k]:,} -> {v3['math_sub_domains'].get(k, 0):,}")
-print("\nv3 splits", v3["by_split"], "\nv3 categories by domain", v3["cat_by_domain"])
-Path(p("v3/check_v3.json")).write_text(json.dumps(out, indent=1, default=int))
+print(f"\n{NEW} splits", v3["by_split"], f"\n{NEW} categories by domain", v3["cat_by_domain"])
+Path(p(f"{NEW}/check_{NEW}.json")).write_text(json.dumps(out, indent=1, default=int))

@@ -36,6 +36,7 @@ SEED = CFG["seed"]
 BASE = p(CFG["paths"]["processed"])
 POOL_DIR = BASE / "pool"                 # v2: --profile v2 -> data/processed/v2/refined_pool
 HOLD_PATH = BASE / "holdout.parquet"     # v2: data/processed/v2/holdout.parquet
+OPTIONAL_COLS = ["task_type", "schema_variant", "template_key", "formal_category"]
 OUT_COLS = ["id", "domain", "sub_domain", "source_dataset", "source_subset", "source_row_id", "messages",
             "prompt_text", "template_id", "per_prompt_content_type", "prompt_tokens", "source_response_tokens",
             "meta", "license", "split", "sample_order", "persona_profile", "user_turn"]
@@ -211,12 +212,12 @@ def main():
     ap.add_argument("--test-rows", type=int, default=None, help="test rows per domain (prefix of fixed holdout)")
     ap.add_argument("--full", action="store_true", help="no sampling: every eligible pool row goes to train")
     ap.add_argument("--skip-leak-check", action="store_true")
-    ap.add_argument("--profile", choices=["v1", "v2", "v3"], default="v1",
+    ap.add_argument("--profile", choices=["v1", "v2", "v3", "v4"], default="v1",
                     help="v2 / v3: refined pool (data/processed/{v2,v3}/refined_pool), its own holdout, and the "
                          "domains / mixes / holdout sections of v2/config_v2.yaml (shared by v3)")
     a = ap.parse_args()
     global BASE, POOL_DIR, HOLD_PATH
-    if a.profile in ("v2", "v3"):
+    if a.profile in ("v2", "v3", "v4"):
         import yaml
         ov = yaml.safe_load(open(p("v2/config_v2.yaml")))
         for k in ("domains", "mixes", "holdout"):
@@ -318,7 +319,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     counts = {}
     for sp in ["train", "validation", "test"]:
-        part = final[final.split == sp][OUT_COLS].reset_index(drop=True)
+        cols = OUT_COLS + [c for c in OPTIONAL_COLS if c in final]  # v4: formal task columns (null elsewhere)
+        part = final[final.split == sp][cols].reset_index(drop=True)
         part.to_parquet(out / f"{sp}.parquet", index=False)
         if not a.no_jsonl:
             part.to_json(out / f"{sp}.jsonl", orient="records", lines=True, force_ascii=False)

@@ -1,0 +1,194 @@
+{
+ "v2": {
+  "rows": 1394128,
+  "by_split": {
+   "train": 1358128,
+   "validation": 18000,
+   "test": 18000
+  },
+  "by_domain": {
+   "math": 361942,
+   "formal_structured": 242690,
+   "coding": 240029,
+   "general_chat": 203466,
+   "science": 180001,
+   "persona_roleplay": 166000
+  },
+  "cat": {
+   "exact": 80442,
+   "exact_loose": 526,
+   "near_identical": 1281,
+   "very_similar": 19277,
+   "related": 42616,
+   "distinct": 1249986
+  },
+  "cat_by_domain": {
+   "coding": {
+    "exact": 0,
+    "exact_loose": 0,
+    "near_identical": 2,
+    "very_similar": 1024,
+    "related": 7800,
+    "distinct": 231203
+   },
+   "formal_structured": {
+    "exact": 0,
+    "exact_loose": 0,
+    "near_identical": 0,
+    "very_similar": 0,
+    "related": 2,
+    "distinct": 242688
+   },
+   "general_chat": {
+    "exact": 9,
+    "exact_loose": 3,
+    "near_identical": 12,
+    "very_similar": 456,
+    "related": 1376,
+    "distinct": 201610
+   },
+   "math": {
+    "exact": 77520,
+    "exact_loose": 71,
+    "near_identical": 1151,
+    "very_similar": 13987,
+    "related": 24761,
+    "distinct": 244452
+   },
+   "persona_roleplay": {
+    "exact": 2909,
+    "exact_loose": 450,
+    "near_identical": 108,
+    "very_similar": 3591,
+    "related": 7766,
+    "distinct": 151176
+   },
+   "science": {
+    "exact": 4,
+    "exact_loose": 2,
+    "near_identical": 8,
+    "very_similar": 219,
+    "related": 911,
+    "distinct": 178857
+   }
+  },
+  "math_sources": {
+   "cn_k12": 108591,
+   "synthetic_math": 88626,
+   "orca_math": 71709,
+   "olympiads": 63544,
+   "aops_forum": 12593,
+   "cn_contest": 8614,
+   "metamath": 5791,
+   "inequalities": 709,
+   "amc_aime": 700,
+   "olympiads_ref": 553,
+   "number_theory": 512
+  },
+  "math_sub_domains": {
+   "algebra": 196225,
+   "geometry": 60463,
+   "number_theory": 38590,
+   "combinatorics": 31392,
+   "logic_and_puzzles": 14215,
+   "inequalities": 8778,
+   "calculus": 7579,
+   "other": 4700
+  }
+ },
+ "v4": {
+  "rows": 1231092,
+  "by_split": {
+   "train": 1195092,
+   "validation": 18000,
+   "test": 18000
+  },
+  "by_domain": {
+   "math": 301907,
+   "coding": 240029,
+   "general_chat": 203446,
+   "science": 180008,
+   "persona_roleplay": 166000,
+   "formal_structured": 139702
+  },
+  "cat": {
+   "exact": 0,
+   "exact_loose": 0,
+   "near_identical": 0,
+   "very_similar": 26679,
+   "related": 48216,
+   "distinct": 1156197
+  },
+  "cat_by_domain": {
+   "coding": {
+    "exact": 0,
+    "exact_loose": 0,
+    "near_identical": 0,
+    "very_similar": 1024,
+    "related": 7800,
+    "distinct": 231205
+   },
+   "formal_structured": {
+    "exact": 0,
+    "exact_loose": 0,
+    "near_identical": 0,
+    "very_similar": 0,
+    "related": 2,
+    "distinct": 139700
+   },
+   "general_chat": {
+    "exact": 0,
+    "exact_loose": 0,
+    "near_identical": 0,
+    "very_similar": 458,
+    "related": 1376,
+    "distinct": 201612
+   },
+   "math": {
+    "exact": 0,
+    "exact_loose": 0,
+    "near_identical": 0,
+    "very_similar": 21224,
+    "related": 29967,
+    "distinct": 250716
+   },
+   "persona_roleplay": {
+    "exact": 0,
+    "exact_loose": 0,
+    "near_identical": 0,
+    "very_similar": 3754,
+    "related": 8160,
+    "distinct": 154086
+   },
+   "science": {
+    "exact": 0,
+    "exact_loose": 0,
+    "near_identical": 0,
+    "very_similar": 219,
+    "related": 911,
+    "distinct": 178878
+   }
+  },
+  "math_sources": {
+   "cn_k12": 105897,
+   "synthetic_math": 105674,
+   "olympiads": 66010,
+   "aops_forum": 12590,
+   "cn_contest": 9210,
+   "inequalities": 820,
+   "olympiads_ref": 607,
+   "amc_aime": 577,
+   "number_theory": 522
+  },
+  "math_sub_domains": {
+   "algebra": 148430,
+   "geometry": 60102,
+   "number_theory": 36584,
+   "combinatorics": 30763,
+   "inequalities": 9332,
+   "calculus": 7894,
+   "logic_and_puzzles": 6761,
+   "other": 2041
+  }
+ }
+}

@@ -1,0 +1,150 @@
+# Formal / structured prompt templates (v4). Read by scripts/v4/formal_v4.py.
+#
+# A prompt = context intro + content (+ task lead with the task's own content) + instruction ("ask").
+# intro, lead and ask are each chosen by a seeded hash of the row id; for 1/3 of rows the ask comes first
+# ("ask_first"), for the rest it comes last. Source content is inserted verbatim. Placeholders:
+#   SQL  : {schema} {knowledge} {question} {query}
+#   Lean : {formal_statement} {informal}
+#   TikZ : {description} {caption} {code} {request}
+# Asks differ in the shape of the answer they request (plan first / artifact first / numbered steps / concise),
+# so the target model's answers vary in structure, not only the prompts.
+
+sql:
+  intro:
+    - "You are given the following SQLite database schema:"
+    - "Below is the schema of a SQLite database."
+    - "Consider this SQLite database:"
+    - "Here is the schema of a SQLite database you will work with:"
+  knowledge: "\nExternal knowledge: {knowledge}\n"
+  tasks:
+    write_query:          # original task: question -> query
+      lead: ["Question: {question}", "A user asks: {question}", "Task: {question}"]
+      ask:
+        - "Write the SQL query that answers the question. First explain your reasoning step by step: which tables and columns are needed, how they are joined, and what filtering, grouping or ordering is required. Then give the final query in a ```sql block, and finish by explaining briefly how the query works."
+        - "Translate this request into a SQL query. Give the complete query in a ```sql block first, then explain clause by clause how it produces the answer and which assumptions it makes about the data."
+        - "Solve this as a numbered sequence of steps: (1) identify the tables and columns involved, (2) work out the joins, (3) the filters, (4) grouping, aggregation and ordering, and (5) assemble the final query in a ```sql block. End with one or two sentences on edge cases such as NULLs or ties."
+        - "Write a SQLite query for this request. Keep the answer focused: the query in a ```sql block with short comments on the non-obvious parts, followed by a brief note on how it works."
+    explain_query:        # query -> explanation
+      lead: ["Query:\n```sql\n{query}\n```", "Here is a query written against this database:\n```sql\n{query}\n```", "A colleague wrote this SQL:\n```sql\n{query}\n```"]
+      ask:
+        - "Explain what this query does. Walk through it clause by clause in the order the database evaluates it, describe the columns and rows of the result, and say what question it answers in plain language."
+        - "Describe the result this query returns and how it gets there. Start with a one-paragraph summary, then explain each join, filter, grouping and ordering step, and finish with any edge cases (NULLs, duplicates, ties) that could change the result."
+        - "Break this query down for someone who knows basic SQL but not this database: explain which tables it reads, how they are connected, how each part of the query transforms the data, and what a few example output rows would mean."
+        - "Explain this query step by step, then point out anything about it that could be surprising or fragile (implicit assumptions about the data, NULL handling, performance on large tables)."
+    fix_query:            # question + buggy query -> diagnosis + fix
+      lead: ["Question: {question}\n\nAttempted query:\n```sql\n{query}\n```", "A user asks: {question}\n\nThis query was written to answer it, but it does not give the right answer:\n```sql\n{query}\n```", "Task: {question}\n\nCurrent (incorrect) query:\n```sql\n{query}\n```"]
+      ask:
+        - "The query does not answer the question correctly. Find the mistake, explain why it produces a wrong result or an error, and give the corrected query in a ```sql block."
+        - "Debug this query. Reason about what it actually computes compared with what the question asks, identify every bug, then present the fixed query in a ```sql block and explain the change."
+        - "Review the query against the question and the schema. List the problems you find, write a corrected version in a ```sql block, and briefly describe how you would test that the fix is right."
+        - "Fix the query so that it answers the question. Give the corrected query in a ```sql block first, then explain what was wrong."
+    rewrite_query:        # query -> equivalent rewrite
+      lead: ["Query:\n```sql\n{query}\n```", "Here is a working query against this database:\n```sql\n{query}\n```", "Consider this query:\n```sql\n{query}\n```"]
+      ask:
+        - "Rewrite this query in a different but equivalent form (for example with common table expressions instead of nested subqueries, or joins instead of subqueries, whichever fits). Give the new query in a ```sql block and explain why it returns the same result."
+        - "Refactor the query for readability and maintainability without changing its result. Show the rewritten query in a ```sql block, then compare the two versions: readability, likely performance, and any cases where they could differ."
+        - "Propose a more efficient or clearer version of this query. Explain what you would change and why, give the final query in a ```sql block, and mention which indexes would help it."
+        - "Write an equivalent query that is structured differently from the original. Keep the answer short: the new query in a ```sql block and a few sentences on why it is equivalent."
+    write_question:       # query -> natural-language question
+      lead: ["Query:\n```sql\n{query}\n```", "The following query is run against this database:\n```sql\n{query}\n```", "SQL:\n```sql\n{query}\n```"]
+      ask:
+        - "Write the natural-language question that this query answers, phrased the way a non-technical user of this database would ask it. Then explain how each part of the query corresponds to a part of your question."
+        - "What business question does this query answer? Give two or three alternative phrasings of the question (formal, casual, and as a short request), then explain which clauses of the query each phrase relies on."
+        - "Describe in plain English what someone wanted to know when they wrote this query, as a single clear question. Then justify it: walk through the tables, conditions and aggregations that make it the right question."
+        - "Turn this query into a clear, self-contained question about the data. Answer with the question first, then a short explanation of the mapping between the question and the query."
+
+lean:
+  tasks:
+    prove:                # original task: formal statement -> Lean proof
+      intro: ["Here is a theorem statement in Lean 4 (with Mathlib):", "Prove the following Lean 4 theorem (Mathlib is available):", "Consider this Lean 4 / Mathlib statement:"]
+      lead: ["```lean4\n{formal_statement}\n```\n{informal}"]
+      ask:
+        - "Write a complete Lean 4 proof that replaces `sorry`. First explain the mathematical idea and the proof strategy, then give the full proof in a ```lean4 block, and finish by walking through the key steps and tactics you used."
+        - "Give a Lean 4 proof of this theorem. Present the complete proof in a ```lean4 block first, then explain how it works and why each tactic applies."
+        - "Prove this statement in Lean 4. Work in numbered steps: (1) the informal argument, (2) the lemmas from Mathlib you will need, (3) the complete proof in a ```lean4 block, (4) a short check of the steps that are most likely to fail."
+        - "Replace `sorry` with a proof. Keep it focused: the full proof in a ```lean4 block with brief comments on the main steps."
+    formalize:            # informal statement -> Lean statement
+      intro: ["Here is a mathematical statement:", "Consider the following problem statement:", "Formalize this statement in Lean 4 with Mathlib:"]
+      lead: ["{informal}"]
+      ask:
+        - "Write a Lean 4 (Mathlib) theorem that formalizes this statement, ending in `:= by sorry`. Before the code, explain how you model each object (types, domains, hypotheses) and why; give the theorem in a ```lean4 block; then point out any choices where the formal version is stronger or weaker than the original."
+        - "Formalize the statement as a Lean 4 theorem with Mathlib, leaving the proof as `sorry`. Give the theorem in a ```lean4 block first, then explain how each part of the formal statement corresponds to the original text."
+        - "Translate this into a Lean 4 theorem statement step by step: (1) the variables and their types, (2) the hypotheses, (3) the conclusion, (4) the complete statement in a ```lean4 block ending in `:= by sorry`. Note any ambiguity in the original and how you resolved it."
+        - "Give a faithful Lean 4 / Mathlib formalization of this statement (proof left as `sorry`) in a ```lean4 block, with a short note on the modelling choices."
+    explain_statement:    # formal statement -> explanation
+      intro: ["Here is a theorem statement in Lean 4 (with Mathlib):", "A Lean 4 formalization reads:", "Consider this Lean 4 theorem:"]
+      lead: ["```lean4\n{formal_statement}\n```"]
+      ask:
+        - "Explain in ordinary mathematical language what this theorem says: the objects involved, every hypothesis and the conclusion. Then discuss whether the statement is true, and sketch how one would prove it or give a counterexample."
+        - "Translate this Lean statement into a precise English (and LaTeX) mathematical statement. Explain the meaning of each piece of Lean notation used, and comment on any hypothesis that looks unusual or unnecessary."
+        - "Read this theorem as a mathematician would: (1) restate it informally, (2) explain the role of each hypothesis, (3) check small or extreme cases, (4) say whether you believe it is true and outline a proof strategy."
+        - "Explain what this Lean theorem states and why it is (or is not) plausible. Keep it concise: a restatement, a short justification, and the key idea a proof would use."
+    informal_proof:       # formal statement -> rigorous natural-language proof
+      intro: ["Here is a theorem statement in Lean 4 (with Mathlib):", "Consider the following formal statement:", "The following theorem is stated in Lean 4:"]
+      lead: ["```lean4\n{formal_statement}\n```\n{informal}"]
+      ask:
+        - "Write a rigorous natural-language proof of this theorem (no Lean code needed), with every step justified. Finish with a short list of the Mathlib lemmas or tactics that would be most useful for formalizing your proof."
+        - "Prove the statement on paper. Start with the key idea in one or two sentences, then give the full proof in clear mathematical prose (use LaTeX for formulas)."
+        - "Give a detailed informal proof, organized as numbered steps, each with its justification. Then explain which step would be the hardest to formalize in Lean and why."
+        - "Write a concise but complete mathematical proof of this theorem in natural language."
+
+tikz:
+  tasks:
+    draw:                 # original task: description -> TikZ document
+      intro: ["Write a complete, compilable LaTeX document that uses TikZ to draw the figure described below.", "Create a TikZ picture that matches the following description.", "Reproduce the following figure using LaTeX and TikZ."]
+      lead: ["Figure description: {description}\n{caption}", "Description of the figure: {description}\n{caption}"]
+      ask:
+        - "First describe your plan for the figure (the shapes, coordinates, colors, labels and layout). Then give the full code in a ```latex block, and finish by explaining the main parts of the code."
+        - "Give the complete, compilable document in a ```latex block first, then explain how the code is organized and which commands draw each element of the figure."
+        - "Work in numbered steps: (1) the layout and coordinate system, (2) the main shapes, (3) labels, colors and styles, (4) the complete document in a ```latex block. End with notes on anything in the description you had to guess."
+        - "Answer with the complete document in a ```latex block, with brief comments in the code on the main parts."
+    modify_code:          # code + change request -> modified code
+      intro: ["Here is a LaTeX/TikZ document:", "The following TikZ code draws a figure:", "Consider this TikZ figure:"]
+      lead: ["```latex\n{code}\n```\n\nRequested change: {request}", "```latex\n{code}\n```\n\nChange to make: {request}"]
+      ask:
+        - "Modify the code to make the requested change. Explain your plan first, then give the complete updated document in a ```latex block, and finish by listing what you changed."
+        - "Apply the requested change and return the full, compilable document in a ```latex block. Afterwards, explain each modification and how it affects the figure."
+        - "Make the change step by step: (1) identify the parts of the code involved, (2) describe the edits, (3) give the complete updated document in a ```latex block, (4) mention anything that might need further adjustment."
+        - "Return the updated document in a ```latex block with comments marking the changed lines, followed by a short summary of the changes."
+    explain_code:         # code -> explanation of the figure and the code
+      intro: ["Here is a LaTeX/TikZ document:", "The following TikZ code draws a figure:", "A colleague sent this TikZ code:"]
+      lead: ["```latex\n{code}\n```"]
+      ask:
+        - "Describe the figure this code produces as precisely as you can (layout, shapes, colors, labels), then explain how the code builds it, section by section."
+        - "Explain this code to someone learning TikZ: go through it in order, explain each command and option that matters, and describe what each part contributes to the final figure."
+        - "Work out what this code draws: (1) a short description of the figure, (2) the coordinate system and layout, (3) how each element is drawn, (4) the styles, libraries and packages it relies on."
+        - "In a few paragraphs, describe the figure this code draws and the key techniques the code uses."
+    refactor_code:        # code -> cleaner equivalent code
+      intro: ["Here is a LaTeX/TikZ document:", "The following TikZ code works but could be cleaner:", "Consider this TikZ code:"]
+      lead: ["```latex\n{code}\n```"]
+      ask:
+        - "Refactor this code so that it draws the same figure but is easier to read and maintain: define reusable styles with \\tikzset, use \\foreach where elements repeat, name important coordinates, and remove unused packages. Explain your plan, give the complete refactored document in a ```latex block, then list the changes."
+        - "Rewrite this document in a cleaner, more idiomatic TikZ style without changing the output. Give the full refactored document in a ```latex block first, then explain the main improvements."
+        - "Clean up this code step by step: (1) point out repetition and hard-coded values, (2) describe the styles, loops or coordinates you will introduce, (3) give the complete refactored document in a ```latex block, (4) note anything that could render slightly differently."
+        - "Return a tidier version of this document that produces the same figure, in a ```latex block with short comments on the restructured parts."
+
+# Change requests for modify_code, chosen by hash among those that fit the figure type (detected from the code).
+tikz_requests:
+  plot:
+    - "Add a light background grid and make sure every plotted series has a legend entry."
+    - "Switch the y-axis to a logarithmic scale and adjust the ticks and limits so the data stays readable."
+    - "Add descriptive axis labels with units and a title above the plot."
+    - "Make the figure readable in grayscale: distinguish the series with line styles and markers instead of color alone."
+    - "Add one more data series of your choice that fits the context of the plot, with its own style and legend entry."
+  commutative_diagram:
+    - "Add one more object to the diagram together with the arrows needed to keep it commuting, and label the new arrows."
+    - "Mark injective maps with hooked arrows and surjective maps with two-headed arrows, and add a short caption explaining the notation."
+    - "Rearrange the diagram into a square or rectangular layout if it is not one already, keeping every arrow and label."
+  tree:
+    - "Add one more level to the tree with labelled nodes, and give each level its own node style."
+    - "Change the tree's orientation to grow from left to right and adjust the spacing so nothing overlaps."
+  graph_automaton:
+    - "Add one more node connected to two existing nodes, with labelled edges in the same style as the rest of the figure."
+    - "Highlight one path through the graph with a thicker, colored stroke and add a legend explaining the highlight."
+  generic:
+    - "Recolor the figure with a consistent palette of three to five named colors defined at the top of the document."
+    - "Add a title node above the figure and label any important element that is not labelled yet."
+    - "Scale the whole figure to 1.5 times its size while keeping the text size unchanged."
+    - "Define the repeated visual properties as named styles and use them throughout, then make all lines slightly thicker."
+    - "Add arrows that indicate direction or flow wherever lines connect elements, and use a consistent arrow tip."
+    - "Place a second, mirrored copy of the figure to the right of the original, with a small gap between them."

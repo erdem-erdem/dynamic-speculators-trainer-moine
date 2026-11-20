@@ -76,8 +76,10 @@ def main():
                sum(v["after_external_exclusion"] for v in p5.values())),
               ("After meaning-and-wording copy removal", sum(v["after_copy_dedup"] for v in p5.values())),
               ("After repeated-opening cap", sum(v["after_opener_cap"] for v in p5.values())),
+              ("After removing formal near-copies and repeats",
+               sum(v.get("after_near_copy_drop", v["after_opener_cap"]) for v in p5.values())),
               ("Final dataset (quota-driven, diversity-first selection)", S["total"])]
-    fig, ax = plt.subplots(figsize=(9, 4.3))
+    fig, ax = plt.subplots(figsize=(9, 4.7))
     hbar(ax, [s for s, _ in stages], [v for _, v in stages], ["#2a78d6"] * (len(stages) - 1) + ["#0d4a8f"])
     ax.set_xscale("linear")
     ax.set_title("Rows remaining after each processing stage")
@@ -212,6 +214,7 @@ def main():
     ax.grid(axis="y", visible=False)
     save(fig, "math_sources.png")
     fig_decontamination(S)
+    fig_formal(S)
 
 
 def fig_decontamination(S):
@@ -221,7 +224,7 @@ def fig_decontamination(S):
     names = {"exact": "exact", "exact_loose": "exact (punct. ignored)", "near_identical": "near-identical",
              "very_similar": "very similar (kept)"}
     fig, axes = plt.subplots(1, 2, figsize=(12, 5.6), sharey=True)
-    for ax, (ver, title) in zip(axes, [("v2", "Without the decontamination step"), ("v3", "Final dataset")]):
+    for ax, (ver, title) in zip(axes, [("without", "Without the decontamination step"), ("final", "Final dataset")]):
         cb = pb[ver]["cat_by_domain"]
         y = np.arange(len(DOMS))[::-1]
         for j, c in enumerate(cats):
@@ -241,6 +244,36 @@ def fig_decontamination(S):
                  fontweight="bold", fontsize=13)
     fig.tight_layout()
     save(fig, "decontamination.png")
+
+
+def fig_formal(S):
+    """Formal domain: task-type mix and content category mix per sub-domain (share of the sub-domain's rows)."""
+    if "formal" not in S:
+        return
+    F = S["formal"]
+    nice_t = {"write_query": "write query", "explain_query": "explain query", "fix_query": "fix buggy query",
+              "rewrite_query": "rewrite query", "write_question": "write the question", "prove": "prove (Lean)",
+              "formalize": "formalize statement", "explain_statement": "explain statement",
+              "informal_proof": "informal proof", "draw": "draw from description", "modify_code": "modify code",
+              "explain_code": "explain code", "refactor_code": "refactor code"}
+    fig, axes = plt.subplots(2, 3, figsize=(13.5, 7.4))
+    green = COL["formal_structured"]
+    for j, sub in enumerate(["sql", "lean", "tikz"]):
+        for i, key in enumerate(["task_type", "category"]):
+            ax = axes[i, j]
+            v = pd.Series({k: x for k, x in F[key][sub].items() if x}).sort_values(ascending=False)
+            share = v / v.sum() * 100
+            labels = [nice_t.get(k, k.replace("_", " ")) for k in share.index]
+            hbar(ax, labels, share.values.tolist(), [green if i == 0 else "#7fbf7f"] * len(share), lambda x: f"{x:.0f}%")
+            ax.set_title(f"{sub.upper() if sub == 'sql' else sub.capitalize() if sub == 'lean' else 'TikZ'} · "
+                         f"{'task type' if i == 0 else ('SQL feature' if sub == 'sql' else 'statement shape' if sub == 'lean' else 'figure type')}",
+                         fontsize=11)
+            ax.set_xlabel("% of sub-domain rows")
+            ax.tick_params(axis="y", labelsize=8.5)
+    fig.suptitle("Formal / structured: what the prompts ask for, and what they are about", x=0.01, ha="left",
+                 fontweight="bold", fontsize=13)
+    fig.tight_layout()
+    save(fig, "formal_tasks.png")
 
 
 if __name__ == "__main__":

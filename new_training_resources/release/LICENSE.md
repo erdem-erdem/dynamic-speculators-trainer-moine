@@ -6,7 +6,7 @@ license of the dataset it comes from**, given in the row's `license` column. Use
 
 | `license` value | Source datasets | Rows |
 |---|---|---:|
-| `apache-2.0` | AI-MO/NuminaMath-1.5, xywang1/OpenCharacter, seeklhy/SynSQL-2.5M, InternLM/Lean-Workbook, nllg/DaTikZ-V4 | 710,597 |
+| `apache-2.0` | AI-MO/NuminaMath-1.5, xywang1/OpenCharacter, seeklhy/SynSQL-2.5M, InternLM/Lean-Workbook, nllg/DaTikZ-V4 | 607,609 |
 | `llama3.1` | Magpie-Align/Magpie-Llama-3.1-Pro-300K-Filtered, Magpie-Align/Magpie-Llama-3.1-Pro-500K-Filtered (Llama 3.1 Community License) | 176,594 |
 | `mit` | ise-uiuc/Magicoder-OSS-Instruct-75K | 74,391 |
 | `odc-by` | allenai/tulu-3-sft-personas-instruction-following, allenai/tulu-3-sft-personas-code | 61,010 |

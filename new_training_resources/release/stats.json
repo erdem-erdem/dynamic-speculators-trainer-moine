@@ -18,6 +18,10 @@
     "sample_order",
     "persona_profile",
     "user_turn",
+    "task_type",
+    "schema_variant",
+    "template_key",
+    "formal_category",
     "topic_cluster",
     "near_copy",
     "reserve_tier",
@@ -29,9 +33,9 @@
     "has_list",
     "has_table"
   ],
-  "total": 1334080,
+  "total": 1231092,
   "split": {
-    "train": 1298080,
+    "train": 1195092,
     "validation": 18000,
     "test": 18000
   },
@@ -43,7 +47,7 @@
     },
     "formal_structured": {
       "test": 3000,
-      "train": 236690,
+      "train": 133702,
       "validation": 3000
     },
     "general_chat": {
@@ -85,17 +89,17 @@
     },
     "formal_structured/lean": {
       "test": 1000,
-      "train": 85881,
+      "train": 44056,
       "validation": 1000
     },
     "formal_structured/sql": {
       "test": 1000,
-      "train": 72784,
+      "train": 43680,
       "validation": 1000
     },
     "formal_structured/tikz": {
       "test": 1000,
-      "train": 78025,
+      "train": 45966,
       "validation": 1000
     },
     "general_chat/advice_seeking": {
@@ -226,7 +230,7 @@
   },
   "source_domain": {
     "AI-MO/NuminaMath-1.5||math": 301907,
-    "InternLM/Lean-Workbook||formal_structured": 87881,
+    "InternLM/Lean-Workbook||formal_structured": 46056,
     "KodCode/KodCode-V1||coding": 131480,
     "Magpie-Align/Magpie-Llama-3.1-Pro-300K-Filtered||general_chat": 144307,
     "Magpie-Align/Magpie-Llama-3.1-Pro-500K-Filtered||general_chat": 32287,
@@ -234,8 +238,8 @@
     "allenai/tulu-3-sft-personas-code||coding": 34158,
     "allenai/tulu-3-sft-personas-instruction-following||general_chat": 26852,
     "ise-uiuc/Magicoder-OSS-Instruct-75K||coding": 74391,
-    "nllg/DaTikZ-V4||formal_structured": 80025,
-    "seeklhy/SynSQL-2.5M||formal_structured": 74784,
+    "nllg/DaTikZ-V4||formal_structured": 47966,
+    "seeklhy/SynSQL-2.5M||formal_structured": 45680,
     "xywang1/OpenCharacter||persona_roleplay": 166000
   },
   "prompt_tokens_sub": {
@@ -276,40 +280,40 @@
       "max": 816.0
     },
     "formal_structured/lean": {
-      "count": 87881.0,
-      "mean": 252.5,
-      "std": 76.7,
-      "min": 115.0,
-      "10%": 174.0,
-      "25%": 203.0,
-      "50%": 242.0,
-      "75%": 285.0,
-      "90%": 334.0,
-      "max": 1743.0
+      "count": 46056.0,
+      "mean": 191.2,
+      "std": 83.5,
+      "min": 54.0,
+      "10%": 109.0,
+      "25%": 134.0,
+      "50%": 175.0,
+      "75%": 229.0,
+      "90%": 290.0,
+      "max": 1651.0
     },
     "formal_structured/sql": {
-      "count": 74784.0,
-      "mean": 1606.1,
-      "std": 469.9,
-      "min": 149.0,
-      "10%": 1027.0,
-      "25%": 1273.0,
-      "50%": 1582.0,
-      "75%": 1909.0,
-      "90%": 2221.0,
-      "max": 4080.0
+      "count": 45680.0,
+      "mean": 1252.9,
+      "std": 557.6,
+      "min": 150.0,
+      "10%": 628.0,
+      "25%": 811.0,
+      "50%": 1138.0,
+      "75%": 1633.0,
+      "90%": 2048.0,
+      "max": 4131.0
     },
     "formal_structured/tikz": {
-      "count": 80025.0,
-      "mean": 259.1,
-      "std": 89.6,
-      "min": 104.0,
-      "10%": 177.0,
-      "25%": 204.0,
-      "50%": 243.0,
-      "75%": 293.0,
-      "90%": 354.0,
-      "max": 1244.0
+      "count": 47966.0,
+      "mean": 419.9,
+      "std": 277.8,
+      "min": 74.0,
+      "10%": 185.0,
+      "25%": 233.0,
+      "50%": 318.0,
+      "75%": 513.0,
+      "90%": 815.0,
+      "max": 1590.0
     },
     "general_chat/advice_seeking": {
       "count": 32760.0,
@@ -626,16 +630,16 @@
       "max": 5383.0
     },
     "formal_structured": {
-      "count": 242690.0,
-      "mean": 671.8,
-      "std": 679.4,
-      "min": 104.0,
-      "10%": 185.0,
-      "25%": 221.0,
-      "50%": 282.0,
-      "75%": 1187.0,
-      "90%": 1802.0,
-      "max": 4080.0
+      "count": 139702.0,
+      "mean": 616.9,
+      "std": 579.5,
+      "min": 54.0,
+      "10%": 139.0,
+      "25%": 198.0,
+      "50%": 337.0,
+      "75%": 891.0,
+      "90%": 1511.0,
+      "max": 4131.0
     },
     "general_chat": {
       "count": 203446.0,
@@ -698,13 +702,13 @@
       "max": 2068.0
     },
     "formal_structured": {
-      "count": 163054.0,
-      "mean": 774.5,
-      "std": 2711.7,
+      "count": 100791.0,
+      "mean": 803.0,
+      "std": 2936.9,
       "min": 5.0,
-      "25%": 352.0,
-      "50%": 518.0,
-      "75%": 680.0,
+      "25%": 347.0,
+      "50%": 526.0,
+      "75%": 690.0,
       "max": 96507.0
     },
     "general_chat": {
@@ -753,61 +757,79 @@
       "figure_description": 0,
       "formal_statement": 0,
       "function_signature": 82779,
+      "informal_statement": 0,
       "library_docs": 6740,
       "none": 41961,
       "persona": 34158,
       "schema": 0,
-      "seed_snippet": 74391
+      "schema+query": 0,
+      "seed_snippet": 74391,
+      "tikz_code": 0
     },
     "formal_structured": {
-      "figure_description": 80025,
-      "formal_statement": 87881,
+      "figure_description": 19186,
+      "formal_statement": 34542,
       "function_signature": 0,
+      "informal_statement": 11514,
       "library_docs": 0,
       "none": 0,
       "persona": 0,
-      "schema": 74784,
-      "seed_snippet": 0
+      "schema": 18272,
+      "schema+query": 27408,
+      "seed_snippet": 0,
+      "tikz_code": 28780
     },
     "general_chat": {
       "figure_description": 0,
       "formal_statement": 0,
       "function_signature": 0,
+      "informal_statement": 0,
       "library_docs": 0,
       "none": 203446,
       "persona": 0,
       "schema": 0,
-      "seed_snippet": 0
+      "schema+query": 0,
+      "seed_snippet": 0,
+      "tikz_code": 0
     },
     "math": {
       "figure_description": 0,
       "formal_statement": 0,
       "function_signature": 0,
+      "informal_statement": 0,
       "library_docs": 0,
       "none": 301907,
       "persona": 0,
       "schema": 0,
-      "seed_snippet": 0
+      "schema+query": 0,
+      "seed_snippet": 0,
+      "tikz_code": 0
     },
     "persona_roleplay": {
       "figure_description": 0,
       "formal_statement": 0,
       "function_signature": 0,
+      "informal_statement": 0,
       "library_docs": 0,
       "none": 0,
       "persona": 166000,
       "schema": 0,
-      "seed_snippet": 0
+      "schema+query": 0,
+      "seed_snippet": 0,
+      "tikz_code": 0
     },
     "science": {
       "figure_description": 0,
       "formal_statement": 0,
       "function_signature": 0,
+      "informal_statement": 0,
       "library_docs": 0,
       "none": 180008,
       "persona": 0,
       "schema": 0,
-      "seed_snippet": 0
+      "schema+query": 0,
+      "seed_snippet": 0,
+      "tikz_code": 0
     }
   },
   "length_band": {
@@ -822,13 +844,13 @@
       "<32": 0.0
     },
     "formal_structured": {
-      "1024-2047": 0.2265,
-      "128-255": 0.4024,
-      "2048+": 0.0523,
-      "256-511": 0.2814,
-      "32-63": 0.0,
-      "512-1023": 0.0363,
-      "64-127": 0.001,
+      "1024-2047": 0.1744,
+      "128-255": 0.3163,
+      "2048+": 0.0328,
+      "256-511": 0.2092,
+      "32-63": 0.0004,
+      "512-1023": 0.1953,
+      "64-127": 0.0717,
       "<32": 0.0
     },
     "general_chat": {
@@ -880,10 +902,10 @@
       "statement+question": 0.0156
     },
     "formal_structured": {
-      "instruction": 0.0298,
-      "question": 0.1572,
-      "statement": 0.7368,
-      "statement+question": 0.0762
+      "instruction": 0.0314,
+      "question": 0.1654,
+      "statement": 0.7211,
+      "statement+question": 0.0821
     },
     "general_chat": {
       "instruction": 0.109,
@@ -918,9 +940,9 @@
       "has_table": 0.0009
     },
     "formal_structured": {
-      "has_latex": 0.1474,
-      "has_code": 0.1953,
-      "has_list": 0.0008,
+      "has_latex": 0.157,
+      "has_code": 0.2425,
+      "has_list": 0.0009,
       "has_table": 0.0
     },
     "general_chat": {
@@ -950,7 +972,7 @@
   },
   "near_copy_share": {
     "coding": 0.0196,
-    "formal_structured": 0.1331,
+    "formal_structured": 0.0,
     "general_chat": 0.0015,
     "math": 0.2128,
     "persona_roleplay": 0.4552,
@@ -1005,19 +1027,22 @@
   },
   "template_ids": {
     "lean": {
-      "0": 29479,
-      "1": 29318,
-      "2": 29084
+      "0": 11545,
+      "1": 11439,
+      "2": 11522,
+      "3": 11550
     },
     "sql": {
-      "0": 24979,
-      "1": 24904,
-      "2": 24901
+      "0": 11459,
+      "1": 11412,
+      "2": 11367,
+      "3": 11442
     },
     "tikz": {
-      "0": 26812,
-      "1": 26497,
-      "2": 26716
+      "0": 11947,
+      "1": 11914,
+      "2": 12071,
+      "3": 12034
     }
   },
   "labels": {
@@ -1067,30 +1092,30 @@
       "very hard": 38
     },
     "sql_complexity": {
-      "Complex": 25543,
-      "Moderate": 23134,
-      "Highly Complex": 18581,
-      "Simple": 7526
+      "Complex": 20503,
+      "Highly Complex": 15227,
+      "Moderate": 8534,
+      "Simple": 1416
     },
     "sql_style": {
-      "Colloquial": 8404,
-      "Descriptive": 8366,
-      "Concise": 8342,
-      "Formal": 8314,
-      "Multi-turn Dialogue": 8300,
-      "Imperative": 8299,
-      "Vague": 8297,
-      "Metaphorical": 8253,
-      "Interrogative": 8209
+      "Multi-turn Dialogue": 5267,
+      "Colloquial": 5161,
+      "Metaphorical": 5076,
+      "Descriptive": 5069,
+      "Formal": 5060,
+      "Concise": 5056,
+      "Imperative": 5020,
+      "Vague": 5014,
+      "Interrogative": 4957
     },
     "tikz_source": {
-      "arxiv": 44262,
-      "tex": 23411,
-      "github": 12352
+      "arxiv": 26635,
+      "tex": 13715,
+      "github": 7616
     },
     "lean_split": {
-      "lean_workbook": 44634,
-      "lean_workbook_plus": 43247
+      "lean_workbook_plus": 23943,
+      "lean_workbook": 22113
     },
     "persona_question_source": {
       "PH-Instruct": 83516,
@@ -1259,20 +1284,24 @@
         "validation": 3000,
         "test": 3000
       },
-      "removed_as_holdout_neighbours": 8787,
-      "train": 236690,
-      "refined_total": 242690,
+      "removed_as_holdout_neighbours": 4009,
+      "train": 133702,
+      "refined_total": 139702,
       "train_by_sub_domain": {
-        "lean": 85881,
-        "tikz": 78025,
-        "sql": 72784
+        "tikz": 45966,
+        "lean": 44056,
+        "sql": 43680
       },
       "train_soft_demoted": 32295,
-      "secs": 40
+      "secs": 40,
+      "near_copies_dropped": 69911,
+      "after_near_copy_drop": 439990,
+      "v4_formal": true
     }
   },
+  "release_version": "v4",
   "perfectblend": {
-    "v2": {
+    "without": {
       "rows": 1394128,
       "by_split": {
         "train": 1358128,
@@ -1369,20 +1398,20 @@
         "other": 4700
       }
     },
-    "v3": {
-      "rows": 1334080,
+    "final": {
+      "rows": 1231092,
       "by_split": {
-        "train": 1298080,
+        "train": 1195092,
         "validation": 18000,
         "test": 18000
       },
       "by_domain": {
         "math": 301907,
-        "formal_structured": 242690,
         "coding": 240029,
         "general_chat": 203446,
         "science": 180008,
-        "persona_roleplay": 166000
+        "persona_roleplay": 166000,
+        "formal_structured": 139702
       },
       "cat": {
         "exact": 0,
@@ -1390,7 +1419,7 @@
         "near_identical": 0,
         "very_similar": 26679,
         "related": 48216,
-        "distinct": 1259185
+        "distinct": 1156197
       },
       "cat_by_domain": {
         "coding": {
@@ -1407,7 +1436,7 @@
           "near_identical": 0,
           "very_similar": 0,
           "related": 2,
-          "distinct": 242688
+          "distinct": 139700
         },
         "general_chat": {
           "exact": 0,
@@ -1464,6 +1493,405 @@
         "other": 2041
       }
     }
+  },
+  "formal": {
+    "v1_pool": 544435,
+    "after_ood": 544432,
+    "dropped_perfectblend_copies": 0,
+    "after_external_exclusion": 544432,
+    "after_copy_dedup": 521570,
+    "after_opener_cap": 509901,
+    "near_copies": {
+      "lean": 32373,
+      "sql": 307,
+      "tikz": 37231
+    },
+    "after_near_copy_drop": {
+      "tikz": 301612,
+      "sql": 82478,
+      "lean": 55900
+    },
+    "lean_informal_hidden_contaminated": 19,
+    "tikz_after_external_files": 299700,
+    "sql_after_duplicate_query": 82478,
+    "sql_after_per_db_cap": 49680,
+    "lean_after_duplicate_informal": 55086,
+    "holdout_neighbours_removed": {
+      "sql": 4000,
+      "lean": 9
+    },
+    "selected": {
+      "lean": {
+        "test": 1000,
+        "train": 44056,
+        "validation": 1000
+      },
+      "sql": {
+        "test": 1000,
+        "train": 43680,
+        "validation": 1000
+      },
+      "tikz": {
+        "test": 1000,
+        "train": 45966,
+        "validation": 1000
+      }
+    },
+    "sql_trimmable_share": 0.9496,
+    "task_type": {
+      "lean": {
+        "draw": 0,
+        "explain_code": 0,
+        "explain_query": 0,
+        "explain_statement": 6908,
+        "fix_query": 0,
+        "formalize": 11514,
+        "informal_proof": 9211,
+        "modify_code": 0,
+        "prove": 18423,
+        "refactor_code": 0,
+        "rewrite_query": 0,
+        "write_query": 0,
+        "write_question": 0
+      },
+      "sql": {
+        "draw": 0,
+        "explain_code": 0,
+        "explain_query": 6852,
+        "explain_statement": 0,
+        "fix_query": 6852,
+        "formalize": 0,
+        "informal_proof": 0,
+        "modify_code": 0,
+        "prove": 0,
+        "refactor_code": 0,
+        "rewrite_query": 6852,
+        "write_query": 18272,
+        "write_question": 6852
+      },
+      "tikz": {
+        "draw": 19186,
+        "explain_code": 7195,
+        "explain_query": 0,
+        "explain_statement": 0,
+        "fix_query": 0,
+        "formalize": 0,
+        "informal_proof": 0,
+        "modify_code": 11992,
+        "prove": 0,
+        "refactor_code": 9593,
+        "rewrite_query": 0,
+        "write_query": 0,
+        "write_question": 0
+      }
+    },
+    "schema_variant": {
+      "explain_query": {
+        "full": 3426,
+        "relevant_tables": 3426
+      },
+      "fix_query": {
+        "full": 3426,
+        "relevant_tables": 3426
+      },
+      "rewrite_query": {
+        "full": 3426,
+        "relevant_tables": 3426
+      },
+      "write_query": {
+        "full": 9136,
+        "relevant_tables": 9136
+      },
+      "write_question": {
+        "full": 3426,
+        "relevant_tables": 3426
+      }
+    },
+    "category": {
+      "lean": {
+        "3d": 0,
+        "aggregate": 0,
+        "boxes_flow_grid": 0,
+        "case": 0,
+        "circuit": 0,
+        "commutative_diagram": 0,
+        "cte": 0,
+        "equation_other": 8275,
+        "filter": 0,
+        "functional_equation": 2800,
+        "geometry": 0,
+        "graph_automaton": 0,
+        "inequality": 16379,
+        "join": 0,
+        "multi_join": 0,
+        "number_theory": 2705,
+        "other": 0,
+        "plot": 0,
+        "sequences_series": 5623,
+        "sets_functions": 724,
+        "subquery": 0,
+        "tree": 0,
+        "trig_log_complex": 9550,
+        "window": 0
+      },
+      "sql": {
+        "3d": 0,
+        "aggregate": 1038,
+        "boxes_flow_grid": 0,
+        "case": 542,
+        "circuit": 0,
+        "commutative_diagram": 0,
+        "cte": 10605,
+        "equation_other": 0,
+        "filter": 824,
+        "functional_equation": 0,
+        "geometry": 0,
+        "graph_automaton": 0,
+        "inequality": 0,
+        "join": 5481,
+        "multi_join": 10659,
+        "number_theory": 0,
+        "other": 0,
+        "plot": 0,
+        "sequences_series": 0,
+        "sets_functions": 0,
+        "subquery": 2819,
+        "tree": 0,
+        "trig_log_complex": 0,
+        "window": 13712
+      },
+      "tikz": {
+        "3d": 551,
+        "aggregate": 0,
+        "boxes_flow_grid": 2502,
+        "case": 0,
+        "circuit": 2208,
+        "commutative_diagram": 6211,
+        "cte": 0,
+        "equation_other": 0,
+        "filter": 0,
+        "functional_equation": 0,
+        "geometry": 12289,
+        "graph_automaton": 2253,
+        "inequality": 0,
+        "join": 0,
+        "multi_join": 0,
+        "number_theory": 0,
+        "other": 10282,
+        "plot": 10079,
+        "sequences_series": 0,
+        "sets_functions": 0,
+        "subquery": 0,
+        "tree": 1591,
+        "trig_log_complex": 0,
+        "window": 0
+      }
+    },
+    "fix_rule": {
+      "unknown_column": 1680,
+      "join_type": 1627,
+      "order_direction": 892,
+      "missing_group_by": 822,
+      "wrong_aggregate": 697,
+      "and_or": 512,
+      "flip_comparison": 492,
+      "missing_distinct": 130
+    },
+    "prompt_tokens": {
+      "lean": {
+        "count": 46056.0,
+        "mean": 191.0,
+        "std": 83.0,
+        "min": 54.0,
+        "10%": 109.0,
+        "50%": 175.0,
+        "90%": 290.0,
+        "max": 1651.0
+      },
+      "sql": {
+        "count": 45680.0,
+        "mean": 1253.0,
+        "std": 558.0,
+        "min": 150.0,
+        "10%": 628.0,
+        "50%": 1138.0,
+        "90%": 2048.0,
+        "max": 4131.0
+      },
+      "tikz": {
+        "count": 47966.0,
+        "mean": 420.0,
+        "std": 278.0,
+        "min": 74.0,
+        "10%": 185.0,
+        "50%": 318.0,
+        "90%": 815.0,
+        "max": 1590.0
+      }
+    },
+    "sql_tokens_by_variant": {
+      "full": 1609.0,
+      "relevant_tables": 837.0
+    },
+    "lean_proof_known": 0.1551,
+    "total": 139702,
+    "secs": 179
+  },
+  "formal_task_split": {
+    "lean/explain_statement": {
+      "test": 150,
+      "train": 6608,
+      "validation": 150
+    },
+    "lean/formalize": {
+      "test": 250,
+      "train": 11014,
+      "validation": 250
+    },
+    "lean/informal_proof": {
+      "test": 200,
+      "train": 8811,
+      "validation": 200
+    },
+    "lean/prove": {
+      "test": 400,
+      "train": 17623,
+      "validation": 400
+    },
+    "sql/explain_query": {
+      "test": 150,
+      "train": 6552,
+      "validation": 150
+    },
+    "sql/fix_query": {
+      "test": 150,
+      "train": 6552,
+      "validation": 150
+    },
+    "sql/rewrite_query": {
+      "test": 150,
+      "train": 6552,
+      "validation": 150
+    },
+    "sql/write_query": {
+      "test": 400,
+      "train": 17472,
+      "validation": 400
+    },
+    "sql/write_question": {
+      "test": 150,
+      "train": 6552,
+      "validation": 150
+    },
+    "tikz/draw": {
+      "test": 400,
+      "train": 18386,
+      "validation": 400
+    },
+    "tikz/explain_code": {
+      "test": 150,
+      "train": 6895,
+      "validation": 150
+    },
+    "tikz/modify_code": {
+      "test": 250,
+      "train": 11492,
+      "validation": 250
+    },
+    "tikz/refactor_code": {
+      "test": 200,
+      "train": 9193,
+      "validation": 200
+    }
+  },
+  "formal_task_tokens": {
+    "lean/explain_statement": 143.0,
+    "lean/formalize": 124.0,
+    "lean/informal_proof": 201.0,
+    "lean/prove": 215.0,
+    "sql/explain_query": 1189.0,
+    "sql/fix_query": 1247.0,
+    "sql/rewrite_query": 1178.0,
+    "sql/write_query": 1043.0,
+    "sql/write_question": 1188.0,
+    "tikz/draw": 226.0,
+    "tikz/explain_code": 426.0,
+    "tikz/modify_code": 455.0,
+    "tikz/refactor_code": 448.0
+  },
+  "prompt_token_share_domain": {
+    "coding": 0.2759,
+    "formal_structured": 0.3106,
+    "general_chat": 0.0636,
+    "math": 0.0936,
+    "persona_roleplay": 0.2203,
+    "science": 0.0359
+  },
+  "prompt_token_share_sub": {
+    "coding/kodcode": 0.172,
+    "coding/magicoder": 0.0731,
+    "coding/tulu_personas_code": 0.0309,
+    "formal_structured/lean": 0.0317,
+    "formal_structured/sql": 0.2063,
+    "formal_structured/tikz": 0.0726,
+    "general_chat/advice_seeking": 0.0106,
+    "general_chat/brainstorming": 0.002,
+    "general_chat/creative_writing": 0.0027,
+    "general_chat/data_analysis": 0.0052,
+    "general_chat/editing": 0.0028,
+    "general_chat/information_seeking": 0.0197,
+    "general_chat/planning": 0.0047,
+    "general_chat/reasoning": 0.0093,
+    "general_chat/tulu_persona_if": 0.0066,
+    "math/algebra": 0.0458,
+    "math/calculus": 0.0022,
+    "math/combinatorics": 0.0103,
+    "math/geometry": 0.0198,
+    "math/inequalities": 0.0026,
+    "math/logic_and_puzzles": 0.0028,
+    "math/number_theory": 0.0092,
+    "math/other": 0.001,
+    "persona_roleplay/opencharacter": 0.2203,
+    "science/biology": 0.0047,
+    "science/chemistry": 0.0038,
+    "science/cs": 0.0038,
+    "science/economics": 0.0002,
+    "science/math": 0.01,
+    "science/medicine": 0.0074,
+    "science/physics": 0.0059
+  },
+  "row_share_sub": {
+    "coding/kodcode": 0.1068,
+    "coding/magicoder": 0.0604,
+    "coding/tulu_personas_code": 0.0277,
+    "formal_structured/lean": 0.0374,
+    "formal_structured/sql": 0.0371,
+    "formal_structured/tikz": 0.039,
+    "general_chat/advice_seeking": 0.0266,
+    "general_chat/brainstorming": 0.0039,
+    "general_chat/creative_writing": 0.0034,
+    "general_chat/data_analysis": 0.0076,
+    "general_chat/editing": 0.0041,
+    "general_chat/information_seeking": 0.0713,
+    "general_chat/planning": 0.0089,
+    "general_chat/reasoning": 0.0177,
+    "general_chat/tulu_persona_if": 0.0218,
+    "math/algebra": 0.1206,
+    "math/calculus": 0.0064,
+    "math/combinatorics": 0.025,
+    "math/geometry": 0.0488,
+    "math/inequalities": 0.0076,
+    "math/logic_and_puzzles": 0.0055,
+    "math/number_theory": 0.0297,
+    "math/other": 0.0017,
+    "persona_roleplay/opencharacter": 0.1348,
+    "science/biology": 0.034,
+    "science/chemistry": 0.0139,
+    "science/cs": 0.0096,
+    "science/economics": 0.0006,
+    "science/math": 0.0258,
+    "science/medicine": 0.0478,
+    "science/physics": 0.0144
   },
   "p4": {
     "flagged_rows": 509,
