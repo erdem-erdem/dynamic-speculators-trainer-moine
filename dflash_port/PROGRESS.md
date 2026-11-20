@@ -46,6 +46,14 @@
   3. Tier 5 (24K / 100K) when the 24K data arrives;
   4. serving check on stock vLLM and P5 (guidellm suite research) later.
 
+- **NEWMIX (2026-11-20): stores from the new 6-domain dataset — start at `dflash_port/newmix/` (PLAN, PROGRESS, TODO).**
+  Release `n0001-102k` (Qwen3-8B answers, sampling: greedy loops 2.2 %, `DECODING_CHECK.md`) on HF
+  `erdem-erdem/dyn-spec-qwen3-8b-trajectories-v2` @ a19cde43 (private); stores `activation-store-newmix{24k,100k}`
+  (6 categories × 4,000 / 17,000 rows + 200 + 200 eval rows + OOD v4), pushed public (rate-limited retries). Eval sets
+  `EVALUATION.md` (100 + 100 / category stratified; OOD v4 1,010 rows, 12 benchmarks). Base τ test 5.859, OOD v4 6.161;
+  Nemotron checkpoints transfer +0.18–0.25 (`XEVAL.md`). Old Nemotron 100K store deleted. **24K trainings (static r64 vs
+  MIX100K generator r64) planned, waiting for the user's go.**
+
 ## Ground rules (from task spec)
 - The repo code is the primary source of truth. The original guide is only a list of hypotheses; `GUIDE_CORRECTED.md` replaces it.
 - Commit locally at checkpoints as `erdem-erdem <yusuf.erd.erdem@gmail.com>`, using `git -c user.name=... -c user.email=...`. Never push or add remotes; give the user the command instead.

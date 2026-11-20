@@ -495,3 +495,12 @@ The template is below. Record failures as well as successes. Never edit past ent
 - 16:45 the 500-row final controls and some internals had OOMed under the 24 GB cap while sharing GPUs with training. Restarted as `queue_final.sh` on both GPUs without the cap (logs `queue_final_gpu{0,1}.log`).
 - **18:36 all GENDIAG analyses done** (`queue_final.sh`, no failures). Final controls (500 val rows, Δτ vs own): pt256-fp32 mean **−0.012** [−0.021, −0.002] (own beats the average LoRA), swap same −0.002; centred heads swap same **−0.011** [−0.019, −0.003], mean −0.020; pm256-fp32 coefficient 0.5 +0.010; pt64 / pm64 / pt1024 own − swap within ±0.005 (n.s.). Weakening the shared route (fp32, centring) unlocks a little reading but no net τ gain.
 - **18:45 final results page** (version 4, same URL): diagrams of every variant and test, status, findings, causes, recommendations with workflow diagrams, future paths. Report `reporting/dflash/GENDIAG.md` complete. **GENDIAG done.**
+
+## 2026-11-20 NEWMIX (stores from the new 6-domain dataset; full log in `dflash_port/newmix/PROGRESS.md`)
+- Deleted `output/dflash-lora/activation-store-mix100k` (6.3 TB, never on HF; records kept in `output/dflash-lora/deleted-store-records/`).
+- Decoding check (1,000 prompts): greedy loops 2.2 % vs sampling 0.7 % → r0001 sampling. Responses for 107,100 + 3,502 rows (2 × H100, 83 + 6 min).
+- Release `n0001-102k` → HF `erdem-erdem/dyn-spec-qwen3-8b-trajectories-v2` @ a19cde439d0421ff9de5526778b9c3c4b6bb4736 (private). OOD v4 (1,010 rows, 1,024-token answers, contamination-checked) → `erdem-erdem/dyn-spec-dflash-ood-v4` @ a2d39632 (private).
+- Stores filled 11:59–14:37 (24K GPU 0, 100K GPU 1): `activation-store-newmix24k` (26,400 rows + OOD v4), `activation-store-newmix100k` (104,400 rows + OOD v4). Online ≡ offline: stored = fresh batched extraction bit-identical (32 rows); single-row extraction differs on 4 short rows (bf16 batch shape), `fills/compare_detail-*.json`.
+- Code: `CampaignConfig.categories`; `run_arm.py --eval-rows`, `--checkpoint-from` (guarded); `compare_arms.py --eval-name`. Regression: only the 5 known `modal` failures.
+- Base evals (GPU 0): τ val 5.996 / test 5.859 / OOD v4 6.161. Cross-eval of 6 Nemotron checkpoints: +0.18–0.25 over base; generator − static: tie at 24K, −0.025 at 100K (`dflash_port/newmix/XEVAL.md`).
+- Store pushes: private push refused (HF private storage limit) → public (user). 24K then hit the 128 commits / hour limit; `push_store_retry.sh` resumes after pauses; 100K queued after it.
