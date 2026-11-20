@@ -223,3 +223,12 @@
   trained arm's (`pretraining`); `load_rows` took the last file of either. Now it refuses when two stages match;
   select with `RUN_DIR#NAME!stage`. `analysis.py` reads trained arms from `pretraining` explicitly. (A first,
   wrong comparison read the trained file as "base" and showed +0.000; caught because it was exactly zero.)
+- **24K generator r64 done** (GPU 1; train 141 min; evals 7.7 / 1.8 / 1.8 min). Analysis (5,000 resamples):
+  generator − static **+0.061 [+0.045, +0.077] test**, +0.061 [+0.045, +0.077] validation (checked: different
+  rows, different per-domain values; the overall Δ coincides), OOD v4 −0.019 [−0.038, −0.001]. Per domain (test):
+  formal +0.228, roleplay +0.057, code +0.047, math +0.015, science +0.017, chat +0.003. vs base: static +0.242
+  (+5.0 % acceptance rate), generator +0.303 (+6.2 %). LoRA similarity: η² 0.73, centroid accuracy 0.82, dyn_ratio
+  0.26, effective rank 3.2. No donor ablations (pool jobs have no donor subsets) → reading controls still to do.
+- **HF (public):** static @ a0f26045, generator @ f88636ee; **24K store @ dee6e7f1** (54,820 entries, 1.53 TB). 100K
+  store push started after it.
+- Report started: `reporting/dflash/NEWMIX.md` (24K section).
