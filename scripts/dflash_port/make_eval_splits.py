@@ -113,7 +113,7 @@ def build(args):
                     for n, s in subsets.items()
                     if s["role"] == role and n.startswith(category + "-")
                 )
-                for category in ("math", "code", "stem", "chat")
+                for category in dict.fromkeys(n.rsplit("-", 1)[0] for n in subsets)
             }
             for role in ("validation", "test")
         },
@@ -152,6 +152,7 @@ def verify(args):
 
 
 def main(argv=None):
+    global TRAJECTORIES  # noqa: PLW0603 -- one root per invocation
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     b = sub.add_parser("build")
@@ -163,7 +164,11 @@ def main(argv=None):
     b.add_argument("--output", type=Path, required=True)
     v = sub.add_parser("verify")
     v.add_argument("file", type=Path)
+    # Root of the trajectory releases (default: the Nemotron trajectories; the
+    # NEWMIX release lives in datasets/dyn-spec-qwen3-8b-trajectories-v2/releases).
+    parser.add_argument("--trajectories", type=Path, default=TRAJECTORIES)
     args = parser.parse_args(argv)
+    TRAJECTORIES = args.trajectories.resolve()
     (build if args.command == "build" else verify)(args)
 
 

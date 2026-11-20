@@ -27,7 +27,11 @@ class Dataset(Settings):
     revision: str = "main"
     configuration: str = "default"
     split: str = "math"
-    category: Literal["math", "code", "stem", "chat"] = "math"
+    # Nemotron categories, plus the 6-domain dyn-spec prompt dataset (2026-11-20:
+    # math, code, chat reused as names; science, roleplay, formal new).
+    category: Literal[
+        "math", "code", "stem", "chat", "science", "roleplay", "formal"
+    ] = "math"
     sample_limit: int | None = Field(default=None, ge=1)
 
 

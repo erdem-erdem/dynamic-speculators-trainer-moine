@@ -3,20 +3,20 @@
 from speculators.bank.artifacts import write_json
 from speculators.bank.config import BankConfig
 from speculators.bank.hub import prepare
-from speculators.generator.campaign_config import DOMAINS
 from speculators.generator.drafters import drafter_family
 
 
 def campaign_banks(cfg, *, check_family=True):  # noqa: C901 -- two recipe forms
-    """The four category banks. `check_family=False` only for banks read as a
-    trajectory source (`trajectory_recipe`): their rows are reused, while the
-    drafter family and its loss contract come from the training recipe."""
+    """One bank per category (`cfg.categories`). `check_family=False` only
+    for banks read as a trajectory source (`trajectory_recipe`): their rows
+    are reused, while the drafter family and its loss contract come from the
+    training recipe."""
     banks = {}
     if cfg.training_recipe is not None:
         recipe = BankConfig.load(cfg.training_recipe)
         if recipe.hub is None or recipe.hub.trajectories_revision == "main":
             raise ValueError("Training recipe requires pinned trajectories metadata")
-        for domain in DOMAINS:
+        for domain in cfg.categories:
             local = recipe.model_copy(deep=True)
             local.dataset.category = domain
             local.output_root = cfg.input_root / domain
@@ -36,8 +36,8 @@ def campaign_banks(cfg, *, check_family=True):  # noqa: C901 -- two recipe forms
         bank.execution.activation_local_dir = None
         bank.output_root = cfg.input_root / domain
         banks[domain] = bank
-    if set(banks) != set(DOMAINS):
-        raise ValueError(f"Campaign requires categories {DOMAINS}")
+    if set(banks) != set(cfg.categories):
+        raise ValueError(f"Campaign requires categories {cfg.categories}")
     first = next(iter(banks.values()))
     for bank in banks.values():
         if (

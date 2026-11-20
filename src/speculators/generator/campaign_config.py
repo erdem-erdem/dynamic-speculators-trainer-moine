@@ -82,6 +82,11 @@ class CampaignConfig(ExperimentConfig):
     staging_dir: Path = Path("/tmp/speculators-campaign")  # noqa: S108
     adaptation_updates: int = Field(default=1000, ge=1)
     hub_upload_interval: int = Field(default=1000, ge=1)
+    # Trajectory categories of this run, in order (seeds and iteration order
+    # follow it). Default: the four Nemotron categories; the 6-domain dyn-spec
+    # release (2026-11-20) lists its own. `math` must be one of them (it is the
+    # primary bank).
+    categories: list[str] = Field(default_factory=lambda: list(DOMAINS), min_length=1)
     experiment_subsets: list[str] | None = Field(
         default_factory=lambda: [f"{d}-{i:05d}" for d in DOMAINS for i in range(6)]
     )
@@ -111,6 +116,14 @@ class CampaignConfig(ExperimentConfig):
         return self
 
     @model_validator(mode="after")
+    def valid_categories(self):
+        if len(set(self.categories)) != len(self.categories) or (
+            "math" not in self.categories
+        ):
+            raise ValueError("categories must be unique and include math")
+        return self
+
+    @model_validator(mode="after")
     def campaign_contract(self):
         if (
             self.training_conditioning_examples is not None
@@ -131,9 +144,9 @@ class CampaignConfig(ExperimentConfig):
             raise ValueError("Campaign requires a complete bank repository SHA")
         if (
             self.training_recipe is None
-            and len(self.additional_bank_configs) != len(DOMAINS) - 1
+            and len(self.additional_bank_configs) != len(self.categories) - 1
         ):
-            raise ValueError("Campaign requires exactly four category bank configs")
+            raise ValueError("Campaign requires one bank config per category")
         # One validation group size: the number of rows sharing one generated
         # LoRA in validation (EAGLE-3 campaigns: 4; DFlash M0: 1, one LoRA
         # per row, user 2026-11-09).

@@ -132,7 +132,7 @@ def job_config(cfg, job, *, staging_dir=None):
     values.update(
         bank_config=cfg.input_root / "bank_math.json",
         additional_bank_configs=[
-            cfg.input_root / f"bank_{d}.json" for d in DOMAINS if d != "math"
+            cfg.input_root / f"bank_{d}.json" for d in cfg.categories if d != "math"
         ],
         experiment_subsets=job_subsets(job),
         activation_local_dir=None,
@@ -670,7 +670,9 @@ def run_campaign(cfg, stage="all", dry_run=False):  # noqa: C901 -- serial stage
         else:
             # Fail locally before any model/GPU allocation if preparation is absent.
             campaign_banks(cfg)
-            if not all((cfg.input_root / f"bank_{d}.json").is_file() for d in DOMAINS):
+            if not all(
+                (cfg.input_root / f"bank_{d}.json").is_file() for d in cfg.categories
+            ):
                 raise FileNotFoundError("Run generator campaign --stage prepare first")
         if stage == "prepare":
             manifest["working_sets"] = working_sets(cfg, planned)

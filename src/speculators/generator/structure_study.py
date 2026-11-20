@@ -11,7 +11,7 @@ from huggingface_hub import HfApi
 from huggingface_hub.utils import validate_repo_id
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from speculators.generator.campaign_config import DOMAINS, CampaignConfig
+from speculators.generator.campaign_config import CampaignConfig
 
 
 class EvaluationRows(BaseModel):
@@ -41,7 +41,7 @@ class EvaluationRows(BaseModel):
         return self
 
 
-SUBSET_NAME = r"^(math|code|stem|chat)-\d{5}$"
+SUBSET_NAME = r"^(math|code|stem|chat|science|roleplay|formal)-\d{5}$"
 
 
 class Pool(BaseModel):
@@ -179,7 +179,7 @@ def training_job(cfg):
     subsets = (
         list(pool.train_subsets)
         if pool is not None
-        else [f"{domain}-00000" for domain in DOMAINS]
+        else [f"{domain}-00000" for domain in cfg.categories]
     )
     validation = list(pool.validation_subsets) if pool is not None else subsets
     job = {
@@ -208,8 +208,12 @@ def training_job(cfg):
             if counts != {rows.rows_per_subset}:
                 raise ValueError("Stored evaluation rows differ from rows_per_subset")
         else:
-            job["test_subsets"] = [f"{d}-{rows.test_subset:05d}" for d in DOMAINS]
-            job["donor_subsets"] = [f"{d}-{rows.donor_subset:05d}" for d in DOMAINS]
+            job["test_subsets"] = [
+                f"{d}-{rows.test_subset:05d}" for d in cfg.categories
+            ]
+            job["donor_subsets"] = [
+                f"{d}-{rows.donor_subset:05d}" for d in cfg.categories
+            ]
     if cfg.hub_push:
         job["hub_upload_interval"] = cfg.hub_upload_interval
         job["hub_repo"] = cfg.repo_id

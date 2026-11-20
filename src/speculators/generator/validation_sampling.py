@@ -21,7 +21,9 @@ def split_view(cfg, inputs, split, quota):  # noqa: C901 -- bounded stratified s
     if quota is None:
         return inputs
     subsets = copy.deepcopy(inputs.subsets)
-    for domain_index, domain in enumerate(DOMAINS):
+    # Minimal configs (no `categories`) keep the four Nemotron categories.
+    categories = getattr(cfg, "categories", DOMAINS)
+    for domain_index, domain in enumerate(categories):
         names = sorted(name for name in subsets if name.startswith(domain + "-"))
         available = sum(len(subsets[name][f"{split}_indices"]) for name in names)
         if available < quota or not names:

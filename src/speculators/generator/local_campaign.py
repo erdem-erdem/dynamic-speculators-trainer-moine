@@ -10,7 +10,6 @@ import pyarrow.parquet as pq
 
 from datasets import Dataset, concatenate_datasets
 from speculators.bank.artifacts import file_digest, write_json
-from speculators.generator.campaign_config import DOMAINS
 from speculators.generator.campaign_inputs import campaign_banks
 
 ORIGINAL_COLUMNS = {
@@ -60,7 +59,7 @@ def trajectory_record_path(cfg, bank):
                 bank.hub.trajectories_repo,
                 *[
                     f"releases/{bank.hub.release}/{domain}/data.json"
-                    for domain in DOMAINS
+                    for domain in cfg.categories
                 ],
                 "--revision",
                 bank.hub.trajectories_revision,
@@ -73,7 +72,7 @@ def trajectory_record_path(cfg, bank):
         raise FileNotFoundError(
             f"Missing trajectory metadata: {relative}. The subset Parquet files "
             "alone are insufficient: data.json records their order, membership, "
-            "and pinned model revisions. Download only the four metadata files "
+            "and pinned model revisions. Download only the per-category metadata files "
             f"(existing Parquet files are kept), then rerun training:\n{command}"
         ) from exc
 
@@ -81,7 +80,7 @@ def trajectory_record_path(cfg, bank):
 def read_trajectories(cfg, banks):  # noqa: C901 -- local membership validation
     manifests, subsets, tables, sources = {}, {}, [], []
     offset = 0
-    for domain in DOMAINS:
+    for domain in cfg.categories:
         bank = banks[domain]
         record_path = trajectory_record_path(cfg, bank)
         record = json.loads(record_path.read_text())
@@ -152,10 +151,10 @@ def read_trajectories(cfg, banks):  # noqa: C901 -- local membership validation
         # Small control metadata only: no reconstruction of PEFT/activation trees.
         write_json(bank.output_root / "manifest.json", manifest)
         write_json(cfg.input_root / f"bank_{domain}.json", bank.model_dump(mode="json"))
-    first = manifests[DOMAINS[0]]
+    first = manifests[cfg.categories[0]]
     if any(m["revisions"] != first["revisions"] for m in manifests.values()):
         raise ValueError("Local categories use different model/dataset revisions")
-    for domain in DOMAINS:
+    for domain in cfg.categories:
         if any(f"{domain}-{i:05d}" not in subsets for i in range(6)):
             raise ValueError(f"Local trajectories lack required subsets for {domain}")
     members = [
@@ -172,7 +171,7 @@ def read_trajectories(cfg, banks):  # noqa: C901 -- local membership validation
 def runtime_trajectory_manifests(banks, source_banks, manifests):
     """Reuse target tokens with new extraction metadata; retain source lineage."""
     result = {}
-    for domain in DOMAINS:
+    for domain in banks:
         bank, source = banks[domain], source_banks[domain]
         original = manifests[domain]
         if (
@@ -221,7 +220,7 @@ def load_local_inputs(cfg):
         source_banks = campaign_banks(source_cfg, check_family=False)
         manifests, subsets, rows, sources = read_trajectories(source_cfg, source_banks)
         manifests = runtime_trajectory_manifests(banks, source_banks, manifests)
-    primary = manifests[DOMAINS[0]]
+    primary = manifests[cfg.categories[0]]
     identity = {
         "version": 2,
         "prepared_fingerprint": primary["prepared_fingerprint"],
