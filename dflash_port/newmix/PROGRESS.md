@@ -208,3 +208,9 @@
   GPU 1 generator 24K → 100K. W&B project `dyn-spec-dflash-v1`, run `dflash-newmix24k-static-lora-attn-r64-3ep-kl-gseed42`
   (5a1ae0b23f6c24e2) and the generator run. Generator parameters 448,790,720 (= MIX100K design). 24K ETA ≈ 2 h 10 min
   (≈ 1.8 s / update static, ≈ 2.0 s generator; RSS ≈ 131–135 GiB per process).
+- **Handoff (session usage limit reached, ≈ 15:30):** everything below keeps running without the agent:
+  lanes `run_lane.sh` GPU 0 (static 24K → 102K) and GPU 1 (generator 24K → 102K), each: train → eval → test → OOD v4
+  → HF push (public, background `push_matrix.py`, logs `/workspace/yusuf/runs/newmix/lanes/push_*.log`); store pushes
+  (`push_store_retry.sh`, 24K then 100K). **Still to do by the next session:** check lane logs / HF pushes; run
+  `scripts/dflash_port/newmix/analysis.py` (→ `output/dflash-lora/newmix/analysis/analysis.json`); write
+  `reporting/dflash/NEWMIX.md` and the results artifact (curves, per-domain, NEWMIX vs Nemotron 24K relative gains).

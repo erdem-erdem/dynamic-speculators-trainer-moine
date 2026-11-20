@@ -12,4 +12,4 @@
 - [ ] GPU 0: 100K static r64 → evals → HF push
 - [ ] GPU 1: 100K generator r64 → evals → HF push
 - [ ] 100K results, comparisons (vs base, gen vs static, 100K vs 24K, per domain, NEWMIX vs Nemotron 24K relative gains)
-- [ ] Final results artifact (visual; every figure explained), PROGRESS / RUNLOG / EXPERIMENT_MATRIX, commit
+- [ ] Final results artifact (visual; every figure explained) — NOT STARTED (session limit); run analysis.py first
