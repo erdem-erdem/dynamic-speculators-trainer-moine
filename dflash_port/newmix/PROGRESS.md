@@ -49,3 +49,55 @@
   subsets per category; eval subsets {0,2} / {1,3}; `categories`, `expected_validation_examples: 50`). The trajectory
   revision is a placeholder until the release is pushed to `erdem-erdem/dyn-spec-qwen3-8b-trajectories-v2`.
 - **Responses:** first 2,000-row chunks in ≈ 5.3 min per GPU; ETA ≈ 2.3 h (≈ 12:45 container time).
+- **Evaluation discussion (user):** asked what was evaluated before. Findings: EAGLE-3 serving suite
+  (`examples/eagle3-lora/benchmark_suite.yaml`): Nemotron math / code / stem / chat + `RedHatAI/speculator_benchmarks`
+  HumanEval, math_reasoning, summarization, 50 prompts each, 256 tokens, C1/2/4/8, GuideLLM. DFlash offline: Nemotron
+  stored rows (M0 200; math10k / MIX24K / MIX100K 500 + 500) and OOD v2 / v3 (same three benchmarks, 50 / 80 each,
+  256-token answers; v3 truncates 72 / 80 HumanEval and 34 / 80 math answers). GSM8K only appears as a data-generation
+  config, never as an eval. RedHat suite has 8 files (HumanEval 164; math_reasoning, qa, question = MT-Bench, rag,
+  summarization, translation 80 each; tool_call 200).
+- **Decisions (user):** in-distribution 100 + 100 per domain, stratified by sub-domain, plus a saved 200 + 200 version;
+  OOD = new **OOD v4**: SpecBench-style 6 × 80 + HumanEval, GSM8K, MATH-500, MBPP, LiveCodeBench 100 each + AIME25
+  (only 30 exist), answers capped at 1,024 tokens. Details in PLAN.md "Evaluation".
+- **Selection v2 (stratified held-out):** `build_release.py select` rewritten for the held-out part: stratified by
+  sub-domain (seeded shuffle inside each sub-domain, round-robin over sub-domains); test-split rows in subsets
+  1, 3, 5, 7, validation-split rows in 0, 2, 4, 6, 8–16. Main eval = {0,2} / {1,3}; extended = {0,2,4,6} / {1,3,5,7}.
+  Train rows unchanged (ids and order verified identical to v1, `selection_v1.parquet`); responses are keyed by row id,
+  so v1 answers are reused; 3,502 new held-out rows get answers (top-up run). Example: math main val / test =
+  12–13 rows of each of its 8 sub-domains; chat 11–12 of each of 9.
+- **Responses (main run) done** 11:40: both shards (107,100 rows, v1 selection), 83 min.
+- **OOD v4 prompts** (`scripts/dflash_port/newmix/build_ood_v4.py select`, output `output/dflash-lora/ood-v4.pending/`):
+  1,010 prompts (MT-Bench, translation, summarization, qa, math_reasoning, rag 80 each; HumanEval, GSM8K, MATH-500,
+  MBPP, LiveCodeBench v6 100 each; AIME25 30). LiveCodeBench uses its own prompt wording; MBPP prompt + asserts.
+  **Contamination check vs all 1,195,092 train prompts** (MATH-500 / AIME25 / MBPP / LCB were not in the curation's
+  decontamination). Iterations, kept for the record:
+  1. any shared word 13-gram → AIME25 only 20 / 30 clean: all hits were answer-format boilerplate ("where m and n
+     are relatively prime positive integers. Find m+n", in up to 790 train prompts);
+  2. ignoring grams in ≥ 5 train prompts → still generic task phrasing (LCB 109 of 175 hit: "You are given a
+     sequence A = (A_1, …)"), but MATH-500 showed real near-copies;
+  3. **final rule:** a shared 13-gram of the benchmark's own problem text (no template wrapper) makes a train prompt a
+     candidate; contaminated if ≥ 0.4 of the OOD prompt's word 5-grams occur in that one train prompt. Threshold set
+     by reading all 73 pairs ≥ 0.2: ≥ 0.4 are copies (e.g. "What is the range of y = log2(√sin x) …" verbatim),
+     MATH-500 problems quoted inside Lean tasks, or NuminaMath synthetic rewrites of the same MATH problem with other
+     numbers; below 0.4 mostly boilerplate (AIME 11 / 27 at 0.35 / 0.30).
+  Result: 6 MATH-500 prompts replaced; every other benchmark clean (max containment of a selected prompt: MATH-500
+  0.39, AIME25 0.35, HumanEval 0.29, LCB 0.17, others 0). Note: MATH-500 is the least "out of distribution" set:
+  62 of its 500 problems have a ≥ 0.2 pair in our math train data (NuminaMath synthetic_math rewrites MATH problems).
+- **Running:** held-out top-up (GPU 0), OOD v4 answers (GPU 1, 1,024-token cap).
+- **Top-up done** (3,502 held-out rows, 6 min). **OOD v4 answers done** (1,010 rows; 73 at the 1,024 cap: AIME25 28 / 30,
+  MATH-500 23 / 100, LCB 8, MT-Bench 5, MBPP 4, rag 3, qa 1, HumanEval 1).
+- **Release packaged** (`build_release.py package`): `datasets/dyn-spec-qwen3-8b-trajectories-v2/releases/n0001-102k`,
+  6 × 17,850 rows, 124 M tokens (supervised 95.6 M), 2,542 answers (2.4 %) at the 4,096 cap; 0.22 GB parquet.
+  Per category tokens: math 26.5 M, formal 31.2 M, science 18.6 M, code 17.0 M, chat 16.5 M, roleplay 14.5 M.
+- **Eval split files** (`make_eval_splits.py --trajectories …`): `eval_splits.json` (100 + 100 / category) and
+  `eval_splits_200.json` (200 + 200); 0 excluded candidates, 0 overlap with the 102,000 train rows.
+- **HF (private):** trajectories `erdem-erdem/dyn-spec-qwen3-8b-trajectories-v2` @ a19cde439d0421ff9de5526778b9c3c4b6bb4736
+  (release + card + vLLM provenance of the 3 generation servers + selections + eval split files); OOD v4
+  `erdem-erdem/dyn-spec-dflash-ood-v4` @ a2d39632250b6ba1aa30b25513632b6528269783 (with provenance). Recipes pinned
+  to the trajectory SHA.
+- **Recipes resolved (dry):** store_24k 25,200 rows (4,200 / category), store_24k_ext 26,400, store_100k 103,200,
+  store_100k_ext 104,400; OOD v4 attaches 12 subsets / 1,010 rows. `EVALUATION.md` written.
+- **Fills started 11:59** (`scripts/dflash_port/newmix/fill_stores.sh`): 24K on GPU 0 (port 8000), 100K on GPU 1
+  (port 8001); extended recipe (covers main) with the 32-row online ≡ offline check, then OOD v4. Logs
+  `/workspace/yusuf/runs/newmix/fill_{24k,100k}.log`. Note: both extractors started in the same second and share
+  one server log name (`output/dflash-lora/logs/extractor-20261120T115913Z.log`); provenance dirs are per store.

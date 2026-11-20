@@ -29,6 +29,9 @@ architecture:
   decoder_width: 256
   condition_dim: 32
 online:
+  # Own extractor port and shared dir: filled in parallel with store_24k.yaml (port 8000, GPU 0).
+  endpoint: http://127.0.0.1:8001/v1
+  shared_dir: /tmp/speculators-dflash-online-100k
   activation_store:
     path: output/dflash-lora/activation-store-newmix100k
     mode: read

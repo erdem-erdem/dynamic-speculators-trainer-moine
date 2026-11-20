@@ -44,5 +44,5 @@ conditioning:
 hub:
   mode: consumer
   trajectories_repo: erdem-erdem/dyn-spec-qwen3-8b-trajectories-v2
-  trajectories_revision: TRAJ_REVISION_PLACEHOLDER_000000000000000
+  trajectories_revision: a19cde439d0421ff9de5526778b9c3c4b6bb4736
   release: n0001-102k

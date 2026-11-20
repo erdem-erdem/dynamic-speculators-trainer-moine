@@ -38,7 +38,22 @@ what was done, results and decisions), `TODO.md` (open items). Results that set 
 - **Sizes:** subsets of 1,000 train rows (the pipeline's subset unit). 24K = 4 subsets × 6 = 24,000. "100K" =
   17 subsets × 6 = **102,000** (16,667 per domain does not divide into 1,000-row subsets; 16 subsets would be 96K).
   The 24K rows are subsets 0–3, so they are a subset of the 100K rows (as the Nemotron mix24k ⊂ mix100k).
-- **Evaluation rows:** 100 validation + 100 test per domain (600 + 600), drawn from the dataset's own validation /
-  test splits (disjoint from train by construction in the curation, decontaminated), plus OOD v3 (240 rows).
+- **Evaluation (decided with the user, 2026-11-20):**
+  - **In-distribution:** 100 validation + 100 test rows per domain (600 + 600), **stratified by sub-domain**
+    (round-robin over sub-domains, so they are as equal as availability allows; formal = SQL / Lean / TikZ thirds).
+    Drawn from the dataset's own validation / test splits (decontaminated, train neighbours removed in the curation).
+    Validation = subsets {0, 2}, test = subsets {1, 3} (50 rows each).
+  - **Extended version** also saved and stored: 200 + 200 per domain (validation subsets {0, 2, 4, 6}, test
+    {1, 3, 5, 7}); the main sets are its first halves.
+  - **OOD v4** (the OOD set from now on; OOD v3 is not carried over): SpecBench-style `RedHatAI/speculator_benchmarks`
+    MT-Bench, translation, summarization, qa, math_reasoning, rag (80 each, all there is) + HumanEval 100, GSM8K
+    test 100 (not repeating math_reasoning items), MATH-500 100, AIME25 30 (all), MBPP sanitized test 100,
+    LiveCodeBench v5/v6 100; ≈ 1,010 rows; Qwen3-8B answers (r0001 sampling) **capped at 1,024 tokens**.
+    MATH-500 / AIME25 / MBPP / LiveCodeBench were not in the curation's decontamination: they are checked against
+    every train row (13-gram and exact normalized match) and hitting prompts are replaced.
+  - Background (what was used before; see PROGRESS 2026-11-20): EAGLE-3 serving suite = Nemotron 50 / category +
+    HumanEval / math_reasoning / summarization 50 each, 256-token cap; DFlash offline = Nemotron 500 + 500 stored
+    rows, OOD v2 (50 each) / v3 (80 each, 240) of the same three benchmarks with 256-token answers (v3 truncates
+    72 / 80 HumanEval answers).
 - **Context:** responses capped at min(4,096, 8,192 − prompt tokens); the longest prompt in the pool is 5.4K tokens.
 - **Seeds:** selection seed 20261120; response seed 0 (as r0001).

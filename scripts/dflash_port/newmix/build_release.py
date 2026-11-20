@@ -16,16 +16,19 @@ Membership (seed 20261120):
 - train: per category the first SUBSETS x 1,000 rows of the dataset's train split by `sample_order` (the curation's
   topic round-robin order); formal interleaves SQL / Lean / TikZ so every prefix has equal thirds;
   subset k holds train rows [k*1000, (k+1)*1000), so the first 4 subsets (24K) are a subset of all 17 (102K);
-- validation part of each subset: VAL_PER_SUBSET rows; subsets 1 and 3 from the dataset's test split, all others
-  from its validation split (seeded random, formal interleaved). Evaluation uses subsets 0, 2 (validation) and
-  1, 3 (test).
+- held-out part of each subset: VAL_PER_SUBSET rows, stratified by sub-domain (seeded shuffle inside each sub-domain,
+  then round-robin over sub-domains, so every prefix is as equal as availability allows). Subsets 1, 3, 5, 7 take
+  rows from the dataset's test split, all others from its validation split, in the order 0, 2, 4, 6, 8, ..., 16.
+  Evaluation (user 2026-11-20): main = validation {0, 2} / test {1, 3} (100 per category each); extended =
+  validation {0, 2, 4, 6} / test {1, 3, 5, 7} (200 each); the main sets are the extended sets' first halves.
+  (v1 of the selection, kept as selection_v1.parquet, drew random held-out rows with test subsets {1, 3}; its
+  responses are reused by row id.)
 Responses: Qwen3-8B via `launch_vllm.py responses` (chat template, thinking off), cap min(4096, 8192 - prompt).
 """
 
 import argparse
 import hashlib
 import json
-import random
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -46,7 +49,8 @@ CATEGORIES = {"math": "math", "coding": "code", "science": "science", "general_c
 SUBSETS = 17
 TRAIN_PER_SUBSET = 1000
 VAL_PER_SUBSET = 50
-TEST_SUBSETS = (1, 3)
+TEST_SUBSETS = (1, 3, 5, 7)
+VAL_ORDER = tuple(k for k in range(SUBSETS) if k not in TEST_SUBSETS)
 SEED = 20261120
 CONTEXT, MAX_TOKENS = 8192, 4096
 DECODING = {"greedy": {"temperature": 0.0, "seed": 0},
@@ -75,6 +79,17 @@ def interleave(d, n, rng=None):
     return d.loc[out]
 
 
+def stratified(h, seed):
+    """All rows of h: seeded shuffle within each sub-domain, then round-robin over the sorted sub-domains."""
+    queues = [list(g.sample(frac=1.0, random_state=seed).index) for _, g in sorted(h.groupby("sub_domain"))]
+    out = []
+    while any(queues):
+        for q in queues:
+            if q:
+                out.append(q.pop(0))
+    return h.loc[out]
+
+
 def select(args):
     from transformers import AutoTokenizer
 
@@ -85,18 +100,16 @@ def select(args):
     for c_i, (dom, cat) in enumerate(CATEGORIES.items()):
         tr = interleave(splits["train"][splits["train"].domain == dom].sort_values("sample_order"),
                         SUBSETS * TRAIN_PER_SUBSET)
-        holds = {}
-        for s in ("validation", "test"):
-            h = splits[s][splits[s].domain == dom]
-            h = h.sample(frac=1.0, random_state=SEED + c_i)  # seeded random order
-            holds[s] = interleave(h, len(h))
-        need = {"test": len(TEST_SUBSETS) * VAL_PER_SUBSET, "validation": (SUBSETS - len(TEST_SUBSETS)) * VAL_PER_SUBSET}
-        pos = {"validation": 0, "test": 0}
+        holds = {s: stratified(splits[s][splits[s].domain == dom], SEED + c_i) for s in ("validation", "test")}
+        need = {"test": len(TEST_SUBSETS) * VAL_PER_SUBSET, "validation": len(VAL_ORDER) * VAL_PER_SUBSET}
+        held = {}
+        for src, order in (("test", TEST_SUBSETS), ("validation", VAL_ORDER)):
+            for j, k in enumerate(order):
+                held[k] = holds[src].iloc[j * VAL_PER_SUBSET:(j + 1) * VAL_PER_SUBSET]
         for k in range(SUBSETS):
             part = tr.iloc[k * TRAIN_PER_SUBSET:(k + 1) * TRAIN_PER_SUBSET]
             src = "test" if k in TEST_SUBSETS else "validation"
-            vpart = holds[src].iloc[pos[src]:pos[src] + VAL_PER_SUBSET]
-            pos[src] += VAL_PER_SUBSET
+            vpart = held[k]
             assert len(part) == TRAIN_PER_SUBSET and len(vpart) == VAL_PER_SUBSET, (cat, k)
             for membership, frame, source_split in (("train", part, "train"), ("validation", vpart, src)):
                 for r in frame.itertuples(index=False):
@@ -104,7 +117,7 @@ def select(args):
                                  "source_split": source_split, "domain": r.domain, "sub_domain": r.sub_domain,
                                  "task_type": r.task_type, "license": r.license, "source_dataset": r.source_dataset,
                                  "messages": [{"role": m["role"], "content": m["content"]} for m in r.messages]})
-        assert pos["test"] == need["test"] and pos["validation"] == need["validation"]
+        assert all(len(v) == VAL_PER_SUBSET for v in held.values()), cat
     df = pd.DataFrame(rows)
     assert df.id.is_unique
     texts = [tok.apply_chat_template(m, tokenize=False, add_generation_prompt=True, enable_thinking=False)
@@ -124,15 +137,13 @@ def select(args):
 
 def generate(args):
     out = WORK / args.release
-    sel = pd.read_parquet(out / "selection.parquet", columns=["row", "prompt_token_ids", "max_tokens"])
+    sel = pd.read_parquet(out / "selection.parquet", columns=["id", "row", "prompt_token_ids", "max_tokens"])
     i, n = map(int, args.shard.split("/"))
     sel = sel[sel.row % n == i]
     rdir = out / f"responses-{args.decoding}"
     rdir.mkdir(exist_ok=True)
-    done = set()
-    for f in rdir.glob(f"shard{i}of{n}-*.jsonl"):
-        done |= {json.loads(x)["row"] for x in f.read_text().splitlines() if x.strip()}
-    todo = sel[~sel.row.isin(done)].to_dict("records")
+    done = set(load_responses(out, args.decoding))
+    todo = sel[~sel.id.isin(done)].to_dict("records")
     print(f"shard {i}/{n}: {len(sel)} rows, {len(done)} done, {len(todo)} to go", flush=True)
     session = requests.Session()
     model = session.get(f"{args.endpoint}/models", timeout=60).json()["data"][0]["id"]
@@ -149,7 +160,7 @@ def generate(args):
                 (choice,) = body["choices"]
                 if not choice.get("token_ids"):
                     raise ValueError("no token ids")
-                return {"row": int(rec["row"]), "token_ids": choice["token_ids"],
+                return {"id": rec["id"], "row": int(rec["row"]), "token_ids": choice["token_ids"],
                         "finish_reason": choice["finish_reason"], "usage": body.get("usage")}
             except Exception:  # noqa: BLE001 -- retried, then raised
                 if attempt == 4:
@@ -162,7 +173,7 @@ def generate(args):
         part = todo[c:c + chunk]
         with ThreadPoolExecutor(args.workers) as pool:
             res = list(pool.map(one, part))
-        f = rdir / f"shard{i}of{n}-{int(time.time() * 1000)}.jsonl"
+        f = rdir / f"{args.tag}shard{i}of{n}-{int(time.time() * 1000)}.jsonl"
         tmp = f.with_suffix(".tmp")
         tmp.write_text("".join(json.dumps(x) + "\n" for x in res))
         tmp.rename(f)
@@ -170,6 +181,19 @@ def generate(args):
         k = c + len(part)
         print(f"shard {i}/{n}: {k}/{len(todo)} {el:.0f}s ETA {el / k * (len(todo) - k):.0f}s", flush=True)
     print(f"SHARD DONE {i}/{n}", flush=True)
+
+
+def load_responses(out, decoding):
+    """{row id: response} over every chunk; v1 chunks (no id) map their row number through selection_v1.parquet."""
+    v1 = out / "selection_v1.parquet"
+    v1_ids = pd.read_parquet(v1, columns=["row", "id"]).set_index("row").id.to_dict() if v1.exists() else {}
+    resp = {}
+    for f in sorted((out / f"responses-{decoding}").glob("*.jsonl")):
+        for x in f.read_text().splitlines():
+            if x.strip():
+                r = json.loads(x)
+                resp[r.get("id") or v1_ids[r["row"]]] = r
+    return resp
 
 
 def file_sha(path):
@@ -186,14 +210,8 @@ def package(args):
 
     out = WORK / args.release
     sel = pd.read_parquet(out / "selection.parquet")
-    rdir = out / f"responses-{args.decoding}"
-    resp = {}
-    for f in sorted(rdir.glob("*.jsonl")):
-        for x in f.read_text().splitlines():
-            if x.strip():
-                r = json.loads(x)
-                resp[r["row"]] = r
-    missing = set(sel.row) - set(resp)
+    resp = load_responses(out, args.decoding)
+    missing = set(sel.id) - set(resp)
     if missing:
         raise SystemExit(f"{len(missing)} rows lack responses")
     params = DECODING[args.decoding]
@@ -209,7 +227,7 @@ def package(args):
                 part = c[(c.subset_id == sid) & (c.membership == membership)]
                 recs = []
                 for r in part.itertuples(index=False):
-                    g = resp[r.row]
+                    g = resp[r.id]
                     prompt = list(map(int, r.prompt_token_ids))
                     ids_ = prompt + list(g["token_ids"])
                     assert len(ids_) <= CONTEXT
@@ -258,7 +276,7 @@ def package(args):
         (rel / cat / "data.json").write_text(json.dumps({"version": 1, "stage": "data", "manifest": manifest,
                                                           "artifacts": artifacts, "provenance": []}, indent=1))
         stats[cat] = {"examples": offset, "tokens": tokens, "supervised_tokens": sup}
-    cap = sum(r["finish_reason"] == "length" for r in resp.values())
+    cap = sum(resp[i]["finish_reason"] == "length" for i in sel.id)
     stats["_length_capped"] = cap
     (rel / "release_stats.json").write_text(json.dumps(stats, indent=1))
     print(json.dumps(stats, indent=1))
@@ -272,6 +290,7 @@ def main():
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--endpoint", default="http://127.0.0.1:8000/v1")
     ap.add_argument("--workers", type=int, default=256)
+    ap.add_argument("--tag", default="", help="chunk file prefix (e.g. v2- for the selection-v2 top-up)")
     a = ap.parse_args()
     {"select": select, "generate": generate, "package": package}[a.cmd](a)
 
