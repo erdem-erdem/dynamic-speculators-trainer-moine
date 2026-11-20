@@ -241,3 +241,8 @@
 - **NEWMIX vs Nemotron 24K (relative acceptance-rate gain over each family's base, own test sets):** NEWMIX 24K static
   +5.0 %, generator +6.2 %; Nemotron MIX24K static r32 +3.1 %, generator r32 +3.5 %; ABL24K r64 (2 ep) static +3.2 %,
   generator +3.5 %. NEWMIX base τ is lower (5.86 vs 7.25): more headroom.
+- **102K runs training** (static since 17:32, generator since 17:43). Reading controls queued
+  (`scripts/dflash_port/newmix/queue_controls.sh`, log `/workspace/yusuf/runs/newmix/controls.log`): starts when both
+  lanes are done, runs GENDIAG `controls.py` (own / swap same-domain / swap cross-domain / mean condition / average
+  LoRA …) on the 24K (GPU 0) and 102K (GPU 1) generators' validation rows; kept off the GPUs during training to avoid
+  host-RAM contention.
