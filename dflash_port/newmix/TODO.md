@@ -9,7 +9,7 @@
 - [x] 24K store filled (+ OOD v4); online ≡ offline difference explained (batch-dependent bf16; store consistent)
 - [ ] 24K store push — public (user), resumed
 - [x] 100K store filled + checked; [ ] public push queued after 24K → record SHA
-- [ ] RUNLOG / `dflash_port/PROGRESS.md` / EXPERIMENT_MATRIX pointers
+- [x] RUNLOG / `dflash_port/PROGRESS.md` / EXPERIMENT_MATRIX pointers
 
 ## Phase 2 — evaluation readiness and training prep (PLAN "Phase 2")
 - [x] `compare_arms.py` / `summarize_runs.py`: any category set
