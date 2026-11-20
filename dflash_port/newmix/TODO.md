@@ -6,8 +6,8 @@
 - [ ] 100K store public push (queued after 24K) → record SHA
 
 ## Phase 3 — user mandate 2026-11-20 (user away)
-- [ ] GPU 0: 24K static r64 → eval / test / OOD v4 → HF push
-- [ ] GPU 1: 24K generator r64 → eval / test / OOD v4 → HF push
+- [ ] GPU 0: 24K static r64 → eval / test / OOD v4 → HF push — training (15:09)
+- [ ] GPU 1: 24K generator r64 → eval / test / OOD v4 → HF push — training (15:09)
 - [ ] 24K results report (`reporting/dflash/NEWMIX.md` §24K), commit
 - [ ] GPU 0: 100K static r64 → evals → HF push
 - [ ] GPU 1: 100K generator r64 → evals → HF push

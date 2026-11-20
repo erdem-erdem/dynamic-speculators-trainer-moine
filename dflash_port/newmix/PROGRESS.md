@@ -196,3 +196,15 @@
   in the 24K store; alone extraction deterministic. Store correct.
 - **100K public push queued** after the 24K push (`push_store_retry.sh`, `MAX_ATTEMPTS=40`; commit rate limit is per
   account; log `/workspace/yusuf/runs/newmix/push_store_100k_retry.log`).
+
+## Phase 3 — user mandate (4 trainings end to end), 2026-11-20
+- **User:** 4 trainings (24K and 102K × static r64 and generator r64, 3 epochs), then val / test (100 / domain) / OOD v4
+  evals, W&B for every training, models to HF, results docs, commits, and a final visual artifact (incl. NEWMIX vs
+  Nemotron 24K relative gains and per-domain analysis). User away. Logins: cached W&B / HF used; the keys pasted in
+  chat were not written anywhere.
+- **102K recipes:** `newmix/{static_kl_r64,generator_pt256_kl_r64}_100k.yaml` (17 subsets × 6, 17,000 updates,
+  validation every 500, store `activation-store-newmix100k`); matrices `newmix100k_{static,generator}_r64.yaml`.
+- **Launched 15:09** (`run_lane.sh`, logs `/workspace/yusuf/runs/newmix/lanes/lane{0,1}.log`): GPU 0 static 24K → 100K,
+  GPU 1 generator 24K → 100K. W&B project `dyn-spec-dflash-v1`, run `dflash-newmix24k-static-lora-attn-r64-3ep-kl-gseed42`
+  (5a1ae0b23f6c24e2) and the generator run. Generator parameters 448,790,720 (= MIX100K design). 24K ETA ≈ 2 h 10 min
+  (≈ 1.8 s / update static, ≈ 2.0 s generator; RSS ≈ 131–135 GiB per process).
