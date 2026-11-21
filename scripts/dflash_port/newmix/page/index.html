@@ -1,206 +1,366 @@
 <meta name="dash-one-writer">
 <style>
-  .nm { display: flex; flex-direction: column; gap: var(--cds-gap-xl); max-width: 1100px; }
-  .nm h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
-  .nm h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; text-wrap: balance; }
+  /* Layout: one centered reading column (max 1120px); centered hero and section heads; full-width figures; sticky section nav. */
+  .nm { --nm-max: 1120px; display: flex; flex-direction: column; gap: 56px; max-width: var(--nm-max); margin-inline: auto; padding-block: var(--cds-pad-lg) 64px; }
+  .nm h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.1; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+  .nm h2 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(1.45rem, 2.6vw, 1.9rem); line-height: 1.2; margin: 0; text-wrap: balance; }
   .nm h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0; }
-  .nm p { margin: 0; max-width: 72ch; line-height: 1.55; }
-  .nm-lede { color: var(--color-fg); font-size: var(--cds-font-size-body); }
+  .nm p { margin: 0; line-height: 1.6; }
+  .nm-eyebrow { font-size: var(--cds-font-size-caption); letter-spacing: .08em; text-transform: uppercase; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
   .nm-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-  .nm-section { display: flex; flex-direction: column; gap: var(--cds-gap-md); }
-  .nm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--cds-gap-md); }
-  .nm-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-xs); min-width: 0; }
-  .nm-card .nm-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2rem; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+  .nm-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--cds-gap-md); }
+  .nm-hero .nm-lede { max-width: 60ch; font-size: 1.08rem; color: var(--color-fg); }
+  .nm-hero .nm-muted { max-width: 78ch; }
+  .nm-lede b { font-variant-numeric: tabular-nums; }
+
+  .nm-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--cds-gap-md); width: 100%; }
+  .nm-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: calc(var(--cds-radius) * 1.5); padding: var(--cds-pad-lg); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; min-width: 0; }
+  .nm-card .nm-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 2.4rem; font-variant-numeric: tabular-nums; line-height: 1.05; }
   .nm-card .nm-ci { font-variant-numeric: tabular-nums; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
-  .nm-explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--cds-gap-md); border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-sm); }
-  .nm-explain div { min-width: 0; }
-  .nm-explain b { display: block; font-size: var(--cds-font-size-caption); letter-spacing: .04em; text-transform: uppercase; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); margin-bottom: 2px; }
-  .nm-explain span { line-height: 1.5; }
+  .nm-card.nm-lead { border-color: color-mix(in srgb, var(--nm-c3) 55%, var(--color-border-line)); background: color-mix(in srgb, var(--nm-c3) 7%, var(--color-panel)); }
+
+  .nm-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+  .nm-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--color-border-line); background: var(--color-panel); font-size: var(--cds-font-size-caption); white-space: nowrap; }
+  .nm-chip i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .nm-chip i.nm-hollow { background: transparent; border: 2px solid var(--color-fg-muted); width: 8px; height: 8px; }
+
+  .nm-nav { position: sticky; top: 0; z-index: 4; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 8px; margin-inline: auto; background: color-mix(in srgb, var(--color-bg) 88%, transparent); backdrop-filter: blur(6px); border: 1px solid var(--color-border-line); border-radius: 999px; }
+  .nm-nav a { color: var(--color-fg-muted); text-decoration: none; font-size: var(--cds-font-size-caption); padding: 5px 12px; border-radius: 999px; white-space: nowrap; }
+  .nm-nav a:hover { color: var(--color-fg); background: var(--color-panel); }
+  .nm-nav a.nm-on { color: var(--color-fg); background: var(--color-panel); box-shadow: inset 0 0 0 1px var(--color-border-line); }
+  .nm-nav a:focus-visible { outline: 2px solid var(--nm-c0); outline-offset: 1px; }
+
+  .nm-section { display: flex; flex-direction: column; gap: var(--cds-gap-lg); scroll-margin-top: 64px; }
+  .nm-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
+  .nm-head p { max-width: 64ch; color: var(--color-fg-muted); }
+  .nm-figure { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: calc(var(--cds-radius) * 1.5); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-md); min-width: 0; }
+  .nm-figure > h3 { text-align: center; }
+  .nm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--cds-gap-lg); }
+  .nm-two > div { min-width: 0; }
+
+  .nm-explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--cds-gap-md); }
+  .nm-explain > div { min-width: 0; padding: 12px 14px; border-radius: var(--cds-radius); background: color-mix(in srgb, var(--color-panel) 60%, var(--color-bg)); border: 1px solid var(--color-border-line); }
+  .nm-explain b { display: block; font-size: var(--cds-font-size-caption); letter-spacing: .06em; text-transform: uppercase; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); margin-bottom: 4px; }
+  .nm-explain span { line-height: 1.55; font-size: var(--cds-font-size-caption); }
+  .nm-explain .nm-means { background: color-mix(in srgb, var(--nm-c0) 8%, var(--color-panel)); border-color: color-mix(in srgb, var(--nm-c0) 30%, var(--color-border-line)); }
+
   .nm-chart { position: relative; min-height: 220px; width: 100%; }
   .nm-chart svg { display: block; width: 100%; overflow: visible; }
   .nm-chart text { fill: var(--cds-text-secondary); font-size: 11px; font-family: var(--font-anthropic-sans); }
   .nm-chart .nm-val { fill: var(--color-fg); font-variant-numeric: tabular-nums; }
+  .nm-chart .nm-grp { fill: var(--color-fg); font-weight: 600; font-size: 12px; }
   .nm-chart .domain, .nm-chart .tick line { stroke: var(--cds-chart-axis); }
   .nm-chart .nm-grid line { stroke: var(--cds-chart-grid); }
   .nm-chart .nm-zero { stroke: var(--cds-chart-reference); stroke-width: 1; }
-  .nm-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; z-index: 5; font-variant-numeric: tabular-nums; }
-  .nm-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
-  .nm-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  .nm-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 9px; font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; z-index: 5; font-variant-numeric: tabular-nums; }
+  .nm-tip div:first-child { font-weight: 600; }
+
+  .nm-heat { border-collapse: separate; border-spacing: 3px; width: 100%; font-variant-numeric: tabular-nums; font-size: var(--cds-font-size-caption); }
+  .nm-heat th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); padding: 4px 6px; text-align: center; white-space: nowrap; }
+  .nm-heat th.nm-rowh { text-align: right; padding-right: 10px; }
+  .nm-heat td { text-align: center; padding: 8px 6px; border-radius: 6px; white-space: nowrap; min-width: 64px; }
+  .nm-heat td.nm-basecell { color: var(--color-fg-muted); background: transparent; border: 1px dashed var(--color-border-line); }
+
   .nm-scroll { overflow-x: auto; }
-  .nm table { border-collapse: collapse; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; min-width: 100%; }
-  .nm th, .nm td { padding: 5px 10px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
-  .nm th:first-child, .nm td:first-child, .nm th.l, .nm td.l { text-align: left; }
-  .nm th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
-  .nm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-lg); }
-  .nm-two > div { min-width: 0; display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
-  .nm details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
-  .nm details p { margin-top: var(--cds-gap-sm); }
-  .nm-pos { color: var(--color-ok); } .nm-neg { color: var(--color-bad); }
+  .nm table.nm-t { border-collapse: collapse; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; min-width: 100%; }
+  .nm-t th, .nm-t td { padding: 7px 12px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+  .nm-t th:first-child, .nm-t td:first-child, .nm-t th.l, .nm-t td.l { text-align: left; }
+  .nm-t th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); background: var(--color-panel); }
+  .nm-t tbody tr:hover td { background: color-mix(in srgb, var(--color-fg) 4%, transparent); }
+  .nm details.nm-more summary { cursor: pointer; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); text-align: center; list-style: none; }
+  .nm details.nm-more summary::-webkit-details-marker { display: none; }
+  .nm details.nm-more summary::after { content: ' ▾'; }
+  .nm details.nm-more[open] summary::after { content: ' ▴'; }
+  .nm details.nm-more[open] summary { margin-bottom: var(--cds-gap-md); }
+  .nm details.nm-notes { border-top: 1px solid var(--color-border-line); padding-top: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .nm details.nm-notes summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); text-align: center; }
+  .nm details.nm-notes p { max-width: 80ch; margin: var(--cds-gap-sm) auto 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  @media (max-width: 520px) { .nm { gap: 40px; } .nm-nav { border-radius: var(--cds-radius); } .nm-two { grid-template-columns: 1fr; } }
 </style>
 
 <div class="nm">
-  <header class="nm-section" id="top">
+  <header class="nm-hero" id="top">
+    <span class="nm-eyebrow">Qwen3-8B · DFlash drafter · new 6-domain data</span>
     <h1>NEWMIX Drafter Results</h1>
-    <p class="nm-lede" id="takeaway">On the new 6-domain dataset the generator beats the rank-matched static LoRA in distribution, and the gap grows with data: <b data-draw="tk-gs24" data-source="pairs" data-field="d_tau" data-where="comparison=24K generator − static&amp;split=test&amp;scope=all">—</b> τ on test after 24K rows, <b data-draw="tk-gs102" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=test&amp;scope=all">—</b> after 102K. The static LoRA barely improves with 4× more data; the generator keeps learning. Out of distribution the two arms tie (<b data-draw="tk-gs102-ood" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=OOD&amp;scope=all">—</b> at 102K).</p>
-    <p class="nm-muted">Qwen3-8B target, z-lab DFlash drafter (block 16). τ is the average accepted length per 16-token draft block, counting the verifier's bonus token; acceptance rate is (τ − 1) / 15. "All" is the mean over the six domains (for OOD v4, over its 12 benchmarks). Intervals are 95 % paired bootstrap intervals over rows, stratified by domain. One seed per arm. All four runs are complete (2026-11-21).</p>
+    <p class="nm-lede" id="takeaway">The generator beats the static LoRA of the same rank, and the gap grows with data: <b data-draw="tk-gs24" data-source="pairs" data-field="d_tau" data-where="comparison=24K generator − static&amp;split=test&amp;scope=all">—</b> τ on test after 24K rows, <b data-draw="tk-gs102" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=test&amp;scope=all">—</b> after 102K. The static LoRA barely improves with 4× more data. Out of distribution the two arms tie (<b data-draw="tk-gs102-ood" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=OOD&amp;scope=all">—</b> at 102K).</p>
+    <p class="nm-muted">τ is the average number of tokens accepted per 16-token draft block, counting the verifier's bonus token; acceptance rate is (τ − 1) / 15. "All" is the mean over the six domains (OOD v4: over its 12 benchmarks). Intervals are 95 % paired bootstrap intervals over rows, stratified by domain. One seed per arm; all four runs complete (2026-11-21).</p>
   </header>
 
-  <section class="nm-section" id="key">
+  <section class="nm-section" id="key" aria-label="Headline figures">
     <div class="nm-cards">
-      <div class="nm-card" id="card-gs102">
-        <span class="nm-muted">Generator − static, 102K, test</span>
+      <div class="nm-card nm-lead" id="card-gs102">
+        <span class="nm-eyebrow">Generator − static · 102K · test</span>
         <span class="nm-big" data-draw="card-gs102" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=test&amp;scope=all">—</span>
         <span class="nm-ci" data-draw="card-gs102-ci">—</span>
         <span class="nm-muted">τ difference on the same 600 rows</span>
       </div>
       <div class="nm-card" id="card-gs">
-        <span class="nm-muted">Generator − static, 24K, test</span>
+        <span class="nm-eyebrow">Generator − static · 24K · test</span>
         <span class="nm-big" data-draw="card-gs" data-source="pairs" data-field="d_tau" data-where="comparison=24K generator − static&amp;split=test&amp;scope=all">—</span>
         <span class="nm-ci" data-draw="card-gs-ci">—</span>
         <span class="nm-muted">τ difference on the same 600 rows</span>
       </div>
       <div class="nm-card" id="card-g102">
-        <span class="nm-muted">102K generator vs base, test</span>
+        <span class="nm-eyebrow">Best arm vs base · test</span>
         <span class="nm-big" data-draw="card-g102" data-source="summary" data-field="d_tau" data-where="eval_sets=NEWMIX&amp;arm=102K generator r64&amp;split=test">—</span>
         <span class="nm-ci" data-draw="card-g102-rel">—</span>
-        <span class="nm-muted">best arm; gain in τ over the unadapted drafter</span>
+        <span class="nm-muted">102K generator, gain in τ over the unadapted drafter</span>
       </div>
       <div class="nm-card" id="card-ood">
-        <span class="nm-muted">Generator − static, 102K, OOD v4</span>
+        <span class="nm-eyebrow">Generator − static · 102K · OOD v4</span>
         <span class="nm-big" data-draw="card-ood" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=OOD&amp;scope=all">—</span>
         <span class="nm-ci" data-draw="card-ood-ci">—</span>
         <span class="nm-muted">1,010 rows from 12 public benchmarks</span>
       </div>
     </div>
+    <div class="nm-key" id="arm-key" aria-label="Colour key">
+      <span class="nm-chip"><i class="nm-hollow"></i>base drafter</span>
+      <span class="nm-chip"><i style="background: var(--nm-c0)"></i>24K static r64</span>
+      <span class="nm-chip"><i style="background: var(--nm-c1)"></i>24K generator r64</span>
+      <span class="nm-chip"><i style="background: var(--nm-c2)"></i>102K static r64</span>
+      <span class="nm-chip"><i style="background: var(--nm-c3)"></i>102K generator r64</span>
+      <span class="nm-chip"><i style="background: var(--cds-chart-muted)"></i>Nemotron-trained checkpoint</span>
+    </div>
+  </section>
+
+  <nav class="nm-nav" id="nav" aria-label="Sections">
+    <a href="#overview">Overview</a>
+    <a href="#vs-base">vs base</a>
+    <a href="#vs-nemotron">vs Nemotron</a>
+    <a href="#domains">Domains</a>
+    <a href="#subdomains">Sub-domains</a>
+    <a href="#ood">OOD</a>
+    <a href="#controls">Controls</a>
+    <a href="#training">Training</a>
+    <a href="#data">Data</a>
+  </nav>
+
+  <section class="nm-section" id="overview">
+    <div class="nm-head">
+      <span class="nm-eyebrow">Overview</span>
+      <h2>How far each arm moves from the base drafter</h2>
+      <p>Each line starts at the base drafter's τ and ends at the trained arm's τ, on the same rows.</p>
+    </div>
+    <div class="nm-figure">
+      <div class="nm-chart" data-draw="ladder" data-source="summary"></div>
+    </div>
+    <div class="nm-explain">
+      <div><b>What it tests</b><span>Where every arm ends up on each evaluation set, in τ.</span></div>
+      <div><b>How</b><span>Validation and test are 600 held-out rows each (100 per domain); OOD v4 is 1,010 rows from 12 public benchmarks. The hollow dot is the unadapted drafter.</span></div>
+      <div class="nm-means"><b>What it means</b><span>All four arms improve on every set. In distribution the 102K generator travels clearly furthest; out of distribution the four arms end close together.</span></div>
+    </div>
   </section>
 
   <section class="nm-section" id="vs-base">
-    <h2>Every arm against the base drafter</h2>
-    <div class="nm-two">
-      <div><h3>NEWMIX test (600 rows)</h3><div class="nm-chart" data-draw="vsbase-test" data-source="summary"></div></div>
-      <div><h3>OOD v4 (1,010 rows)</h3><div class="nm-chart" data-draw="vsbase-ood" data-source="summary"></div></div>
+    <div class="nm-head">
+      <span class="nm-eyebrow">Gain over base</span>
+      <h2>Every arm against the base drafter</h2>
+      <p>Bars are the τ gain over the unadapted drafter on exactly the same rows, with 95 % intervals. Grey bars are checkpoints trained on Nemotron data, evaluated on these rows.</p>
     </div>
-    <div class="nm-legend"><span><i style="background: var(--nm-c0)"></i>NEWMIX 24K static</span><span><i style="background: var(--nm-c1)"></i>NEWMIX 24K generator</span><span><i style="background: var(--nm-c2)"></i>NEWMIX 102K static</span><span><i style="background: var(--nm-c3)"></i>NEWMIX 102K generator</span><span><i style="background: var(--cds-chart-muted)"></i>trained on Nemotron, evaluated on these rows</span></div>
+    <div class="nm-two">
+      <div class="nm-figure"><h3>NEWMIX test · 600 rows</h3><div class="nm-chart" data-draw="vsbase-test" data-source="summary"></div></div>
+      <div class="nm-figure"><h3>OOD v4 · 1,010 rows</h3><div class="nm-chart" data-draw="vsbase-ood" data-source="summary"></div></div>
+    </div>
     <div class="nm-explain">
       <div><b>What it tests</b><span>How much each adapted drafter improves on the unadapted drafter, on held-out rows of the new dataset and on outside benchmarks.</span></div>
-      <div><b>How</b><span>Bars are the τ difference to the base drafter on exactly the same rows; whiskers are 95 % intervals. Grey bars are the earlier checkpoints trained on Nemotron data, loaded and evaluated on the new rows with their architecture checked against the original run.</span></div>
-      <div><b>What it means</b><span>Training on the new data helps more than the Nemotron-trained adapters on the new domains. The 102K generator is the best arm by a clear margin in distribution; the 102K static is only slightly better than the 24K static. On OOD v4 all NEWMIX arms land close together, with the 102K arms marginally ahead.</span></div>
+      <div><b>How</b><span>Paired differences on the same rows. The Nemotron checkpoints are loaded with their architecture checked against the original run.</span></div>
+      <div class="nm-means"><b>What it means</b><span>Training on the new data helps more than the Nemotron-trained adapters on the new domains. The 102K generator is the best arm by a clear margin in distribution; the 102K static is only slightly better than the 24K static. On OOD v4 all NEWMIX arms land close together.</span></div>
     </div>
   </section>
 
   <section class="nm-section" id="vs-nemotron">
-    <h2>Is the new data easier to teach? Relative gains against Nemotron</h2>
-    <div class="nm-chart" data-draw="relgain" data-source="summary"></div>
-    <div class="nm-legend"><span><i style="background: var(--nm-c0)"></i>static LoRA</span><span><i style="background: var(--nm-c1)"></i>generator</span></div>
-    <div class="nm-scroll"><table data-source="summary" id="relgain-table"><thead><tr><th class="l">Run</th><th class="l">Evaluated on</th><th>base τ</th><th>run τ</th><th>Δτ</th><th>acceptance rate gain</th></tr></thead><tbody data-draw="relgain-table"></tbody></table></div>
+    <div class="nm-head">
+      <span class="nm-eyebrow">New data vs Nemotron data</span>
+      <h2>Is the new data easier to teach?</h2>
+      <p>Relative increase in acceptance rate over each family's own base drafter, each run on its own test set.</p>
+    </div>
+    <div class="nm-figure">
+      <div class="nm-chart" data-draw="relgain" data-source="summary"></div>
+      <div class="nm-key"><span class="nm-chip"><i style="background: var(--nm-c0)"></i>NEWMIX static</span><span class="nm-chip"><i style="background: var(--nm-c1)"></i>NEWMIX generator</span><span class="nm-chip"><i style="background: var(--cds-chart-muted)"></i>Nemotron static</span><span class="nm-chip"><i style="background: var(--cds-text-secondary)"></i>Nemotron generator</span></div>
+      <details class="nm-more" id="relgain-more"><summary>Numbers behind the dots</summary>
+        <div class="nm-scroll"><table class="nm-t" data-source="summary" id="relgain-table"><thead><tr><th class="l">Run</th><th class="l">Evaluated on</th><th>base τ</th><th>run τ</th><th>Δτ</th><th>acceptance rate gain</th></tr></thead><tbody data-draw="relgain-table"></tbody></table></div>
+      </details>
+    </div>
     <div class="nm-explain">
-      <div><b>What it tests</b><span>Whether a drafter learns more from 24K rows of the new data than from 24K rows of Nemotron data, measured relative to where each starts.</span></div>
-      <div><b>How</b><span>Each run is compared with the base drafter on its own test set: NEWMIX runs on the NEWMIX test (100 rows per domain), Nemotron runs on the Nemotron test (500 rows). The bar is the relative increase in acceptance rate, (rate − base rate) / base rate. The table gives the absolute numbers behind it.</span></div>
-      <div><b>What it means</b><span>At 24K the new data gives about 1.6× (static) and 1.8× (generator) the relative gain of Nemotron 24K runs, and at ~100K the NEWMIX generator reaches +8.5 % against +4.5–4.7 % for Nemotron 100K. Part of this is headroom: the base drafter starts lower on the new data (τ 5.86 vs 7.25). Absolute Δτ is also larger on the new data, so it is not only a ratio effect; but with one target and two different test sets, “easier data” and “more headroom” cannot be fully separated.</span></div>
+      <div><b>What it tests</b><span>Whether a drafter learns more from rows of the new data than from the same number of Nemotron rows, relative to where each starts.</span></div>
+      <div><b>How</b><span>NEWMIX runs on the NEWMIX test (100 rows per domain), Nemotron runs on the Nemotron test (500 rows). Value = (rate − base rate) / base rate.</span></div>
+      <div class="nm-means"><b>What it means</b><span>At 24K the new data gives about 1.6× (static) and 1.8× (generator) the relative gain of Nemotron 24K runs; at ~100K the NEWMIX generator reaches +8.5 % against +4.5–4.7 %. Part of this is headroom: the base drafter starts lower on the new data (τ 5.86 vs 7.25). Absolute Δτ is larger too, but with two different test sets “easier data” and “more headroom” cannot be fully separated.</span></div>
     </div>
   </section>
 
   <section class="nm-section" id="domains">
-    <h2>Per domain: where the gains come from</h2>
-    <div class="nm-two">
-      <div><h3>Gain over base by domain (test)</h3><div class="nm-chart" data-draw="dom-gain" data-source="domains"></div></div>
-      <div><h3>Generator − static by domain (test and validation)</h3><div class="nm-chart" data-draw="dom-gs" data-source="pairs"></div></div>
+    <div class="nm-head">
+      <span class="nm-eyebrow">Per domain</span>
+      <h2>Where the gains come from</h2>
+      <p>Gain over base per domain on the test rows, and the generator's lead over the static LoRA per domain.</p>
     </div>
-    <div class="nm-scroll"><table data-source="domains" id="dom-table"><thead><tr><th class="l">Domain</th><th>base τ</th><th>base accept. rate</th><th>24K static Δτ</th><th>24K generator Δτ</th><th>102K static Δτ</th><th>102K generator Δτ</th><th>Nemotron ABL24K r64 Δτ</th></tr></thead><tbody data-draw="dom-table"></tbody></table></div>
+    <div class="nm-figure">
+      <h3>Δτ over base by domain · test · darker = larger gain</h3>
+      <div class="nm-chart nm-scroll" data-draw="dom-gain" data-source="domains"></div>
+    </div>
+    <div class="nm-figure">
+      <h3>Generator − static by domain · ● test ○ validation</h3>
+      <div class="nm-chart" data-draw="dom-gs" data-source="pairs"></div>
+      <details class="nm-more" id="dom-more"><summary>Per-domain table</summary>
+        <div class="nm-scroll"><table class="nm-t" data-source="domains" id="dom-table"><thead><tr><th class="l">Domain</th><th>base τ</th><th>base accept. rate</th><th>24K static Δτ</th><th>24K generator Δτ</th><th>102K static Δτ</th><th>102K generator Δτ</th><th>Nemotron ABL24K r64 Δτ</th></tr></thead><tbody data-draw="dom-table"></tbody></table></div>
+      </details>
+    </div>
     <div class="nm-explain">
       <div><b>What it tests</b><span>Which of the six domains the drafter improves on, and where the generator's per-prompt LoRA adds something over one shared LoRA.</span></div>
-      <div><b>How</b><span>Left: τ gain over base per domain on the test rows (100 per domain). Right: the paired generator − static difference per domain on test and validation, with 95 % intervals; two independent row sets agreeing makes a result more credible.</span></div>
-      <div><b>What it means</b><span>Formal (SQL, Lean, TikZ) gains the most, and it is also where most of the generator's advantage sits (102K: about +0.46 on both test and validation), followed by code. Chat and role-play start lowest and gain least: their answers are open-ended and harder to predict. Science and chat show no generator advantage at either size; at 102K math and role-play gain a little.</span></div>
+      <div><b>How</b><span>Test rows, 100 per domain. The lower chart is the paired generator − static difference with 95 % intervals on test and validation; two independent row sets agreeing makes a result more credible.</span></div>
+      <div class="nm-means"><b>What it means</b><span>Formal (SQL, Lean, TikZ) gains the most and holds most of the generator's lead (about +0.46 at 102K), followed by code. Chat and role-play start lowest and gain least. Science and chat show no generator advantage at either size.</span></div>
     </div>
   </section>
 
   <section class="nm-section" id="subdomains">
-    <h2>Per sub-domain and formal task type</h2>
-    <div class="nm-scroll"><table data-source="subdomains" id="sub-table"><thead><tr><th class="l">Domain</th><th class="l">Sub-domain</th><th>rows</th><th>base τ</th><th>24K static Δτ</th><th>24K generator Δτ</th><th>102K static Δτ</th><th>102K generator Δτ</th></tr></thead><tbody data-draw="sub-table"></tbody></table></div>
-    <h3>Formal task types (test, base τ and τ after training)</h3>
-    <div class="nm-chart" data-draw="tasks" data-source="tasks"></div>
+    <div class="nm-head">
+      <span class="nm-eyebrow">Finer grain</span>
+      <h2>Sub-domains and formal task types</h2>
+      <p>Groups hold only 6–17 rows, so single cells are noisy: read the pattern, not one number.</p>
+    </div>
+    <div class="nm-figure">
+      <h3>Formal task types · τ on test · colour = gain over base</h3>
+      <div class="nm-chart nm-scroll" data-draw="tasks" data-source="tasks"></div>
+    </div>
+    <div class="nm-figure">
+      <details class="nm-more" id="sub-more"><summary>All sub-domains (test)</summary>
+        <div class="nm-scroll"><table class="nm-t" data-source="subdomains" id="sub-table"><thead><tr><th class="l">Domain</th><th class="l">Sub-domain</th><th>rows</th><th>base τ</th><th>24K static Δτ</th><th>24K generator Δτ</th><th>102K static Δτ</th><th>102K generator Δτ</th></tr></thead><tbody data-draw="sub-table"></tbody></table></div>
+      </details>
+    </div>
     <div class="nm-explain">
       <div><b>What it tests</b><span>Whether gains are spread across a domain or concentrated in a few kinds of prompt.</span></div>
-      <div><b>How</b><span>Test rows grouped by the dataset's sub-domain and by formal task type (write / explain / fix SQL, prove / formalize Lean, draw / modify TikZ, …). Groups hold only 6–17 rows, so single numbers are noisy; read the pattern, not one cell.</span></div>
-      <div><b>What it means</b><span>Code-shaped formal outputs (SQL and TikZ code, Lean proofs) are where a drafter gains most from adaptation, because their wording is regular once the format is learned.</span></div>
+      <div><b>How</b><span>Test rows grouped by the dataset's sub-domain and by formal task type (write / explain / fix SQL, prove / formalize Lean, draw / modify TikZ, …).</span></div>
+      <div class="nm-means"><b>What it means</b><span>Code-shaped formal outputs (SQL, TikZ, Lean proofs) gain most from adaptation, because their wording is regular once the format is learned.</span></div>
     </div>
   </section>
 
   <section class="nm-section" id="ood">
-    <h2>OOD v4: each benchmark</h2>
-    <div class="nm-chart" data-draw="ood" data-source="ood"></div>
-    <div class="nm-legend"><span><i style="background: var(--nm-c0)"></i>24K static</span><span><i style="background: var(--nm-c1)"></i>24K generator</span><span><i style="background: var(--nm-c2)"></i>102K static</span><span><i style="background: var(--nm-c3)"></i>102K generator</span></div>
+    <div class="nm-head">
+      <span class="nm-eyebrow">Out of distribution</span>
+      <h2>OOD v4, benchmark by benchmark</h2>
+      <p>Gain in τ over base per benchmark. Hover a cell for its interval.</p>
+    </div>
+    <div class="nm-figure">
+      <div class="nm-chart nm-scroll" data-draw="ood" data-source="ood"></div>
+    </div>
     <div class="nm-explain">
-      <div><b>What it tests</b><span>Whether the adaptation transfers to prompts that are not from the training distribution.</span></div>
-      <div><b>How</b><span>Gain in τ over base per benchmark: MT-Bench, translation, summarization, QA, math reasoning and RAG (80 each), HumanEval, GSM8K, MATH-500, MBPP and LiveCodeBench (100 each), AIME 2025 (30). Answers are capped at 1,024 tokens; AIME and MATH-500 answers are mostly cut there. MATH-500 problems were checked against the training data and near-copies replaced.</span></div>
-      <div><b>What it means</b><span>All arms improve every benchmark. The generator's in-distribution advantage does not carry over: generator − static is −0.019 at 24K and +0.020 at 102K, a tie in practice. More data helps both arms a little out of distribution.</span></div>
+      <div><b>What it tests</b><span>Whether the adaptation transfers to prompts outside the training distribution.</span></div>
+      <div><b>How</b><span>MT-Bench, translation, summarization, QA, math reasoning and RAG (80 each), HumanEval, GSM8K, MATH-500, MBPP and LiveCodeBench (100 each), AIME 2025 (30). Answers capped at 1,024 tokens; MATH-500 checked against the training data and near-copies replaced.</span></div>
+      <div class="nm-means"><b>What it means</b><span>All arms improve every benchmark. The generator's in-distribution lead does not carry over: generator − static is −0.019 at 24K and +0.020 at 102K, a tie in practice.</span></div>
     </div>
   </section>
 
   <section class="nm-section" id="controls">
-    <h2>Does the generator read the prompt? Reading controls</h2>
-    <div class="nm-chart" data-draw="controls" data-source="controls"></div>
-    <div class="nm-legend"><span><i style="background: var(--nm-c1)"></i>24K generator</span><span><i style="background: var(--nm-c3)"></i>102K generator</span></div>
-    <div class="nm-scroll"><table data-source="controls" id="controls-table"><thead><tr><th class="l">What replaces the row's own LoRA</th><th>24K Δτ</th><th>24K 95 % CI</th><th>102K Δτ</th><th>102K 95 % CI</th></tr></thead><tbody data-draw="controls-table"></tbody></table></div>
+    <div class="nm-head">
+      <span class="nm-eyebrow">Mechanism</span>
+      <h2>Does the generator read the prompt?</h2>
+      <p>Each validation row is evaluated with its own generated LoRA and with substitutes. Near zero means the substitute is as good as the row's own LoRA.</p>
+    </div>
+    <div class="nm-figure">
+      <div class="nm-chart" data-draw="controls" data-source="controls"></div>
+      <div class="nm-key"><span class="nm-chip"><i style="background: var(--nm-c1)"></i>24K generator</span><span class="nm-chip"><i style="background: var(--nm-c3)"></i>102K generator</span></div>
+      <details class="nm-more" id="controls-more"><summary>All controls</summary>
+        <div class="nm-scroll"><table class="nm-t" data-source="controls" id="controls-table"><thead><tr><th class="l">What replaces the row's own LoRA</th><th>24K Δτ</th><th>24K 95 % CI</th><th>102K Δτ</th><th>102K 95 % CI</th></tr></thead><tbody data-draw="controls-table"></tbody></table></div>
+      </details>
+    </div>
     <div class="nm-explain">
       <div><b>What it tests</b><span>Whether the generator's gain comes from reading each prompt, from recognising its domain, or from a better single adapter.</span></div>
-      <div><b>How</b><span>On the 600 validation rows, each row is evaluated with its own generated LoRA and with substitutes: a LoRA generated for another row of the same or of another domain, the mean update of the row's domain, the mean update over all rows, and the prompt-free part. Bars are the τ change against the own LoRA (95 % paired intervals); near zero means the substitute is as good.</span></div>
-      <div><b>What it means</b><span>At 24K the generator is essentially a domain router: its domain-mean update is as good as its own (−0.001). At 102K a small per-prompt part appears (domain mean −0.016, same-domain donor −0.049). The lead over the static LoRA splits roughly into a better single update (≈ 0.03, the average of the generated updates is higher-rank than one rank-64 LoRA), domain routing (≈ 0.03 at 24K, ≈ 0.08 at 102K) and a per-prompt part (≈ 0 at 24K, ≈ 0.02 at 102K).</span></div>
+      <div><b>How</b><span>600 validation rows. Substitutes: a LoRA generated for another row of the same or another domain, the mean update of the row's domain, the mean update over all rows, the prompt-free part. Δτ against the own LoRA, 95 % paired intervals.</span></div>
+      <div class="nm-means"><b>What it means</b><span>At 24K the generator is essentially a domain router (domain mean −0.001). At 102K a small per-prompt part appears (domain mean −0.016, same-domain donor −0.049). The lead over static splits roughly into a better single update (≈ 0.03), domain routing (≈ 0.03 at 24K, ≈ 0.08 at 102K) and a per-prompt part (≈ 0 at 24K, ≈ 0.02 at 102K).</span></div>
     </div>
   </section>
 
   <section class="nm-section" id="training">
-    <h2>Training: validation during training and loss</h2>
-    <div class="nm-two">
-      <div><h3>Validation τ gain over the start (% of initial τ)</h3><div class="nm-chart" data-draw="curves" data-source="curves"></div></div>
-      <div><h3>Training loss (KL + D-PACE, 25-update moving average)</h3><div class="nm-chart" data-draw="loss" data-source="loss"></div></div>
+    <div class="nm-head">
+      <span class="nm-eyebrow">Training</span>
+      <h2>Learning curves</h2>
+      <p>Validation τ during training, as % gain over each run's own start, against the fraction of training done; and the training loss from W&amp;B.</p>
     </div>
-    <div class="nm-legend" data-draw="curve-legend"></div>
+    <div class="nm-two">
+      <div class="nm-figure"><h3>Validation τ gain over the start</h3><div class="nm-chart" data-draw="curves" data-source="curves"></div></div>
+      <div class="nm-figure"><h3>Training loss · 25-update moving average</h3><div class="nm-chart" data-draw="loss" data-source="loss"></div></div>
+    </div>
+    <div class="nm-key" data-draw="curve-legend" data-source="curves"></div>
     <div class="nm-explain">
       <div><b>What it tests</b><span>How fast each run learns, and whether the new data is learned faster than Nemotron data at the same size.</span></div>
-      <div><b>How</b><span>Left: τ on the run's own validation rows at each checkpoint, as % gain over its own first evaluation, plotted against the fraction of training done so runs of different length line up. Right: the training loss logged to W&amp;B.</span></div>
-      <div><b>What it means</b><span>The new-data runs climb higher and keep improving to the end, while the Nemotron 24K runs flatten after about a third of training. The 102K generator separates from the 102K static early and keeps the lead; the 102K static ends barely above the 24K runs. The loss barely moves for any run: it is dominated by hard, unpredictable tokens, so validation τ is the signal to read.</span></div>
+      <div><b>How</b><span>Runs of different length line up on the fraction of training done. Dashed lines are Nemotron runs on their own validation rows.</span></div>
+      <div class="nm-means"><b>What it means</b><span>The new-data runs climb higher and keep improving to the end; the Nemotron 24K runs flatten after about a third. The 102K generator separates from the 102K static early and keeps the lead. The loss barely moves for any run, so validation τ is the signal to read.</span></div>
     </div>
   </section>
 
   <section class="nm-section" id="data">
-    <h2>The training data</h2>
-    <div class="nm-scroll"><table data-source="data_pools" id="data-table"><thead><tr><th class="l">Pool</th><th class="l">Domain</th><th>rows</th><th>tokens</th><th>median prompt</th><th>median answer</th><th>p90 answer</th><th>answers at 4,096 cap</th><th>sub-domains</th></tr></thead><tbody data-draw="data-table"></tbody></table></div>
-    <h3>Answer length per domain (102K pool, share of rows)</h3>
-    <div class="nm-chart" data-draw="hist" data-source="answer_hist"></div>
+    <div class="nm-head">
+      <span class="nm-eyebrow">Data</span>
+      <h2>What the drafters were trained on</h2>
+      <p>Equal rows per domain, but very different amounts of text per row.</p>
+    </div>
+    <div class="nm-figure">
+      <h3>Answer length per domain · 102K pool · share of rows</h3>
+      <div class="nm-chart" data-draw="hist" data-source="answer_hist"></div>
+      <details class="nm-more" id="data-more"><summary>Pool statistics per domain</summary>
+        <div class="nm-scroll"><table class="nm-t" data-source="data_pools" id="data-table"><thead><tr><th class="l">Pool</th><th class="l">Domain</th><th>rows</th><th>tokens</th><th>median prompt</th><th>median answer</th><th>p90 answer</th><th>answers at 4,096 cap</th><th>sub-domains</th></tr></thead><tbody data-draw="data-table"></tbody></table></div>
+      </details>
+    </div>
     <div class="nm-explain">
-      <div><b>What it tests</b><span>What the drafter was trained on: equal rows per domain, but very different amounts of text.</span></div>
-      <div><b>How</b><span>Prompts are from the curated 6-domain dataset (decontaminated, topic-balanced); answers are generated by Qwen3-8B with temperature sampling (greedy decoding looped on 2.2 % of prompts and was rejected). Lengths are in Qwen3 tokens.</span></div>
-      <div><b>What it means</b><span>Math and formal answers are long and carry most training tokens; role-play answers are short. Equal rows per domain is therefore not equal training signal per domain.</span></div>
+      <div><b>What it tests</b><span>What the drafter actually saw during training.</span></div>
+      <div><b>How</b><span>Prompts from the curated 6-domain dataset (decontaminated, topic-balanced); answers generated by Qwen3-8B with temperature sampling (greedy looped on 2.2 % of prompts and was rejected). Lengths in Qwen3 tokens.</span></div>
+      <div class="nm-means"><b>What it means</b><span>Math and formal answers are long and carry most training tokens; role-play answers are short. Equal rows per domain is not equal training signal per domain.</span></div>
     </div>
   </section>
 
-  <details class="nm-section" id="notes">
+  <details class="nm-notes" id="notes">
     <summary>Setup, definitions and caveats</summary>
     <p>Both arms: q/k/v/o of all 5 drafter layers, rank 64, α 128, KL to the target with D-PACE weights, AdamW lr 1e-4, 18 rows per update, one LoRA per row, 3 epochs (24K: 4,000 updates; 102K: 17,000), seed 42. The static LoRA has 8.5M trainable parameters; the generator, heads shared across layers with decoder width 256, has 448.8M. The comparison is matched in rank, not in parameters: on Nemotron data a rank-512 static matched the generator at 100K; a high-rank static on the new 102K data has not been run.</p>
-    <p>The 102K models and the 102K activation store could not be uploaded to Hugging Face (public storage quota full); they are kept locally.</p>
-    <p>Evaluation is offline and teacher-forced on stored Qwen3-8B hidden states: validation and test are 100 held-out rows per domain each, stratified by sub-domain and checked against every training row; OOD v4 is 1,010 rows from 12 public benchmarks. Validation was used during training; test was not. The reading controls above use the same validation rows; their τ is pooled slightly differently from the headline numbers (own τ 6.282 / 6.377 vs 6.290 / 6.386).</p>
+    <p>Evaluation is offline and teacher-forced on stored Qwen3-8B hidden states: validation and test are 100 held-out rows per domain each, stratified by sub-domain and checked against every training row; OOD v4 is 1,010 rows from 12 public benchmarks. Validation was used during training; test was not. The reading controls use the same validation rows; their τ is pooled slightly differently from the headline numbers (own τ 6.282 / 6.377 vs 6.290 / 6.386).</p>
     <p>The Nemotron comparison uses each family's own base drafter and own test set; the two test sets differ in content and difficulty, which is why the relative gain is shown next to the absolute numbers.</p>
+    <p>The 102K models and the 102K activation store could not be uploaded to Hugging Face (public storage quota full); they are kept locally.</p>
   </details>
 </div>
 
 <script>
 (function () {
   const root = document.querySelector('.nm');
-  if (root) {
-    root.style.setProperty('--nm-c0', dash.colors[0]);
-    root.style.setProperty('--nm-c1', dash.colors[1]);
-    root.style.setProperty('--nm-c2', dash.colors[2]);
-    root.style.setProperty('--nm-c3', dash.colors[3]);
+  if (root) for (let i = 0; i < 4; i++) root.style.setProperty(`--nm-c${i}`, dash.colors[i]);
+  /* section nav: smooth scroll, copyable link, active state */
+  const links = Array.from(document.querySelectorAll('.nm-nav a'));
+  for (const a of links) {
+    a.addEventListener('click', (ev) => {
+      const id = a.getAttribute('href').slice(1);
+      const target = document.getElementById(id);
+      if (!target) return;
+      ev.preventDefault();
+      const smooth = window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+      target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+      dash.setLink(id);
+    });
   }
+  const secs = links.map((a) => document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  if (secs.length && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) {
+        for (const a of links) a.classList.toggle('nm-on', a.getAttribute('href') === '#' + e.target.id);
+      }
+    }, { root: document, rootMargin: '-30% 0px -60% 0px' });
+    secs.forEach((s) => io.observe(s));
+  }
+  const h = (location.hash || '').slice(1);
+  if (h) { const t = document.getElementById(h); if (t) setTimeout(() => t.scrollIntoView({ block: 'start' }), 300); }
 })();
+
 window.NM = (function () {
   const f3 = d3.format('+.3f'), t3 = d3.format('.3f'), p1 = d3.format('+.1f');
   const DOMAINS = ['math', 'code', 'science', 'chat', 'roleplay', 'formal'];
+  const ARMS = ['24K static r64', '24K generator r64', '102K static r64', '102K generator r64'];
+  const ARM_SHORT = { '24K static r64': '24K static', '24K generator r64': '24K generator', '102K static r64': '102K static', '102K generator r64': '102K generator' };
+  const armColor = (arm) => { const i = ARMS.indexOf(arm); return i >= 0 ? dash.colors[i] : 'var(--cds-chart-muted)'; };
   function rows(id) { const d = dash.data(id); return d.status === 'ok' ? d.data : null; }
   function failed(el, id) {
     const d = dash.data(id);
-    el.textContent = d.status === 'error' ? 'This data could not be loaded.' : '—';
+    el.replaceChildren();
+    const p = document.createElement('p'); p.className = 'nm-muted';
+    p.textContent = d.status === 'error' ? 'This chart’s data could not be loaded.' : '—';
+    el.appendChild(p);
   }
   function num(v) { return v === null || v === undefined || v === '' ? null : +v; }
   function tipper(el) {
@@ -209,63 +369,120 @@ window.NM = (function () {
     tip.className = 'nm-tip'; tip.hidden = true; el.appendChild(tip);
     return {
       show(ev, lines) {
-        tip.replaceChildren(...lines.map((l) => { const s = document.createElement('div'); s.textContent = l; return s; }));
+        tip.replaceChildren(...lines.filter(Boolean).map((l) => { const s = document.createElement('div'); s.textContent = l; return s; }));
         tip.hidden = false;
         const r = el.getBoundingClientRect();
-        let x = ev.clientX - r.left + 12, y = ev.clientY - r.top + 12;
-        if (x + tip.offsetWidth > el.clientWidth) x = Math.max(0, ev.clientX - r.left - tip.offsetWidth - 12);
+        let x = ev.clientX - r.left + 14, y = ev.clientY - r.top + 14;
+        if (x + tip.offsetWidth > el.clientWidth) x = Math.max(0, ev.clientX - r.left - tip.offsetWidth - 14);
         tip.style.left = x + 'px'; tip.style.top = y + 'px';
       },
       hide() { tip.hidden = true; },
     };
   }
-  function measure(svg, texts) {
-    const t = svg.append('text').attr('visibility', 'hidden');
+  function measure(svg, texts, cls) {
+    const t = svg.append('text').attr('visibility', 'hidden').attr('class', cls || null);
     let w = 0;
     for (const s of texts) { t.text(s); w = Math.max(w, t.node().getComputedTextLength()); }
     t.remove();
     return w;
   }
-  /* Horizontal bars from zero with optional CI whiskers. items: {label, group?, v, lo?, hi?, color, tip[]} */
+  const has = (v) => v !== null && v !== undefined;
+  /* Horizontal bars from zero with optional CI whiskers. items: {label, v, lo?, hi?, color, sep?, tip[]} — one bar per item */
   function hbars(el, items, opts) {
     el.replaceChildren();
     const W = Math.max(300, el.clientWidth);
-    const groups = [...new Set(items.map((d) => d.label))];
-    const per = d3.max(groups, (g) => items.filter((d) => d.label === g).length) || 1;
-    const bandH = Math.max(18, per * 13 + 8);
-    const H = groups.length * bandH + 34;
+    const rowH = 26, H = items.length * rowH + 34;
     const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', opts.aria);
-    const left = Math.min(W * 0.42, measure(svg, groups) + 10);
-    const right = 54;
-    const vals = items.flatMap((d) => [d.v, d.lo ?? d.v, d.hi ?? d.v]);
+    const left = Math.min(W * 0.45, measure(svg, items.map((d) => d.label)) + 14);
+    const right = 58;
+    const vals = items.flatMap((d) => [d.v, has(d.lo) ? d.lo : d.v, has(d.hi) ? d.hi : d.v]);
     const lo = Math.min(0, d3.min(vals)), hi = Math.max(0, d3.max(vals));
     const x = d3.scaleLinear().domain([lo, hi]).nice().range([left, W - right]);
-    const y = d3.scaleBand().domain(groups).range([4, H - 30]).paddingInner(0.18);
     svg.append('g').attr('class', 'nm-grid').attr('transform', `translate(0,${H - 30})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor((W - left) / 90))).tickSize(-(H - 34)).tickFormat(opts.fmt || f3)).call((g) => g.select('.domain').remove());
-    svg.append('line').attr('class', 'nm-zero').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 4).attr('y2', H - 30);
+    svg.append('line').attr('class', 'nm-zero').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H - 30);
     svg.append('text').attr('x', W - right).attr('y', H - 4).attr('text-anchor', 'end').text(opts.xLabel);
     const tip = tipper(el);
+    items.forEach((d, i) => {
+      const yy = i * rowH + 4, hh = rowH - 10;
+      if (d.sep) svg.append('line').attr('x1', 0).attr('x2', W).attr('y1', yy - 4).attr('y2', yy - 4).style('stroke', 'var(--color-border-line)');
+      svg.append('text').attr('x', left - 10).attr('y', yy + hh / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text(d.label);
+      const g = svg.append('g').on('mousemove', (ev) => tip.show(ev, d.tip)).on('mouseleave', () => tip.hide());
+      g.append('rect').attr('x', left).attr('y', yy - 3).attr('width', W - left - right).attr('height', hh + 6).style('fill', 'transparent');
+      g.append('rect').attr('x', Math.min(x(0), x(d.v))).attr('y', yy).attr('width', Math.max(1, Math.abs(x(d.v) - x(0)))).attr('height', hh).attr('rx', 4).style('fill', d.color);
+      if (has(d.lo)) {
+        g.append('line').attr('x1', x(d.lo)).attr('x2', x(d.hi)).attr('y1', yy + hh / 2).attr('y2', yy + hh / 2).style('stroke', 'var(--color-fg)').style('stroke-width', 1.2);
+        for (const e of [d.lo, d.hi]) g.append('line').attr('x1', x(e)).attr('x2', x(e)).attr('y1', yy + hh * 0.2).attr('y2', yy + hh * 0.8).style('stroke', 'var(--color-fg)');
+      }
+      const end = Math.max(x(d.v), has(d.hi) ? x(d.hi) : x(d.v));
+      svg.append('text').attr('class', 'nm-val').attr('x', d.v >= 0 ? end + 5 : x(0) + 5).attr('y', yy + hh / 2).attr('dy', '0.32em').text((opts.fmt || f3)(d.v));
+    });
+  }
+  /* Forest plot: rows {group, label, v, lo, hi, color, hollow?, tip[]} */
+  function forest(el, items, opts) {
+    el.replaceChildren();
+    const W = Math.max(300, el.clientWidth);
+    const groupH = 24, rowH = 18;
+    const groups = [...new Set(items.map((d) => d.group))];
+    const H = groups.length * groupH + items.length * rowH + 36;
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', opts.aria);
+    const left = Math.min(W * 0.4, Math.max(measure(svg, items.map((d) => d.label)), measure(svg, groups, 'nm-grp') * 0.6) + 16);
+    const right = 58;
+    const vals = items.flatMap((d) => [d.v, has(d.lo) ? d.lo : d.v, has(d.hi) ? d.hi : d.v]);
+    const x = d3.scaleLinear().domain([Math.min(0, d3.min(vals)), Math.max(0, d3.max(vals))]).nice().range([left, W - right]);
+    svg.append('g').attr('class', 'nm-grid').attr('transform', `translate(0,${H - 30})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor((W - left) / 90))).tickSize(-(H - 34)).tickFormat(opts.fmt || f3)).call((g) => g.select('.domain').remove());
+    svg.append('line').attr('class', 'nm-zero').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H - 30).style('stroke-width', 1.5);
+    svg.append('text').attr('x', W - right).attr('y', H - 4).attr('text-anchor', 'end').text(opts.xLabel);
+    const tip = tipper(el);
+    let y = 4;
     for (const g of groups) {
-      const its = items.filter((d) => d.label === g);
-      const sub = d3.scaleBand().domain(d3.range(its.length)).range([y(g), y(g) + y.bandwidth()]).paddingInner(0.15);
-      svg.append('text').attr('x', left - 8).attr('y', y(g) + y.bandwidth() / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text(g);
-      its.forEach((d, i) => {
-        const yy = sub(i), hh = sub.bandwidth();
-        svg.append('rect').attr('x', Math.min(x(0), x(d.v))).attr('y', yy).attr('width', Math.abs(x(d.v) - x(0))).attr('height', hh).attr('rx', 2).style('fill', d.color)
-          .on('mousemove', (ev) => tip.show(ev, d.tip)).on('mouseleave', () => tip.hide());
-        if (d.lo !== undefined && d.lo !== null) {
-          svg.append('line').attr('x1', x(d.lo)).attr('x2', x(d.hi)).attr('y1', yy + hh / 2).attr('y2', yy + hh / 2).style('stroke', 'var(--color-fg)').style('stroke-width', 1);
-          for (const e of [d.lo, d.hi]) svg.append('line').attr('x1', x(e)).attr('x2', x(e)).attr('y1', yy + hh * 0.2).attr('y2', yy + hh * 0.8).style('stroke', 'var(--color-fg)');
+      svg.append('text').attr('class', 'nm-grp').attr('x', 0).attr('y', y + groupH / 2 + 2).attr('dy', '0.32em').text(g);
+      y += groupH;
+      for (const d of items.filter((it) => it.group === g)) {
+        const cy = y + rowH / 2;
+        svg.append('text').attr('x', left - 10).attr('y', cy).attr('dy', '0.32em').attr('text-anchor', 'end').text(d.label);
+        const gg = svg.append('g').on('mousemove', (ev) => tip.show(ev, d.tip)).on('mouseleave', () => tip.hide());
+        gg.append('rect').attr('x', left).attr('y', y).attr('width', W - left - right).attr('height', rowH).style('fill', 'transparent');
+        if (has(d.lo)) gg.append('line').attr('x1', x(d.lo)).attr('x2', x(d.hi)).attr('y1', cy).attr('y2', cy).style('stroke', d.color).style('stroke-width', 2.5).style('stroke-linecap', 'round').style('opacity', 0.55);
+        gg.append('circle').attr('cx', x(d.v)).attr('cy', cy).attr('r', 5).style('fill', d.hollow ? 'var(--color-panel)' : d.color).style('stroke', d.color).style('stroke-width', 2);
+        svg.append('text').attr('class', 'nm-val').attr('x', Math.max(x(d.v), has(d.hi) ? x(d.hi) : x(d.v)) + 8).attr('y', cy).attr('dy', '0.32em').text((opts.fmt || f3)(d.v));
+        y += rowH;
+      }
+    }
+  }
+  /* Heatmap table: rowsDef [{key,label}], cols [{key,label}], cell(r,c) -> {text, s in [-1,1] or null, tip[], base?} */
+  function heat(el, rowsDef, cols, cell, opts) {
+    el.replaceChildren();
+    const tbl = document.createElement('table'); tbl.className = 'nm-heat';
+    tbl.setAttribute('aria-label', opts.aria);
+    const hr = tbl.createTHead().insertRow();
+    const corner = document.createElement('th'); corner.textContent = opts.corner || ''; corner.className = 'nm-rowh'; hr.appendChild(corner);
+    for (const c of cols) { const th = document.createElement('th'); th.textContent = c.label; hr.appendChild(th); }
+    const tb = tbl.createTBody();
+    el.appendChild(tbl);
+    const tip = tipper(el);
+    for (const r of rowsDef) {
+      const tr = tb.insertRow();
+      const th = document.createElement('th'); th.className = 'nm-rowh'; th.textContent = r.label; tr.appendChild(th);
+      for (const c of cols) {
+        const v = cell(r, c);
+        const td = tr.insertCell();
+        if (!v) { td.textContent = '—'; continue; }
+        td.textContent = v.text;
+        if (v.base) td.className = 'nm-basecell';
+        else if (has(v.s)) {
+          const pct = Math.round(10 + 75 * Math.min(1, Math.abs(v.s)));
+          const hue = v.s >= 0 ? (opts.hue || dash.colors[0]) : 'var(--color-bad)';
+          td.style.background = `color-mix(in srgb, ${hue} ${pct}%, var(--color-panel))`;
+          td.style.color = pct > 52 ? 'var(--color-bg)' : 'var(--color-fg)';
         }
-        const end = Math.max(x(d.v), d.hi !== undefined && d.hi !== null ? x(d.hi) : x(d.v));
-        if (hh >= 9) svg.append('text').attr('class', 'nm-val').attr('x', d.v >= 0 ? end + 4 : x(0) + 4).attr('y', yy + hh / 2).attr('dy', '0.32em').text((opts.fmt || f3)(d.v));
-      });
+        if (v.tip) { td.addEventListener('mousemove', (ev) => tip.show(ev, v.tip)); td.addEventListener('mouseleave', () => tip.hide()); }
+      }
     }
   }
   /* Lines: series {name, color, dash?, points:[{x,y}]} */
   function lines(el, series, opts) {
     el.replaceChildren();
-    const W = Math.max(300, el.clientWidth), H = 260;
+    const W = Math.max(300, el.clientWidth), H = 270;
     const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', opts.aria);
     const all = series.flatMap((s) => s.points);
     const y = d3.scaleLinear().domain(d3.extent(all, (p) => p.y)).nice().range([H - 30, 8]);
@@ -276,10 +493,12 @@ window.NM = (function () {
     svg.append('text').attr('x', W - 12).attr('y', H - 2).attr('text-anchor', 'end').text(opts.xLabel);
     const line = d3.line().x((p) => x(p.x)).y((p) => y(p.y));
     for (const s of series) {
-      svg.append('path').attr('d', line(s.points)).style('fill', 'none').style('stroke', s.color).style('stroke-width', 2).style('stroke-dasharray', s.dash || null);
+      svg.append('path').attr('d', line(s.points)).style('fill', 'none').style('stroke', s.color).style('stroke-width', s.dash ? 1.5 : 2.25).style('stroke-dasharray', s.dash || null).style('stroke-linejoin', 'round');
+      const last = s.points[s.points.length - 1];
+      if (last && !s.dash) svg.append('circle').attr('cx', x(last.x)).attr('cy', y(last.y)).attr('r', 3.5).style('fill', s.color);
     }
     const tip = tipper(el);
-    const hover = svg.append('circle').attr('r', 4).style('fill', 'var(--color-fg)').attr('visibility', 'hidden');
+    const hover = svg.append('circle').attr('r', 4.5).style('fill', 'var(--color-fg)').attr('visibility', 'hidden');
     svg.append('rect').attr('x', left).attr('y', 0).attr('width', W - left - 12).attr('height', H - 30).style('fill', 'transparent')
       .on('mousemove', (ev) => {
         const [mx, my] = d3.pointer(ev);
@@ -294,7 +513,7 @@ window.NM = (function () {
       })
       .on('mouseleave', () => { hover.attr('visibility', 'hidden'); tip.hide(); });
   }
-  return { f3, t3, p1, DOMAINS, rows, failed, num, hbars, lines, tipper };
+  return { f3, t3, p1, DOMAINS, ARMS, ARM_SHORT, armColor, rows, failed, num, hbars, forest, heat, lines, tipper, measure };
 })();
 </script>
 
@@ -321,57 +540,103 @@ window.NM = (function () {
   put('card-ood', () => { const d = pair('102K generator − static', 'OOD'); return d && f3(d.d_tau); });
   put('card-ood-ci', () => { const d = pair('102K generator − static', 'OOD'); return d && ci(d); });
   put('card-g102', () => { const d = summ('102K generator r64', 'test'); return d && f3(d.d_tau); });
-  put('card-g102-rel', () => { const d = summ('102K generator r64', 'test'); return d && `[${f3(d.ci_lo)}, ${f3(d.ci_hi)}] · acceptance rate ${p1(d.rel_rate_pct)} %`; });
+  put('card-g102-rel', () => { const d = summ('102K generator r64', 'test'); return d && `${ci(d)} · acceptance rate ${p1(d.rel_rate_pct)} %`; });
 })();
 </script>
 
 <script>
 /* charts */
 (function () {
-  const { f3, t3, p1, DOMAINS, rows, failed, num, hbars, lines } = NM;
-  const C0 = dash.colors[0], C1 = dash.colors[1], MUTED = 'var(--cds-chart-muted)';
-  const color = (r) => (r.family === 'NEWMIX' ? dash.colors[(r.data === 'NEWMIX 102K' ? 2 : 0) + (r.kind === 'generator' ? 1 : 0)] : MUTED);
+  const { f3, t3, p1, DOMAINS, ARMS, ARM_SHORT, armColor, rows, failed, num, hbars, forest, heat, lines, tipper, measure } = NM;
+  const MUTED = 'var(--cds-chart-muted)';
+
+  /* overview: lollipops from base τ to each arm's τ, per split */
+  dash.draw('ladder', (el) => {
+    const r = rows('summary');
+    if (!r) return failed(el, 'summary');
+    const splits = [['validation', 'Validation · 600 rows'], ['test', 'Test · 600 rows'], ['OOD', 'OOD v4 · 1,010 rows']];
+    const get = (arm, sp) => r.find((d) => d.eval_sets === 'NEWMIX' && d.arm === arm && d.split === sp);
+    const all = splits.flatMap(([sp]) => ['base', ...ARMS].map((a) => get(a, sp)).filter(Boolean).map((d) => +d.tau));
+    if (!all.length) return failed(el, 'summary');
+    el.replaceChildren();
+    const W = Math.max(300, el.clientWidth), laneH = 20, headH = 26, gapH = 14;
+    const H = splits.length * (headH + 5 * laneH + gapH) + 30;
+    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'τ of the base drafter and each trained arm on validation, test and OOD v4');
+    const labels = ['base drafter', ...ARMS.map((a) => ARM_SHORT[a])];
+    const left = Math.min(W * 0.35, measure(svg, labels) + 16), right = 54;
+    const x = d3.scaleLinear().domain(d3.extent(all)).nice().range([left, W - right]);
+    svg.append('g').attr('class', 'nm-grid').attr('transform', `translate(0,${H - 28})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor((W - left) / 80))).tickSize(-(H - 30)).tickFormat(d3.format('.1f'))).call((g) => g.select('.domain').remove());
+    svg.append('text').attr('x', W - right).attr('y', H - 2).attr('text-anchor', 'end').text('τ (accepted tokens per 16-token block)');
+    const tip = tipper(el);
+    let y = 0;
+    for (const [sp, title] of splits) {
+      const b = get('base', sp);
+      svg.append('text').attr('class', 'nm-grp').attr('x', 0).attr('y', y + headH / 2 + 2).attr('dy', '0.32em').text(title);
+      y += headH;
+      if (b) svg.append('line').attr('x1', x(b.tau)).attr('x2', x(b.tau)).attr('y1', y).attr('y2', y + 5 * laneH).style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '3 3');
+      ['base', ...ARMS].forEach((arm, i) => {
+        const d = get(arm, sp);
+        const cy = y + i * laneH + laneH / 2;
+        svg.append('text').attr('x', left - 10).attr('y', cy).attr('dy', '0.32em').attr('text-anchor', 'end').text(labels[i]);
+        if (!d) return;
+        const isBase = arm === 'base';
+        const g = svg.append('g').on('mousemove', (ev) => tip.show(ev, [`${labels[i]} · ${sp}`, `τ ${t3(d.tau)}`, isBase ? '' : `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, isBase ? '' : `acceptance rate ${p1(d.rel_rate_pct)} %`])).on('mouseleave', () => tip.hide());
+        g.append('rect').attr('x', left).attr('y', cy - laneH / 2).attr('width', W - left - right).attr('height', laneH).style('fill', 'transparent');
+        if (isBase) {
+          g.append('circle').attr('cx', x(d.tau)).attr('cy', cy).attr('r', 5).style('fill', 'var(--color-panel)').style('stroke', 'var(--color-fg-muted)').style('stroke-width', 2);
+        } else if (b) {
+          g.append('line').attr('x1', x(b.tau)).attr('x2', x(d.tau)).attr('y1', cy).attr('y2', cy).style('stroke', armColor(arm)).style('stroke-width', 3).style('stroke-linecap', 'round').style('opacity', 0.45);
+          g.append('circle').attr('cx', x(d.tau)).attr('cy', cy).attr('r', 6).style('fill', armColor(arm));
+        }
+        svg.append('text').attr('class', 'nm-val').attr('x', x(d.tau) + 10).attr('y', cy).attr('dy', '0.32em').text(t3(d.tau));
+      });
+      y += 5 * laneH + gapH;
+    }
+  });
 
   function vsBase(split, el) {
     const r = rows('summary');
     if (!r) return failed(el, 'summary');
-    const its = r.filter((d) => d.eval_sets === 'NEWMIX' && d.split === split && d.kind !== 'base' && d.d_tau !== null)
-      .sort((a, b) => (a.family === b.family ? 0 : a.family === 'NEWMIX' ? -1 : 1))
-      .map((d) => ({ label: d.arm, v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: color(d),
-        tip: [d.arm, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, `τ ${t3(d.tau)}`, `acceptance rate ${p1(d.rel_rate_pct)} %`] }));
+    const sel = r.filter((d) => d.eval_sets === 'NEWMIX' && d.split === split && d.kind !== 'base' && d.d_tau !== null);
+    const mine = ARMS.map((a) => sel.find((d) => d.arm === a)).filter(Boolean);
+    const nem = sel.filter((d) => d.family !== 'NEWMIX');
+    const its = [...mine, ...nem].map((d, i) => ({ label: d.family === 'NEWMIX' ? ARM_SHORT[d.arm] : d.arm, sep: i === mine.length && nem.length > 0,
+      v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: d.family === 'NEWMIX' ? armColor(d.arm) : MUTED,
+      tip: [d.arm, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, `τ ${t3(d.tau)}`, `acceptance rate ${p1(d.rel_rate_pct)} %`] }));
     hbars(el, its, { xLabel: 'Δτ vs base drafter', aria: `Gain in τ over the base drafter per arm, ${split}` });
   }
   dash.draw('vsbase-test', (el) => vsBase('test', el));
   dash.draw('vsbase-ood', (el) => vsBase('OOD', el));
 
   const REL = [
-    ['NEWMIX', '24K static r64', 'NEWMIX 24K static r64 (3 ep)'],
-    ['NEWMIX', '24K generator r64', 'NEWMIX 24K generator r64 (3 ep)'],
-    ['NEWMIX', '102K static r64', 'NEWMIX 102K static r64 (3 ep)'],
-    ['NEWMIX', '102K generator r64', 'NEWMIX 102K generator r64 (3 ep)'],
-    ['Nemotron', 'MIX24K static r32 (3 ep)', 'Nemotron 24K static r32 (3 ep)'],
-    ['Nemotron', 'MIX24K generator r32 (3 ep)', 'Nemotron 24K generator r32 (3 ep)'],
-    ['Nemotron', 'ABL24K static r64 (2 ep)', 'Nemotron 24K static r64 (2 ep)'],
-    ['Nemotron', 'ABL24K generator r64 (2 ep)', 'Nemotron 24K generator r64 (2 ep)'],
-    ['Nemotron', 'MIX100K static r512 (3 ep)', 'Nemotron 100K static r512 (3 ep)'],
-    ['Nemotron', 'MIX100K generator r64 (3 ep)', 'Nemotron 100K generator r64 (3 ep)'],
+    ['NEWMIX', '24K static r64', 'NEWMIX 24K static r64 (3 ep)', 0],
+    ['NEWMIX', '24K generator r64', 'NEWMIX 24K generator r64 (3 ep)', 1],
+    ['Nemotron', 'MIX24K static r32 (3 ep)', 'Nemotron 24K static r32 (3 ep)', 2],
+    ['Nemotron', 'MIX24K generator r32 (3 ep)', 'Nemotron 24K generator r32 (3 ep)', 3],
+    ['Nemotron', 'ABL24K static r64 (2 ep)', 'Nemotron 24K static r64 (2 ep)', 2],
+    ['Nemotron', 'ABL24K generator r64 (2 ep)', 'Nemotron 24K generator r64 (2 ep)', 3],
+    ['NEWMIX', '102K static r64', 'NEWMIX 102K static r64 (3 ep)', 0],
+    ['NEWMIX', '102K generator r64', 'NEWMIX 102K generator r64 (3 ep)', 1],
+    ['Nemotron', 'MIX100K static r512 (3 ep)', 'Nemotron 100K static r512 (3 ep)', 2],
+    ['Nemotron', 'MIX100K generator r64 (3 ep)', 'Nemotron 100K generator r64 (3 ep)', 3],
   ];
+  const REL_COL = [dash.colors[0], dash.colors[1], 'var(--cds-chart-muted)', 'var(--cds-text-secondary)'];
   function relRows() {
     const r = rows('summary');
     if (!r) return null;
     const out = [];
-    for (const [sets, arm, label] of REL) {
+    for (const [sets, arm, label, c] of REL) {
       const d = r.find((x) => x.eval_sets === sets && x.arm === arm && x.split === 'test');
       const b = r.find((x) => x.eval_sets === sets && x.kind === 'base' && x.split === 'test');
-      if (d && b) out.push({ ...d, label, base: b });
+      if (d && b) out.push({ ...d, label, base: b, c });
     }
     return out;
   }
   dash.draw('relgain', (el) => {
     const r = relRows();
     if (!r) return failed(el, 'summary');
-    hbars(el, r.map((d) => ({ label: d.label, v: +d.rel_rate_pct, color: d.kind === 'generator' ? C1 : C0,
-      tip: [d.label, `acceptance rate ${p1(d.rel_rate_pct)} % vs its base`, `Δτ ${f3(d.d_tau)} (base τ ${t3(d.base.tau)})`] })),
+    forest(el, r.map((d) => ({ group: /100K|102K/.test(d.label) ? '≈ 100K rows' : '24K rows', label: d.label, v: +d.rel_rate_pct, lo: null, hi: null, color: REL_COL[d.c],
+      tip: [d.label, `acceptance rate ${p1(d.rel_rate_pct)} % vs its base`, `Δτ ${f3(d.d_tau)} (base τ ${t3(d.base.tau)} → ${t3(d.tau)})`] })),
       { xLabel: 'relative acceptance-rate gain over base, %', fmt: (v) => p1(v) + '%', aria: 'Relative acceptance-rate gain over the base drafter, NEWMIX and Nemotron runs' });
   });
   dash.draw('relgain-table', (el) => {
@@ -385,26 +650,29 @@ window.NM = (function () {
     }
   });
 
+  /* per domain heatmap */
   dash.draw('dom-gain', (el) => {
     const r = rows('domains');
     if (!r) return failed(el, 'domains');
-    const arms = [['24K static r64', C0], ['24K generator r64', C1], ['102K static r64', dash.colors[2]], ['102K generator r64', dash.colors[3]]];
-    const its = [];
-    for (const dom of DOMAINS) for (const [arm, col] of arms) {
-      const d = r.find((x) => x.arm === arm && x.split === 'test' && x.domain === dom);
-      if (d) its.push({ label: dom, v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: col, tip: [`${dom} · ${arm}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, `τ ${t3(d.tau)}`] });
-    }
-    hbars(el, its, { xLabel: 'Δτ vs base (test)', aria: 'Gain over base per domain on test' });
+    const g = (arm, dom) => r.find((x) => x.arm === arm && x.split === 'test' && x.domain === dom);
+    const cols = [{ key: 'base', label: 'base τ' }, ...ARMS.map((a) => ({ key: a, label: ARM_SHORT[a] })), { key: 'Nemotron ABL24K static r64', label: 'Nemotron 24K r64' }];
+    const mx = d3.max(DOMAINS.flatMap((dom) => cols.slice(1).map((c) => { const d = g(c.key, dom); return d ? +d.d_tau : 0; }))) || 1;
+    heat(el, DOMAINS.map((d) => ({ key: d, label: d })), cols, (row, c) => {
+      const d = g(c.key, row.key);
+      if (!d) return null;
+      if (c.key === 'base') return { text: t3(d.tau), base: true, tip: [`${row.key} · base`, `τ ${t3(d.tau)}`, `acceptance rate ${(100 * d.rate).toFixed(1)} %`] };
+      return { text: f3(d.d_tau), s: d.d_tau / mx, tip: [`${row.key} · ${c.label}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, `τ ${t3(d.tau)}`] };
+    }, { aria: 'Gain over base per domain and arm, test', corner: 'domain' });
   });
   dash.draw('dom-gs', (el) => {
     const r = rows('pairs');
     if (!r) return failed(el, 'pairs');
     const its = [];
-    for (const name of ['24K generator − static', '102K generator − static']) for (const dom of DOMAINS) for (const sp of ['test', 'validation']) {
+    for (const dom of [...DOMAINS, 'all']) for (const [name, col] of [['24K generator − static', dash.colors[1]], ['102K generator − static', dash.colors[3]]]) for (const sp of ['test', 'validation']) {
       const d = r.find((x) => x.comparison === name && x.split === sp && x.scope === dom);
-      if (d) its.push({ label: `${dom}${name.startsWith('102K') ? ' (102K)' : ''}`, v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: sp === 'test' ? C1 : 'var(--cds-chart-muted)', tip: [`${dom} · ${name} · ${sp}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`] });
+      if (d) its.push({ group: dom === 'all' ? 'all domains' : dom, label: `${name.split(' ')[0]} · ${sp}`, v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: col, hollow: sp === 'validation', tip: [`${dom} · ${name} · ${sp}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`] });
     }
-    hbars(el, its, { xLabel: 'Δτ generator − static (test dark, validation grey)', aria: 'Generator minus static per domain' });
+    forest(el, its, { xLabel: 'Δτ generator − static', aria: 'Generator minus static per domain, test and validation' });
   });
   dash.draw('dom-table', (el) => {
     const r = rows('domains');
@@ -430,7 +698,7 @@ window.NM = (function () {
       const g = (arm) => r.find((x) => x.arm === arm && x.split === 'test' && x.domain === b.domain && x.sub_domain === b.sub_domain);
       const dd = (arm) => { const x = g(arm); return x && x.d_tau !== null ? f3(x.d_tau) : '—'; };
       const tr = el.insertRow();
-      [b.domain, b.sub_domain, b.rows, t3(b.tau), dd('24K static r64'), dd('24K generator r64'), dd('102K static r64'), dd('102K generator r64')]
+      [b.domain, b.sub_domain.replace(/_/g, ' '), b.rows, t3(b.tau), dd('24K static r64'), dd('24K generator r64'), dd('102K static r64'), dd('102K generator r64')]
         .forEach((c, i) => { const td = tr.insertCell(); td.textContent = c; if (i < 2) td.className = 'l'; });
     }
   });
@@ -439,26 +707,32 @@ window.NM = (function () {
     if (!r) return failed(el, 'tasks');
     const t = r.filter((x) => x.split === 'test');
     const tasks = [...new Set(t.map((x) => x.task_type))].filter((x) => x && x !== '-').sort();
-    const arms = [['base', 'var(--cds-chart-muted)'], ['24K static r64', C0], ['24K generator r64', C1], ['102K static r64', dash.colors[2]], ['102K generator r64', dash.colors[3]]];
-    const its = [];
-    for (const task of tasks) for (const [arm, col] of arms) {
-      const d = t.find((x) => x.arm === arm && x.task_type === task);
-      if (d) its.push({ label: `${task} (${d.rows})`, v: +d.tau, color: col, tip: [`${task} · ${arm}`, `τ ${t3(d.tau)} on ${d.rows} rows`] });
-    }
-    hbars(el, its, { xLabel: 'τ (test)', fmt: t3, aria: 'τ per formal task type' });
+    const g = (arm, task) => t.find((x) => x.arm === arm && x.task_type === task);
+    const gains = tasks.flatMap((task) => ARMS.map((a) => { const d = g(a, task), b = g('base', task); return d && b ? d.tau - b.tau : 0; }));
+    const mx = d3.max(gains.map(Math.abs)) || 1;
+    heat(el, tasks.map((k) => { const b = g('base', k); return { key: k, label: `${k.replace(/_/g, ' ')}${b ? ` (${b.rows})` : ''}` }; }),
+      [{ key: 'base', label: 'base τ' }, ...ARMS.map((a) => ({ key: a, label: ARM_SHORT[a] }))], (row, c) => {
+        const d = g(c.key, row.key), b = g('base', row.key);
+        if (!d) return null;
+        if (c.key === 'base') return { text: t3(d.tau), base: true, tip: [`${row.label} · base`, `τ ${t3(d.tau)} on ${d.rows} rows`] };
+        const gain = b ? d.tau - b.tau : null;
+        return { text: t3(d.tau), s: gain === null ? null : gain / mx, tip: [`${row.label} · ${c.label}`, `τ ${t3(d.tau)} on ${d.rows} rows`, gain === null ? '' : `vs base ${f3(gain)}`] };
+      }, { aria: 'τ per formal task type and arm, test', corner: 'task (rows)' });
   });
 
   dash.draw('ood', (el) => {
     const r = rows('ood');
     if (!r) return failed(el, 'ood');
     const benches = [...new Set(r.map((x) => x.domain))].sort();
-    const arms = [['24K static r64', C0], ['24K generator r64', C1], ['102K static r64', dash.colors[2]], ['102K generator r64', dash.colors[3]]];
-    const its = [];
-    for (const bch of benches) for (const [arm, col] of arms) {
-      const d = r.find((x) => x.arm === arm && x.domain === bch);
-      if (d) its.push({ label: bch.replace(/^ood-/, ''), v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: col, tip: [`${bch.replace(/^ood-/, '')} · ${arm}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, `τ ${t3(d.tau)}`] });
-    }
-    hbars(el, its, { xLabel: 'Δτ vs base (OOD v4)', aria: 'Gain over base per OOD benchmark' });
+    const g = (arm, bch) => r.find((x) => x.arm === arm && x.domain === bch);
+    const mx = d3.max(benches.flatMap((bch) => ARMS.map((a) => { const d = g(a, bch); return d ? Math.abs(+d.d_tau) : 0; }))) || 1;
+    heat(el, benches.map((b) => ({ key: b, label: b.replace(/^ood-/, '').replace(/-/g, ' ') })),
+      [{ key: 'base', label: 'base τ' }, ...ARMS.map((a) => ({ key: a, label: ARM_SHORT[a] }))], (row, c) => {
+        const d = g(c.key, row.key);
+        if (!d) return null;
+        if (c.key === 'base') return { text: t3(d.tau), base: true, tip: [`${row.label} · base`, `τ ${t3(d.tau)} on ${d.rows} rows`] };
+        return { text: f3(d.d_tau), s: d.d_tau / mx, tip: [`${row.label} · ${c.label}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, `τ ${t3(d.tau)} on ${d.rows} rows`] };
+      }, { aria: 'Gain over base per OOD benchmark and arm', corner: 'benchmark' });
   });
 
   const CTRL = [
@@ -466,7 +740,7 @@ window.NM = (function () {
     ['zbar', 'decoder fed the mean condition'],
     ['mean', 'mean update over all rows'],
     ['swap_same', 'LoRA of another row, same domain'],
-    ['centroid', 'mean update of the row\'s domain'],
+    ['centroid', 'mean update of the row’s domain'],
     ['pca_8', 'mean + top-8 directions of own deviation'],
   ];
   const CTRL_ALL = [['base', 'no LoRA'], ['bias_only', 'head biases only (prompt-free part)'], ...CTRL, ['coef_2', 'mean + 2 × own deviation'], ['coef_-1', 'mean − own deviation']];
@@ -474,11 +748,11 @@ window.NM = (function () {
     const r = rows('controls');
     if (!r) return failed(el, 'controls');
     const its = [];
-    for (const [v, label] of CTRL) for (const [run, col] of [['24K generator r64', C1], ['102K generator r64', dash.colors[3]]]) {
+    for (const [v, label] of CTRL) for (const [run, col, short] of [['24K generator r64', dash.colors[1], '24K'], ['102K generator r64', dash.colors[3], '102K']]) {
       const d = r.find((x) => x.run === run && x.variant === v);
-      if (d && d.d_tau !== null) its.push({ label, v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: col, tip: [`${label} · ${run}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, d.own_win_share !== null ? `own LoRA better on ${d3.format('.0%')(d.own_win_share)} of rows` : ''].filter(Boolean) });
+      if (d && d.d_tau !== null) its.push({ group: label, label: short, v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: col, tip: [`${label} · ${run}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, d.own_win_share !== null ? `own LoRA better on ${d3.format('.0%')(d.own_win_share)} of rows` : ''] });
     }
-    hbars(el, its, { xLabel: 'Δτ vs the row\'s own generated LoRA (validation)', aria: 'Reading controls: tau change when the own LoRA is replaced' });
+    forest(el, its, { xLabel: 'Δτ vs the row’s own generated LoRA (validation)', aria: 'Reading controls: τ change when the own LoRA is replaced' });
   });
   dash.draw('controls-table', (el) => {
     const r = rows('controls');
@@ -495,7 +769,7 @@ window.NM = (function () {
   });
 
   const CURVES = [
-    ['24K static r64', C0, null], ['24K generator r64', C1, null],
+    ['24K static r64', dash.colors[0], null], ['24K generator r64', dash.colors[1], null],
     ['102K static r64', dash.colors[2], null], ['102K generator r64', dash.colors[3], null],
     ['Nemotron MIX24K static r32 (3 ep)', 'var(--cds-chart-muted)', '5 3'], ['Nemotron MIX24K generator r32 (3 ep)', 'var(--cds-text-secondary)', '5 3'],
     ['Nemotron ABL24K static r64 (2 ep)', 'var(--cds-chart-muted)', '2 3'], ['Nemotron ABL24K generator r64 (2 ep)', 'var(--cds-text-secondary)', '2 3'],
@@ -512,9 +786,9 @@ window.NM = (function () {
     if (!r) return;
     for (const [run, color, dsh] of CURVES) {
       if (!r.some((x) => x.run === run)) continue;
-      const s = document.createElement('span');
-      const i = document.createElement('i'); i.style.background = color; if (dsh) i.style.opacity = '0.7';
-      s.append(i, document.createTextNode(run + (dsh ? ' (Nemotron data, dashed)' : '')));
+      const s = document.createElement('span'); s.className = 'nm-chip';
+      const i = document.createElement('i'); i.style.background = color; if (dsh) { i.style.borderRadius = '2px'; i.style.height = '3px'; i.style.width = '14px'; }
+      s.append(i, document.createTextNode(run.replace(' (3 ep)', ' · 3 ep').replace(' (2 ep)', ' · 2 ep')));
       el.appendChild(s);
     }
   });
@@ -541,33 +815,37 @@ window.NM = (function () {
     const r = rows('answer_hist');
     if (!r) return failed(el, 'answer_hist');
     const bins = [...new Set(r.map((x) => x.bin))];
-    const its = [];
-    const pal = d3.range(bins.length).map((i) => `color-mix(in srgb, ${C0} ${Math.round(18 + 82 * i / (bins.length - 1))}%, var(--color-bg))`);
+    const pal = d3.range(bins.length).map((i) => `color-mix(in srgb, ${dash.colors[0]} ${Math.round(14 + 86 * i / Math.max(1, bins.length - 1))}%, var(--color-panel))`);
     el.replaceChildren();
-    const W = Math.max(300, el.clientWidth), rowH = 26, H = DOMAINS.length * rowH + 50;
-    const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Answer length distribution per domain');
-    const left = 76;
+    const W = Math.max(300, el.clientWidth), rowH = 30;
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Answer length distribution per domain');
+    const left = 78;
     const x = d3.scaleLinear().domain([0, 1]).range([left, W - 8]);
-    const tip = NM.tipper(el);
+    const tip = tipper(el);
     DOMAINS.forEach((dom, j) => {
       const rs = r.filter((x) => x.domain === dom);
       const tot = d3.sum(rs, (x) => x.count) || 1;
       let acc = 0;
-      svg.append('text').attr('x', left - 8).attr('y', j * rowH + rowH / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text(dom);
+      svg.append('text').attr('x', left - 10).attr('y', j * rowH + rowH / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text(dom);
       rs.forEach((b, i) => {
         const w = b.count / tot;
-        svg.append('rect').attr('x', x(acc)).attr('y', j * rowH + 3).attr('width', Math.max(0, x(acc + w) - x(acc) - 1)).attr('height', rowH - 6).style('fill', pal[i])
+        svg.append('rect').attr('x', x(acc)).attr('y', j * rowH + 4).attr('width', Math.max(0, x(acc + w) - x(acc) - 2)).attr('height', rowH - 8).attr('rx', 3).style('fill', pal[i])
           .on('mousemove', (ev) => tip.show(ev, [`${dom}: ${b.bin} tokens`, `${d3.format(',')(b.count)} rows (${d3.format('.1%')(w)})`])).on('mouseleave', () => tip.hide());
         acc += w;
       });
     });
-    const lg = svg.append('g').attr('transform', `translate(${left},${DOMAINS.length * rowH + 12})`);
-    let off = 0;
+    const lg = svg.append('g').attr('transform', `translate(${left},${DOMAINS.length * rowH + 14})`);
+    let off = 0, row = 0;
     bins.forEach((b, i) => {
-      lg.append('rect').attr('x', off).attr('width', 10).attr('height', 10).style('fill', pal[i]);
-      const t = lg.append('text').attr('x', off + 14).attr('y', 9).text(b);
-      off += 14 + t.node().getComputedTextLength() + 14;
+      const t = lg.append('text').attr('visibility', 'hidden').text(b + ' tok');
+      const tw = t.node().getComputedTextLength(); t.remove();
+      if (off > 0 && off + 14 + tw > W - left - 8) { off = 0; row += 1; }
+      lg.append('rect').attr('x', off).attr('y', row * 18).attr('width', 10).attr('height', 10).attr('rx', 2).style('fill', pal[i]);
+      lg.append('text').attr('x', off + 14).attr('y', row * 18 + 9).text(b + ' tok');
+      off += 14 + tw + 14;
     });
+    const H = DOMAINS.length * rowH + 14 + (row + 1) * 18 + 6;
+    svg.attr('viewBox', `0 0 ${W} ${H}`);
   });
 })();
 </script>
