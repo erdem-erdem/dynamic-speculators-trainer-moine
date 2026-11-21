@@ -281,3 +281,5 @@ def test_full_finetune_trains_drafter_weights_and_evaluation_reloads_them(tmp_pa
                                        continuity_group_size=None)
     assert record["reproduction"]["reproduces_training_validation"]
     assert record["ablations"] == {}
+    cohorts = [c for s in record["validation"]["subsets"].values() for c in s["cohorts"]]
+    assert cohorts and all("counts" in c and c["primary_ids"] for c in cohorts)  # per-row in real runs (group size 1)

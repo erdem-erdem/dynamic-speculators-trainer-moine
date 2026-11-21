@@ -609,7 +609,14 @@ def evaluate_job(  # noqa: C901 -- one record of every offline eval
         subsets = tuple(job["validation_subsets"])
         donor_subsets = tuple(job.get("donor_subsets", ()))
         trained = json.loads((output / "result.json").read_text())["history"][-1]
-        full = evaluate(runtime, list(subsets), generator, conditioning)
+        full_finetune = bool(job.get("full_finetune"))
+        full = evaluate(
+            runtime, list(subsets), generator, conditioning, per_cohort=full_finetune
+        )
+        if full_finetune:
+            # No coefficient sweep (below) for a full fine-tune: its per-row
+            # validation records are this evaluation's.
+            record["validation"] = full
         # Exact on CPU; reported (not enforced): GPU kernels may differ.
         record["reproduction"] = {
             "score": full["score"],
