@@ -105,3 +105,10 @@
   in-domain gain does not carry to OOD at 24K). At 24K, full fine-tuning is the strongest arm on every split.
 - AMB 24K reading controls started 12:37 on GPU 1 (after the full FT 24K lane freed memory). HF push of full FT 24K
   (≈ 4.2 GB fp32 weights) running in the background.
+- **Full FT 24K on HF** (`erdem-erdem/dyn-spec-dflash-newmix24k-full-ft-3ep-kl` @ 823ea432, 12.6 GB incl. fp32 weights
+  and optimizer state).
+- **AMB 24K reading controls done 12:53** (`output/dflash-lora/amb/controls/controls_24k.json`, 600 validation rows):
+  own τ 6.254; same-domain swap −0.011 [−0.018, −0.005]; cross-domain swap −0.034 [−0.045, −0.025]; domain-mean ΔW
+  −0.003; global-mean ΔW −0.018; prompt-free (M = I + c) −0.177. Same reading as the big generator at 24K (centroid
+  −0.001, global mean −0.029, cross swap −0.074): **a domain router**, with a smaller routing part (about 0.015–0.02 vs
+  0.03) since all its updates share one rank-64 subspace.
