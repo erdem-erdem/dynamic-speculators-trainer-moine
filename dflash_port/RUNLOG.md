@@ -512,3 +512,8 @@ The template is below. Record failures as well as successes. Never edit past ent
 - Reading controls (03:29–03:52): 24K generator ≈ domain router (centroid −0.001); 102K small per-prompt part (centroid −0.016, swap_same −0.049).
 - HF: 24K models public (a0f26045, f88636ee); 102K models and 102K store blocked by the public storage quota (partial store repo @ a9bb9bd6).
 - Results page: https://claude.ai/artifact/MGQfFU1j2M2k8HKFNhtsuu.
+
+## 2026-11-21 AMB build (core-matrix generator ΔW = B·M(x)·A; `dflash_port/amb/`)
+
+- Implemented `architecture.parameterization: core` (A,B fp32 static masters, per-type M heads, M = I + g(x)); 15 new tests, generator suite 414 passed.
+- GPU smoke (24K store, 60 updates): 23.6M generator parameters; generator fwd+bwd ≈ 45 ms/update; validation 0.4447 → 0.4487; eval reload and reading controls run. Trainings wait for the user's go.

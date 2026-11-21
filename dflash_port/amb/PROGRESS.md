@@ -31,3 +31,28 @@
   (`run_arm.py --dry-run`): 4,000 / 17,000 updates, `parameterization: core`.
 - GPU smoke started (GPU 1): `newmix/smoke_amb_r64_24k.yaml`, 60 updates, validation at 30 / 60, no hub / W&B; log
   `/workspace/yusuf/runs/amb/smoke_train.log`.
+- Full generator unit suite: **414 passed, 10 skipped, 0 failed** (14.5 min). Committed `f004b08`.
+- **GPU smoke training passed** (GPU 1, 24K store, 60 updates, 06:25–06:32):
+  - Generator parameters **23,609,536** (A,B 8,519,680 + M heads 4,210,688 + trunk), vs 448,790,720 for the generator
+    r64.
+  - Per update: generator forward ≈ 15–30 ms, generator backward ≈ 26–32 ms (current generator r64: ≈ 677 / 32 ms);
+    drafter forward / backward ≈ 430 / 390 ms as before; steady wall ≈ 1.4–2.9 s per update with a cold store cache.
+  - Validation score (full_acc, pooled): 0.4447 (update 0) → 0.4448 (30) → 0.4487 (60): it learns from the base.
+  - Checkpoint saved; host RSS grows with the activation cache, as in the other runs.
+- Next: eval-mode reload (`run_arm.py --mode eval`) and reading controls (`--quick`, 10 rows per domain) on the smoke
+  checkpoint.
+- **Eval-mode reload passed:** `run_arm.py --mode eval` on the smoke checkpoint: validation score 0.448733 vs 0.448739 at
+  the end of training (batched-kernel noise), status completed.
+- **Reading controls run on a core generator** (`controls.py --quick`, 600 validation rows, 443 s): own τ 6.102;
+  swap_same +0.001, swap_cross −0.002, zbar +0.001, mean +0.004 (all ≈ 0 after 60 updates: M is still ≈ constant),
+  bias_only −0.085 (dropping the head-weight part W·d removes the shared M learned so far, as for factor heads).
+  Output `output/dflash-lora/amb/smoke_controls.json`.
+- **Ready to train.** Commands (both GPUs; each lane: train → eval → test → OOD v4):
+  `nohup scripts/dflash_port/run_lane.sh 0 /workspace/yusuf/runs/amb/lanes examples/dflash-lora/matrices/newmix24k_amb_r64.yaml > /workspace/yusuf/runs/amb/lanes/lane0.log 2>&1 &`
+  and `... run_lane.sh 1 ... newmix100k_amb_r64.yaml > .../lane1.log` (both sizes in parallel, one per GPU; host RAM held
+  ≈ 354 GB with two lanes in the NEWMIX runs, within the 512 GB limit). W&B names come from the
+  recipes (`dflash-newmix{24k,100k}-amb-attn-r64-3ep-kl-pt256-gseed42`). Expected time: 24K ≈ 2 h, 102K ≈ 8.5 h
+  (drafter-bound; the generator is now ≈ 45 ms of each update).
+- Caveats: HF public storage is full, so the model pushes will fail until space is freed (models ≈ 95 MB each in fp32
+  A/B + bf16 trunk). The GENDIAG offline summary scripts (`gendiag/internals.py`, `summarize_diag.py`) still read A/B
+  heads only; not needed for training or controls.
