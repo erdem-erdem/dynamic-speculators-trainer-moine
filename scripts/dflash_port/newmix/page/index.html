@@ -41,33 +41,33 @@
 <div class="nm">
   <header class="nm-section" id="top">
     <h1>NEWMIX Drafter Results</h1>
-    <p class="nm-lede" id="takeaway">On the new 6-domain dataset, the generator beats the rank-matched static LoRA in distribution after 24K rows (<b data-draw="tk-gen-static" data-source="pairs" data-field="d_tau" data-where="comparison=24K generator − static&amp;split=test&amp;scope=all">—</b> τ on test), while both clearly improve the base drafter; out of distribution the generator trails slightly (<b data-draw="tk-gen-static-ood" data-source="pairs" data-field="d_tau" data-where="comparison=24K generator − static&amp;split=OOD&amp;scope=all">—</b>).</p>
-    <p class="nm-muted">Qwen3-8B target, z-lab DFlash drafter (block 16). τ is the average accepted length per 16-token draft block, counting the verifier's bonus token; acceptance rate is (τ − 1) / 15. "All" is the mean over the six domains (for OOD v4, over its 12 benchmarks). Intervals are 95 % paired bootstrap intervals over rows, stratified by domain. One seed per arm. The 102K runs are still training; their numbers appear here when they finish.</p>
+    <p class="nm-lede" id="takeaway">On the new 6-domain dataset the generator beats the rank-matched static LoRA in distribution, and the gap grows with data: <b data-draw="tk-gs24" data-source="pairs" data-field="d_tau" data-where="comparison=24K generator − static&amp;split=test&amp;scope=all">—</b> τ on test after 24K rows, <b data-draw="tk-gs102" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=test&amp;scope=all">—</b> after 102K. The static LoRA barely improves with 4× more data; the generator keeps learning. Out of distribution the two arms tie (<b data-draw="tk-gs102-ood" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=OOD&amp;scope=all">—</b> at 102K).</p>
+    <p class="nm-muted">Qwen3-8B target, z-lab DFlash drafter (block 16). τ is the average accepted length per 16-token draft block, counting the verifier's bonus token; acceptance rate is (τ − 1) / 15. "All" is the mean over the six domains (for OOD v4, over its 12 benchmarks). Intervals are 95 % paired bootstrap intervals over rows, stratified by domain. One seed per arm. All four runs are complete (2026-11-21).</p>
   </header>
 
   <section class="nm-section" id="key">
     <div class="nm-cards">
+      <div class="nm-card" id="card-gs102">
+        <span class="nm-muted">Generator − static, 102K, test</span>
+        <span class="nm-big" data-draw="card-gs102" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=test&amp;scope=all">—</span>
+        <span class="nm-ci" data-draw="card-gs102-ci">—</span>
+        <span class="nm-muted">τ difference on the same 600 rows</span>
+      </div>
       <div class="nm-card" id="card-gs">
         <span class="nm-muted">Generator − static, 24K, test</span>
         <span class="nm-big" data-draw="card-gs" data-source="pairs" data-field="d_tau" data-where="comparison=24K generator − static&amp;split=test&amp;scope=all">—</span>
         <span class="nm-ci" data-draw="card-gs-ci">—</span>
         <span class="nm-muted">τ difference on the same 600 rows</span>
       </div>
-      <div class="nm-card" id="card-s">
-        <span class="nm-muted">Static r64 vs base, 24K, test</span>
-        <span class="nm-big" data-draw="card-s" data-source="summary" data-field="d_tau" data-where="eval_sets=NEWMIX&amp;arm=24K static r64&amp;split=test">—</span>
-        <span class="nm-ci" data-draw="card-s-rel">—</span>
-        <span class="nm-muted">gain in τ over the unadapted drafter</span>
-      </div>
-      <div class="nm-card" id="card-g">
-        <span class="nm-muted">Generator r64 vs base, 24K, test</span>
-        <span class="nm-big" data-draw="card-g" data-source="summary" data-field="d_tau" data-where="eval_sets=NEWMIX&amp;arm=24K generator r64&amp;split=test">—</span>
-        <span class="nm-ci" data-draw="card-g-rel">—</span>
-        <span class="nm-muted">gain in τ over the unadapted drafter</span>
+      <div class="nm-card" id="card-g102">
+        <span class="nm-muted">102K generator vs base, test</span>
+        <span class="nm-big" data-draw="card-g102" data-source="summary" data-field="d_tau" data-where="eval_sets=NEWMIX&amp;arm=102K generator r64&amp;split=test">—</span>
+        <span class="nm-ci" data-draw="card-g102-rel">—</span>
+        <span class="nm-muted">best arm; gain in τ over the unadapted drafter</span>
       </div>
       <div class="nm-card" id="card-ood">
-        <span class="nm-muted">Generator − static, 24K, OOD v4</span>
-        <span class="nm-big" data-draw="card-ood" data-source="pairs" data-field="d_tau" data-where="comparison=24K generator − static&amp;split=OOD&amp;scope=all">—</span>
+        <span class="nm-muted">Generator − static, 102K, OOD v4</span>
+        <span class="nm-big" data-draw="card-ood" data-source="pairs" data-field="d_tau" data-where="comparison=102K generator − static&amp;split=OOD&amp;scope=all">—</span>
         <span class="nm-ci" data-draw="card-ood-ci">—</span>
         <span class="nm-muted">1,010 rows from 12 public benchmarks</span>
       </div>
@@ -80,11 +80,11 @@
       <div><h3>NEWMIX test (600 rows)</h3><div class="nm-chart" data-draw="vsbase-test" data-source="summary"></div></div>
       <div><h3>OOD v4 (1,010 rows)</h3><div class="nm-chart" data-draw="vsbase-ood" data-source="summary"></div></div>
     </div>
-    <div class="nm-legend"><span><i style="background: var(--nm-c0)"></i>trained on NEWMIX, static</span><span><i style="background: var(--nm-c1)"></i>trained on NEWMIX, generator</span><span><i style="background: var(--cds-chart-muted)"></i>trained on Nemotron, evaluated on these rows</span></div>
+    <div class="nm-legend"><span><i style="background: var(--nm-c0)"></i>NEWMIX 24K static</span><span><i style="background: var(--nm-c1)"></i>NEWMIX 24K generator</span><span><i style="background: var(--nm-c2)"></i>NEWMIX 102K static</span><span><i style="background: var(--nm-c3)"></i>NEWMIX 102K generator</span><span><i style="background: var(--cds-chart-muted)"></i>trained on Nemotron, evaluated on these rows</span></div>
     <div class="nm-explain">
       <div><b>What it tests</b><span>How much each adapted drafter improves on the unadapted drafter, on held-out rows of the new dataset and on outside benchmarks.</span></div>
       <div><b>How</b><span>Bars are the τ difference to the base drafter on exactly the same rows; whiskers are 95 % intervals. Grey bars are the earlier checkpoints trained on Nemotron data, loaded and evaluated on the new rows with their architecture checked against the original run.</span></div>
-      <div><b>What it means</b><span>Training on the new data helps more than the Nemotron-trained adapters on the new domains, and the 24K generator is the best arm in distribution. On OOD v4 the new-data static is ahead of the 24K generator.</span></div>
+      <div><b>What it means</b><span>Training on the new data helps more than the Nemotron-trained adapters on the new domains. The 102K generator is the best arm by a clear margin in distribution; the 102K static is only slightly better than the 24K static. On OOD v4 all NEWMIX arms land close together, with the 102K arms marginally ahead.</span></div>
     </div>
   </section>
 
@@ -96,7 +96,7 @@
     <div class="nm-explain">
       <div><b>What it tests</b><span>Whether a drafter learns more from 24K rows of the new data than from 24K rows of Nemotron data, measured relative to where each starts.</span></div>
       <div><b>How</b><span>Each run is compared with the base drafter on its own test set: NEWMIX runs on the NEWMIX test (100 rows per domain), Nemotron runs on the Nemotron test (500 rows). The bar is the relative increase in acceptance rate, (rate − base rate) / base rate. The table gives the absolute numbers behind it.</span></div>
-      <div><b>What it means</b><span>The new data gives clearly larger relative gains. Part of this is headroom: the base drafter starts lower on the new data, mainly on chat and role-play, so there is more to learn. Absolute Δτ is also larger on the new data, so it is not only a ratio effect.</span></div>
+      <div><b>What it means</b><span>At 24K the new data gives about 1.6× (static) and 1.8× (generator) the relative gain of Nemotron 24K runs, and at ~100K the NEWMIX generator reaches +8.5 % against +4.5–4.7 % for Nemotron 100K. Part of this is headroom: the base drafter starts lower on the new data (τ 5.86 vs 7.25). Absolute Δτ is also larger on the new data, so it is not only a ratio effect; but with one target and two different test sets, “easier data” and “more headroom” cannot be fully separated.</span></div>
     </div>
   </section>
 
@@ -106,17 +106,17 @@
       <div><h3>Gain over base by domain (test)</h3><div class="nm-chart" data-draw="dom-gain" data-source="domains"></div></div>
       <div><h3>Generator − static by domain (test and validation)</h3><div class="nm-chart" data-draw="dom-gs" data-source="pairs"></div></div>
     </div>
-    <div class="nm-scroll"><table data-source="domains" id="dom-table"><thead><tr><th class="l">Domain</th><th>base τ</th><th>base accept. rate</th><th>static Δτ</th><th>generator Δτ</th><th>Nemotron ABL24K r64 Δτ</th></tr></thead><tbody data-draw="dom-table"></tbody></table></div>
+    <div class="nm-scroll"><table data-source="domains" id="dom-table"><thead><tr><th class="l">Domain</th><th>base τ</th><th>base accept. rate</th><th>24K static Δτ</th><th>24K generator Δτ</th><th>102K static Δτ</th><th>102K generator Δτ</th><th>Nemotron ABL24K r64 Δτ</th></tr></thead><tbody data-draw="dom-table"></tbody></table></div>
     <div class="nm-explain">
       <div><b>What it tests</b><span>Which of the six domains the drafter improves on, and where the generator's per-prompt LoRA adds something over one shared LoRA.</span></div>
       <div><b>How</b><span>Left: τ gain over base per domain on the test rows (100 per domain). Right: the paired generator − static difference per domain on test and validation, with 95 % intervals; two independent row sets agreeing makes a result more credible.</span></div>
-      <div><b>What it means</b><span>Formal (SQL, Lean, TikZ) gains the most, and it is also where the generator's advantage sits. Chat and role-play start lowest and gain least: their answers are open-ended and harder to predict. Math, science and chat show no generator advantage.</span></div>
+      <div><b>What it means</b><span>Formal (SQL, Lean, TikZ) gains the most, and it is also where most of the generator's advantage sits (102K: about +0.46 on both test and validation), followed by code. Chat and role-play start lowest and gain least: their answers are open-ended and harder to predict. Science and chat show no generator advantage at either size; at 102K math and role-play gain a little.</span></div>
     </div>
   </section>
 
   <section class="nm-section" id="subdomains">
     <h2>Per sub-domain and formal task type</h2>
-    <div class="nm-scroll"><table data-source="subdomains" id="sub-table"><thead><tr><th class="l">Domain</th><th class="l">Sub-domain</th><th>rows</th><th>base τ</th><th>static Δτ</th><th>generator Δτ</th></tr></thead><tbody data-draw="sub-table"></tbody></table></div>
+    <div class="nm-scroll"><table data-source="subdomains" id="sub-table"><thead><tr><th class="l">Domain</th><th class="l">Sub-domain</th><th>rows</th><th>base τ</th><th>24K static Δτ</th><th>24K generator Δτ</th><th>102K static Δτ</th><th>102K generator Δτ</th></tr></thead><tbody data-draw="sub-table"></tbody></table></div>
     <h3>Formal task types (test, base τ and τ after training)</h3>
     <div class="nm-chart" data-draw="tasks" data-source="tasks"></div>
     <div class="nm-explain">
@@ -129,11 +129,23 @@
   <section class="nm-section" id="ood">
     <h2>OOD v4: each benchmark</h2>
     <div class="nm-chart" data-draw="ood" data-source="ood"></div>
-    <div class="nm-legend"><span><i style="background: var(--nm-c0)"></i>static</span><span><i style="background: var(--nm-c1)"></i>generator</span></div>
+    <div class="nm-legend"><span><i style="background: var(--nm-c0)"></i>24K static</span><span><i style="background: var(--nm-c1)"></i>24K generator</span><span><i style="background: var(--nm-c2)"></i>102K static</span><span><i style="background: var(--nm-c3)"></i>102K generator</span></div>
     <div class="nm-explain">
       <div><b>What it tests</b><span>Whether the adaptation transfers to prompts that are not from the training distribution.</span></div>
       <div><b>How</b><span>Gain in τ over base per benchmark: MT-Bench, translation, summarization, QA, math reasoning and RAG (80 each), HumanEval, GSM8K, MATH-500, MBPP and LiveCodeBench (100 each), AIME 2025 (30). Answers are capped at 1,024 tokens; AIME and MATH-500 answers are mostly cut there. MATH-500 problems were checked against the training data and near-copies replaced.</span></div>
-      <div><b>What it means</b><span>Both arms improve every benchmark. The generator's in-distribution advantage does not carry over: out of distribution the shared static LoRA is at least as good.</span></div>
+      <div><b>What it means</b><span>All arms improve every benchmark. The generator's in-distribution advantage does not carry over: generator − static is −0.019 at 24K and +0.020 at 102K, a tie in practice. More data helps both arms a little out of distribution.</span></div>
+    </div>
+  </section>
+
+  <section class="nm-section" id="controls">
+    <h2>Does the generator read the prompt? Reading controls</h2>
+    <div class="nm-chart" data-draw="controls" data-source="controls"></div>
+    <div class="nm-legend"><span><i style="background: var(--nm-c1)"></i>24K generator</span><span><i style="background: var(--nm-c3)"></i>102K generator</span></div>
+    <div class="nm-scroll"><table data-source="controls" id="controls-table"><thead><tr><th class="l">What replaces the row's own LoRA</th><th>24K Δτ</th><th>24K 95 % CI</th><th>102K Δτ</th><th>102K 95 % CI</th></tr></thead><tbody data-draw="controls-table"></tbody></table></div>
+    <div class="nm-explain">
+      <div><b>What it tests</b><span>Whether the generator's gain comes from reading each prompt, from recognising its domain, or from a better single adapter.</span></div>
+      <div><b>How</b><span>On the 600 validation rows, each row is evaluated with its own generated LoRA and with substitutes: a LoRA generated for another row of the same or of another domain, the mean update of the row's domain, the mean update over all rows, and the prompt-free part. Bars are the τ change against the own LoRA (95 % paired intervals); near zero means the substitute is as good.</span></div>
+      <div><b>What it means</b><span>At 24K the generator is essentially a domain router: its domain-mean update is as good as its own (−0.001). At 102K a small per-prompt part appears (domain mean −0.016, same-domain donor −0.049). The lead over the static LoRA splits roughly into a better single update (≈ 0.03, the average of the generated updates is higher-rank than one rank-64 LoRA), domain routing (≈ 0.03 at 24K, ≈ 0.08 at 102K) and a per-prompt part (≈ 0 at 24K, ≈ 0.02 at 102K).</span></div>
     </div>
   </section>
 
@@ -147,7 +159,7 @@
     <div class="nm-explain">
       <div><b>What it tests</b><span>How fast each run learns, and whether the new data is learned faster than Nemotron data at the same size.</span></div>
       <div><b>How</b><span>Left: τ on the run's own validation rows at each checkpoint, as % gain over its own first evaluation, plotted against the fraction of training done so runs of different length line up. Right: the training loss logged to W&amp;B.</span></div>
-      <div><b>What it means</b><span>The new-data runs climb higher and keep improving to the end, while the Nemotron 24K runs flatten after about a third of training. The loss barely moves for any run: it is dominated by hard, unpredictable tokens, so validation τ is the signal to read.</span></div>
+      <div><b>What it means</b><span>The new-data runs climb higher and keep improving to the end, while the Nemotron 24K runs flatten after about a third of training. The 102K generator separates from the 102K static early and keeps the lead; the 102K static ends barely above the 24K runs. The loss barely moves for any run: it is dominated by hard, unpredictable tokens, so validation τ is the signal to read.</span></div>
     </div>
   </section>
 
@@ -165,8 +177,9 @@
 
   <details class="nm-section" id="notes">
     <summary>Setup, definitions and caveats</summary>
-    <p>Both arms: q/k/v/o of all 5 drafter layers, rank 64, α 128, KL to the target with D-PACE weights, AdamW lr 1e-4, 18 rows per update, one LoRA per row, 3 epochs (24K: 4,000 updates; 102K: 17,000), seed 42. The static LoRA has 8.5M trainable parameters; the generator, heads shared across layers with decoder width 256, has 448.8M. The comparison is matched in rank, not in parameters: on Nemotron data a larger static rank closed similar gaps.</p>
-    <p>Evaluation is offline and teacher-forced on stored Qwen3-8B hidden states: validation and test are 100 held-out rows per domain each, stratified by sub-domain and checked against every training row; OOD v4 is 1,010 rows from 12 public benchmarks. Validation was used during training; test was not. Whether the generator reads the individual prompt or mainly routes by domain has not been measured yet: its generated LoRAs are strongly domain-dependent.</p>
+    <p>Both arms: q/k/v/o of all 5 drafter layers, rank 64, α 128, KL to the target with D-PACE weights, AdamW lr 1e-4, 18 rows per update, one LoRA per row, 3 epochs (24K: 4,000 updates; 102K: 17,000), seed 42. The static LoRA has 8.5M trainable parameters; the generator, heads shared across layers with decoder width 256, has 448.8M. The comparison is matched in rank, not in parameters: on Nemotron data a rank-512 static matched the generator at 100K; a high-rank static on the new 102K data has not been run.</p>
+    <p>The 102K models and the 102K activation store could not be uploaded to Hugging Face (public storage quota full); they are kept locally.</p>
+    <p>Evaluation is offline and teacher-forced on stored Qwen3-8B hidden states: validation and test are 100 held-out rows per domain each, stratified by sub-domain and checked against every training row; OOD v4 is 1,010 rows from 12 public benchmarks. Validation was used during training; test was not. The reading controls above use the same validation rows; their τ is pooled slightly differently from the headline numbers (own τ 6.282 / 6.377 vs 6.290 / 6.386).</p>
     <p>The Nemotron comparison uses each family's own base drafter and own test set; the two test sets differ in content and difficulty, which is why the relative gain is shown next to the absolute numbers.</p>
   </details>
 </div>
@@ -297,16 +310,18 @@ window.NM = (function () {
       el.textContent = v === null || v === undefined ? '—' : v;
     });
   }
-  put('tk-gen-static', () => { const d = pair('24K generator − static', 'test'); return d && f3(d.d_tau); });
-  put('tk-gen-static-ood', () => { const d = pair('24K generator − static', 'OOD'); return d && f3(d.d_tau); });
+  const ci = (d) => `95 % CI [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`;
+  put('tk-gs24', () => { const d = pair('24K generator − static', 'test'); return d && f3(d.d_tau); });
+  put('tk-gs102', () => { const d = pair('102K generator − static', 'test'); return d && f3(d.d_tau); });
+  put('tk-gs102-ood', () => { const d = pair('102K generator − static', 'OOD'); return d && f3(d.d_tau); });
+  put('card-gs102', () => { const d = pair('102K generator − static', 'test'); return d && f3(d.d_tau); });
+  put('card-gs102-ci', () => { const d = pair('102K generator − static', 'test'); return d && ci(d); });
   put('card-gs', () => { const d = pair('24K generator − static', 'test'); return d && f3(d.d_tau); });
-  put('card-gs-ci', () => { const d = pair('24K generator − static', 'test'); return d && `95 % CI [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`; });
-  put('card-ood', () => { const d = pair('24K generator − static', 'OOD'); return d && f3(d.d_tau); });
-  put('card-ood-ci', () => { const d = pair('24K generator − static', 'OOD'); return d && `95 % CI [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`; });
-  put('card-s', () => { const d = summ('24K static r64', 'test'); return d && f3(d.d_tau); });
-  put('card-s-rel', () => { const d = summ('24K static r64', 'test'); return d && `[${f3(d.ci_lo)}, ${f3(d.ci_hi)}] · acceptance rate ${p1(d.rel_rate_pct)} %`; });
-  put('card-g', () => { const d = summ('24K generator r64', 'test'); return d && f3(d.d_tau); });
-  put('card-g-rel', () => { const d = summ('24K generator r64', 'test'); return d && `[${f3(d.ci_lo)}, ${f3(d.ci_hi)}] · acceptance rate ${p1(d.rel_rate_pct)} %`; });
+  put('card-gs-ci', () => { const d = pair('24K generator − static', 'test'); return d && ci(d); });
+  put('card-ood', () => { const d = pair('102K generator − static', 'OOD'); return d && f3(d.d_tau); });
+  put('card-ood-ci', () => { const d = pair('102K generator − static', 'OOD'); return d && ci(d); });
+  put('card-g102', () => { const d = summ('102K generator r64', 'test'); return d && f3(d.d_tau); });
+  put('card-g102-rel', () => { const d = summ('102K generator r64', 'test'); return d && `[${f3(d.ci_lo)}, ${f3(d.ci_hi)}] · acceptance rate ${p1(d.rel_rate_pct)} %`; });
 })();
 </script>
 
@@ -315,7 +330,7 @@ window.NM = (function () {
 (function () {
   const { f3, t3, p1, DOMAINS, rows, failed, num, hbars, lines } = NM;
   const C0 = dash.colors[0], C1 = dash.colors[1], MUTED = 'var(--cds-chart-muted)';
-  const color = (r) => (r.family === 'NEWMIX' ? (r.kind === 'generator' ? C1 : C0) : MUTED);
+  const color = (r) => (r.family === 'NEWMIX' ? dash.colors[(r.data === 'NEWMIX 102K' ? 2 : 0) + (r.kind === 'generator' ? 1 : 0)] : MUTED);
 
   function vsBase(split, el) {
     const r = rows('summary');
@@ -398,10 +413,9 @@ window.NM = (function () {
     for (const dom of DOMAINS) {
       const g = (arm) => r.find((x) => x.arm === arm && x.split === 'test' && x.domain === dom);
       const b = g('base'); if (!b) continue;
-      const s = g('24K static r64'), gen = g('24K generator r64');
-      const nem = (rows('domains') || []).find((x) => x.arm === 'Nemotron ABL24K static r64' && x.split === 'test' && x.domain === dom);
+      const dd = (arm) => { const x = g(arm); return x ? f3(x.d_tau) : '—'; };
       const tr = el.insertRow();
-      [dom, t3(b.tau), (100 * b.rate).toFixed(1) + ' %', s ? f3(s.d_tau) : '—', gen ? f3(gen.d_tau) : '—', nem ? f3(nem.d_tau) : '—']
+      [dom, t3(b.tau), (100 * b.rate).toFixed(1) + ' %', dd('24K static r64'), dd('24K generator r64'), dd('102K static r64'), dd('102K generator r64'), dd('Nemotron ABL24K static r64')]
         .forEach((c, i) => { const td = tr.insertCell(); td.textContent = c; if (i === 0) td.className = 'l'; });
     }
   });
@@ -414,9 +428,9 @@ window.NM = (function () {
     base.sort((a, b) => DOMAINS.indexOf(a.domain) - DOMAINS.indexOf(b.domain) || a.sub_domain.localeCompare(b.sub_domain));
     for (const b of base) {
       const g = (arm) => r.find((x) => x.arm === arm && x.split === 'test' && x.domain === b.domain && x.sub_domain === b.sub_domain);
-      const s = g('24K static r64'), gen = g('24K generator r64');
+      const dd = (arm) => { const x = g(arm); return x && x.d_tau !== null ? f3(x.d_tau) : '—'; };
       const tr = el.insertRow();
-      [b.domain, b.sub_domain, b.rows, t3(b.tau), s ? f3(s.d_tau) : '—', gen ? f3(gen.d_tau) : '—']
+      [b.domain, b.sub_domain, b.rows, t3(b.tau), dd('24K static r64'), dd('24K generator r64'), dd('102K static r64'), dd('102K generator r64')]
         .forEach((c, i) => { const td = tr.insertCell(); td.textContent = c; if (i < 2) td.className = 'l'; });
     }
   });
@@ -425,7 +439,7 @@ window.NM = (function () {
     if (!r) return failed(el, 'tasks');
     const t = r.filter((x) => x.split === 'test');
     const tasks = [...new Set(t.map((x) => x.task_type))].filter((x) => x && x !== '-').sort();
-    const arms = [['base', 'var(--cds-chart-muted)'], ['24K static r64', C0], ['24K generator r64', C1]];
+    const arms = [['base', 'var(--cds-chart-muted)'], ['24K static r64', C0], ['24K generator r64', C1], ['102K static r64', dash.colors[2]], ['102K generator r64', dash.colors[3]]];
     const its = [];
     for (const task of tasks) for (const [arm, col] of arms) {
       const d = t.find((x) => x.arm === arm && x.task_type === task);
@@ -445,6 +459,39 @@ window.NM = (function () {
       if (d) its.push({ label: bch.replace(/^ood-/, ''), v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: col, tip: [`${bch.replace(/^ood-/, '')} · ${arm}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, `τ ${t3(d.tau)}`] });
     }
     hbars(el, its, { xLabel: 'Δτ vs base (OOD v4)', aria: 'Gain over base per OOD benchmark' });
+  });
+
+  const CTRL = [
+    ['swap_cross', 'LoRA of a row from another domain'],
+    ['zbar', 'decoder fed the mean condition'],
+    ['mean', 'mean update over all rows'],
+    ['swap_same', 'LoRA of another row, same domain'],
+    ['centroid', 'mean update of the row\'s domain'],
+    ['pca_8', 'mean + top-8 directions of own deviation'],
+  ];
+  const CTRL_ALL = [['base', 'no LoRA'], ['bias_only', 'head biases only (prompt-free part)'], ...CTRL, ['coef_2', 'mean + 2 × own deviation'], ['coef_-1', 'mean − own deviation']];
+  dash.draw('controls', (el) => {
+    const r = rows('controls');
+    if (!r) return failed(el, 'controls');
+    const its = [];
+    for (const [v, label] of CTRL) for (const [run, col] of [['24K generator r64', C1], ['102K generator r64', dash.colors[3]]]) {
+      const d = r.find((x) => x.run === run && x.variant === v);
+      if (d && d.d_tau !== null) its.push({ label, v: +d.d_tau, lo: num(d.ci_lo), hi: num(d.ci_hi), color: col, tip: [`${label} · ${run}`, `Δτ ${f3(d.d_tau)} [${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`, d.own_win_share !== null ? `own LoRA better on ${d3.format('.0%')(d.own_win_share)} of rows` : ''].filter(Boolean) });
+    }
+    hbars(el, its, { xLabel: 'Δτ vs the row\'s own generated LoRA (validation)', aria: 'Reading controls: tau change when the own LoRA is replaced' });
+  });
+  dash.draw('controls-table', (el) => {
+    const r = rows('controls');
+    el.replaceChildren();
+    if (!r) return;
+    for (const [v, label] of CTRL_ALL) {
+      const g = (run) => r.find((x) => x.run === run && x.variant === v);
+      const a = g('24K generator r64'), b = g('102K generator r64');
+      if (!a && !b) continue;
+      const tr = el.insertRow();
+      const c = (d) => (d && d.d_tau !== null ? [f3(d.d_tau), `[${f3(d.ci_lo)}, ${f3(d.ci_hi)}]`] : ['—', '—']);
+      [label, ...c(a), ...c(b)].forEach((x, i) => { const td = tr.insertCell(); td.textContent = x; if (i === 0) td.className = 'l'; });
+    }
   });
 
   const CURVES = [

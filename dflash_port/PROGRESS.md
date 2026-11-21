@@ -46,7 +46,7 @@
   3. Tier 5 (24K / 100K) when the 24K data arrives;
   4. serving check on stock vLLM and P5 (guidellm suite research) later.
 
-- **NEWMIX (2026-11-20): stores from the new 6-domain dataset — start at `dflash_port/newmix/` (PLAN, PROGRESS, TODO).**
+- **NEWMIX (2026-11-20/21): stores from the new 6-domain dataset and 4 trainings — start at `dflash_port/newmix/` (PLAN, PROGRESS, TODO); results `reporting/dflash/NEWMIX.md` (generator − static +0.061 at 24K, +0.135 at 102K on test; OOD tie).**
   Release `n0001-102k` (Qwen3-8B answers, sampling: greedy loops 2.2 %, `DECODING_CHECK.md`) on HF
   `erdem-erdem/dyn-spec-qwen3-8b-trajectories-v2` @ a19cde43 (private); stores `activation-store-newmix{24k,100k}`
   (6 categories × 4,000 / 17,000 rows + 200 + 200 eval rows + OOD v4), pushed public (rate-limited retries). Eval sets

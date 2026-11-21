@@ -504,3 +504,11 @@ The template is below. Record failures as well as successes. Never edit past ent
 - Code: `CampaignConfig.categories`; `run_arm.py --eval-rows`, `--checkpoint-from` (guarded); `compare_arms.py --eval-name`. Regression: only the 5 known `modal` failures.
 - Base evals (GPU 0): τ val 5.996 / test 5.859 / OOD v4 6.161. Cross-eval of 6 Nemotron checkpoints: +0.18–0.25 over base; generator − static: tie at 24K, −0.025 at 100K (`dflash_port/newmix/XEVAL.md`).
 - Store pushes: private push refused (HF private storage limit) → public (user). 24K then hit the 128 commits / hour limit; `push_store_retry.sh` resumes after pauses; 100K queued after it.
+
+## 2026-11-20/21 NEWMIX trainings (user mandate; report `reporting/dflash/NEWMIX.md`)
+
+- 24K static r64 / generator r64 (3 ep; GPU 0 / 1): test 6.102 / 6.163 (base 5.859); gen − static +0.061 [+0.045, +0.077]; OOD −0.019.
+- 102K static r64 / generator r64 (3 ep, 17,000 updates; 8 h 35 / 9 h 05): test 6.138 / 6.273; gen − static +0.135 [+0.117, +0.154] test, +0.126 val, +0.020 OOD.
+- Reading controls (03:29–03:52): 24K generator ≈ domain router (centroid −0.001); 102K small per-prompt part (centroid −0.016, swap_same −0.049).
+- HF: 24K models public (a0f26045, f88636ee); 102K models and 102K store blocked by the public storage quota (partial store repo @ a9bb9bd6).
+- Results page: https://claude.ai/artifact/MGQfFU1j2M2k8HKFNhtsuu.
