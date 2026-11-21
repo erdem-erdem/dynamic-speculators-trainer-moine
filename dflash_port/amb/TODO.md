@@ -13,10 +13,19 @@
 ## Optional
 - [ ] GENDIAG offline summary scripts (internals.py, summarize_diag.py) for M heads
 
-## After the user confirms
-- [ ] Train AMB r64 on 24K (3 ep) → eval / test / OOD v4 → controls → HF push (HF public quota is full!)
-- [ ] Train AMB r64 on 102K (3 ep) → same
-- [ ] Report `reporting/dflash/AMB.md`; add to the results page
+## Trainings (user go 2026-11-21: AMB r64 + full fine-tune, 24K and 102K)
+- [x] Full fine-tune arm implemented + tested; LR probe → 3e-5
+- [x] AMB 24K: train (4,000 upd) + eval + test done 11:0x; OOD v4 running; HF push after lane
+- [ ] AMB 24K: OOD done; HF push verified (hub.json) or local copy noted
+- [ ] AMB 24K reading controls (queued; runs after full FT 24K frees GPU 1)
+- [ ] Full FT 24K (GPU 1, since 09:08) → eval / test / OOD → HF
+- [ ] AMB 102K (GPU 1, since 08:14, ETA ≈ 20:00) → eval / test / OOD → HF → controls
+- [ ] Full FT 102K (GPU 0, queued after AMB 24K lane) → eval / test / OOD → HF
+- [ ] `analysis.py --resamples 5000`; export for the comparison page
+- [ ] Report `reporting/dflash/AMB.md` (AMB + full FT; 5-way comparison at 24K and 102K)
+- [ ] Final academic artifact: base vs static LoRA vs big generator vs AMB (M generator) vs full FT, 24K + 102K,
+      with method/workflow diagrams
+- [ ] EXPERIMENT_MATRIX, RUNLOG, dflash_port/PROGRESS pointers; commit
 
 ## Future directions (user 2026-11-21)
 - Diagonal M = diag(1 + s(x)) (needs SVD-aligned A,B to be meaningful)

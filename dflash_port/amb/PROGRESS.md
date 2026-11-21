@@ -83,3 +83,8 @@
 - Full-FT eval fix (before any full-FT eval ran): per-row validation records (`record["validation"]`), since the
   adapter coefficient sweep that holds them for LoRA arms is skipped. `analysis.py` now includes AMB and full FT
   (vs base, vs static, vs generator, full FT vs AMB, 102K vs 24K).
+- **AMB 24K trained (10:56, 4,000 updates, 2 h 42).** Validation score 0.4568 (static r64 0.4555, generator r64
+  0.4589); eval reload 0.456771 vs 0.456778 (flagged "not reproduced" only by the exact-match check; bf16 noise, as in
+  the smoke). Coefficient sweep peaks at coef 2 (= the trained scale). **Test 0.4476** (static 0.4460, generator
+  0.4498): AMB sits between static and the big generator at 24K, as the PLAN expectation predicted (no rank > 64 gain).
+  Paired CIs follow in the analysis. OOD v4 running 11:07.
