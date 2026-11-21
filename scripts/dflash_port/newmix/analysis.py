@@ -36,6 +36,11 @@ NEWMIX = {  # label: (run dir, eval name)
     "24K generator r64": (RUNS / "newmix24k/newmix24k-generator-attn-r64-3ep-kl-pt256", "newmix24k"),
     "102K static r64": (RUNS / "newmix100k/newmix100k-static-lora-attn-r64-3ep-kl", "newmix100k"),
     "102K generator r64": (RUNS / "newmix100k/newmix100k-generator-attn-r64-3ep-kl-pt256", "newmix100k"),
+    # 2026-11-21: AMB core-matrix generator (B·M(x)·A, r64) and full drafter fine-tune
+    "24K AMB r64": (RUNS / "newmix24k/newmix24k-amb-attn-r64-3ep-kl-pt256", "newmix24k"),
+    "102K AMB r64": (RUNS / "newmix100k/newmix100k-amb-attn-r64-3ep-kl-pt256", "newmix100k"),
+    "24K full FT": (RUNS / "newmix24k/newmix24k-full-ft-3ep-kl", "newmix24k"),
+    "102K full FT": (RUNS / "newmix100k/newmix100k-full-ft-3ep-kl", "newmix100k"),
 }
 XEVAL = {
     "Nemotron MIX24K static r32": "mix24k-static-lora-attn-r32-3ep-kl",
@@ -244,6 +249,13 @@ def main():
         add(f"newmix/{split}/102K generator − static", ("102K generator r64", split), ("102K static r64", split), rows)
         add(f"newmix/{split}/102K static − 24K static", ("102K static r64", split), ("24K static r64", split), rows)
         add(f"newmix/{split}/102K generator − 24K generator", ("102K generator r64", split), ("24K generator r64", split), rows)
+        for size in ("24K", "102K"):
+            for a, b in (("AMB r64", "static r64"), ("AMB r64", "generator r64"), ("full FT", "static r64"),
+                         ("full FT", "generator r64"), ("full FT", "AMB r64")):
+                add(f"newmix/{split}/{size} {a.split()[0] if a != 'full FT' else 'full FT'} − {b.split()[0]}",
+                    (f"{size} {a}", split), (f"{size} {b}", split), rows)
+        add(f"newmix/{split}/102K AMB − 24K AMB", ("102K AMB r64", split), ("24K AMB r64", split), rows)
+        add(f"newmix/{split}/102K full FT − 24K full FT", ("102K full FT", split), ("24K full FT", split), rows)
         for label in NEMOTRON:
             if label != "base":
                 add(f"nemotron/{split}/{label} − base", (label, split), ("base", split), nrows)
