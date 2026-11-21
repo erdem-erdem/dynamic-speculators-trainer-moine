@@ -38,6 +38,13 @@ class Architecture(Settings):
     # running mean in evaluation), so the prompt-independent part of every
     # factor must live in the head biases. Omitted from the dump when False.
     head_centering: bool = False
+    # AMB 2026-11-21: "core" generates only an r x r matrix per module,
+    # dW = scale * B @ (I + g(x)) @ A, with A and B trained static parameters
+    # shared by all prompts (float32 masters) and g(x) from a zero-initialised
+    # head, so training starts as a plain static LoRA. "factors" (default)
+    # generates A and B per prompt. Omitted from the dump at the default so
+    # earlier run identities are unchanged.
+    parameterization: Literal["factors", "core"] = "factors"
 
     @model_serializer(mode="wrap")
     def _omit_default_input_mode(self, handler):
@@ -46,7 +53,15 @@ class Architecture(Settings):
             data.pop("input_mode")
         if data.get("head_centering") is False:
             data.pop("head_centering")
+        if data.get("parameterization") == "factors":
+            data.pop("parameterization")
         return data
+
+    @model_validator(mode="after")
+    def core_without_centring(self):
+        if self.parameterization == "core" and self.head_centering:
+            raise ValueError("parameterization='core' does not support head_centering")
+        return self
 
 
 class Optimization(Settings):

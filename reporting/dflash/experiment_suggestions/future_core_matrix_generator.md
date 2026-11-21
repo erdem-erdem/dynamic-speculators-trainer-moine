@@ -4,6 +4,10 @@
 
 *2026-11-14. Research and idea document only: no code was edited, no job was run. Provenance tags: **[repo]** = read from our code/reports; **[paper]** = stated in the paper (section/table given); **[mine]** = my own reasoning or arithmetic, unverified by experiment. Paper numbers were obtained through an HTML-to-text fetch of arXiv, not by reading the PDFs myself; treat exact figures as "as extracted" and re-check before citing in a report.*
 
+> **Update 2026-11-21:** picked up as **AMB** (`dflash_port/amb/`): formulation (c) joint, M = I + g(x) full, heads per
+> module type, r 64, on NEWMIX 24K / 102K. Diagonal (d1) and low-rank k = 4 (d2) cores are recorded as the next
+> ablations (user 2026-11-21).
+
 ## 0. Summary
 
 - **Core-matrix idea (ΔW = B·M(x)·A).** It is a sound, cheap design (generator outputs 20·r² numbers instead of 4.26M·(r/32)·2). Its closest relatives are LoRA-XS (trains only an r×r matrix between frozen SVD factors) and AdaLoRA's P·Λ·Q. [mine] The key structural fact: with a linear head, M(x) is *affine in the decoder code z*, so ΔW(x) is affine in z. A core generator with code width W is therefore exactly a **mixture of W+1 LoRAs that all share one (A,B) subspace**. That matches what we observe (2–3 effective dynamic directions) and makes it a restricted version of G1.

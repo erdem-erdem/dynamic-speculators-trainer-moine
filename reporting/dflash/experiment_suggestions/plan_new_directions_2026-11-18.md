@@ -72,6 +72,10 @@ one rank row of size d (S variant, 4.9M params total) [paper].
 | C-joint | A, B trained jointly at r128, M = I + g | |
 | Mix-K | weights over K static LoRA experts, experts initialized from per-domain static LoRAs | K logits per module |
 
+- **Update 2026-11-21 (user):** the first core arm is **AMB r64**: A, B trained jointly with the generator, M = I + g(x)
+  full r×r, heads per module type, r 64 (`dflash_port/amb/`). **Future directions (user 2026-11-21):** the diagonal core
+  M = diag(1 + s(x)) (C-diag; meaningful only with SVD-aligned A,B) and the low-rank core M = I + U(x)V(x)ᵀ with k = 4
+  (C-lowrank), as ablations after AMB r64.
 - Twin for every core arm: same frozen basis with a learned constant M. The generator must beat its twin, not only static.
 - Once heads are small, the encoder's first layer (20,481 → 512, ≈ 10.5M) dominates the size; consider a smaller input
   projection.

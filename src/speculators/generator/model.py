@@ -48,6 +48,14 @@ class LoRAGenerator(nn.Module):
         ABL24K 2026-11-14) shares the head *weights* per module type but gives
         every key its own A/B bias, i.e. a per-layer static LoRA plus a shared
         prompt-dependent part; at init it equals `"per_type"` per key.
+
+        `architecture.parameterization="core"` (AMB, 2026-11-21) keeps one
+        trained static pair A (r x in), B (out x r) per key, shared by all
+        prompts and stored as float32 masters, and generates only
+        M(x) = I + g(x) (r x r) per key from a zero-initialised head (one per
+        key or per module type). The factors returned are (A, B @ M(x)), so
+        dW(x) = scale * B @ M(x) @ A and every consumer of (A, B) pairs is
+        unchanged; at initialisation the model is exactly the static LoRA B @ A.
         """
         super().__init__()
         cfg = architecture or Architecture()
@@ -60,8 +68,16 @@ class LoRAGenerator(nn.Module):
         if head_sharing not in {"per_module", "per_type", "per_type_bias"}:
             raise ValueError(f"Unknown head_sharing {head_sharing!r}")
         self.head_sharing = head_sharing
+        self.parameterization = getattr(cfg, "parameterization", "factors")
+        if self.parameterization not in {"factors", "core"}:
+            raise ValueError(f"Unknown parameterization {self.parameterization!r}")
+        self.core = self.parameterization == "core"
+        if self.core and head_sharing == "per_type_bias":
+            raise ValueError("parameterization='core' supports per_module or per_type heads")
         self.constant_input = getattr(cfg, "input_mode", "prompt") == "constant"
         self.head_centering = bool(getattr(cfg, "head_centering", False))
+        if self.core and self.head_centering:
+            raise ValueError("parameterization='core' does not support head_centering")
         self.module_types = list(dict.fromkeys(t for t, _ in self.layout.values()))
         layers = [layer for _, layer in self.layout.values()]
         if any(not isinstance(layer, int) or layer < 0 for layer in layers):
@@ -99,7 +115,9 @@ class LoRAGenerator(nn.Module):
         )
         self.heads = nn.ModuleDict()
         own_bias = head_sharing == "per_type_bias"
-        for name, (in_features, out_features) in head_shapes.items():
+        if self.core:
+            self._init_core(shapes, head_shapes, rank, cfg.decoder_width)
+        for name, (in_features, out_features) in ({} if self.core else head_shapes).items():
             self.heads[name] = nn.ModuleDict(
                 {
                     "A": nn.Linear(cfg.decoder_width, rank * in_features, bias=not own_bias),
@@ -131,6 +149,75 @@ class LoRAGenerator(nn.Module):
                     f"decoded_mean__{key}", torch.zeros(cfg.decoder_width)
                 )
             self.register_buffer("decoded_batches", torch.zeros((), dtype=torch.long))
+
+    def _init_core(self, shapes, head_shapes, rank, width):
+        """AMB: zero-initialised M heads and static float32 A/B masters.
+
+        A and B are initialised like a static `AdapterLinear` (A Kaiming
+        uniform, B zero), so dW = 0 and the generator starts as that LoRA.
+        """
+        for name in head_shapes:
+            head = nn.Linear(width, rank * rank)
+            nn.init.zeros_(head.weight)
+            nn.init.zeros_(head.bias)
+            self.heads[name] = nn.ModuleDict({"M": head})
+        self.core_a = nn.ParameterDict()
+        self.core_b = nn.ParameterDict()
+        for key, (in_features, out_features) in shapes.items():
+            a = torch.empty(rank, in_features, dtype=torch.float32)
+            nn.init.kaiming_uniform_(a, a=math.sqrt(5))
+            self.core_a[key] = nn.Parameter(a)
+            self.core_b[key] = nn.Parameter(
+                torch.zeros(out_features, rank, dtype=torch.float32)
+            )
+        self.register_buffer(
+            "core_eye", torch.eye(rank, dtype=torch.float32), persistent=False
+        )
+
+    def _apply(self, fn, recurse=True):
+        # Keep the AMB static factors (and the identity) float32 masters when
+        # the generator is moved to bfloat16, as the static LoRA's parameters.
+        super()._apply(fn, recurse)
+        if getattr(self, "core", False):
+            for param in (*self.core_a.values(), *self.core_b.values()):
+                if param.dtype != torch.float32:
+                    param.data = param.data.float()
+                    if param.grad is not None:
+                        param.grad = param.grad.float()
+            if self.core_eye.dtype != torch.float32:
+                self.core_eye = self.core_eye.float()
+        return self
+
+    def head_key(self, name):
+        module_type, _ = self.layout[name]
+        return name if self.head_sharing == "per_module" else module_type
+
+    def head_factors(self, name, decoded):
+        """(A, B) for key `name` from a decoder output of shape (*leading, width)."""
+        in_features, out_features = self.shapes[name]
+        leading = decoded.shape[:-1]
+        head = self.heads[self.head_key(name)]
+        if self.core:
+            g = head["M"](decoded).view(*leading, self.rank, self.rank)
+            m = g.float() + self.core_eye
+            a = self.core_a[name]
+            return a.expand(*leading, *a.shape), torch.matmul(self.core_b[name], m)
+        a, b = head["A"](decoded), head["B"](decoded)
+        if self.head_sharing == "per_type_bias":
+            a = a + self.biases[f"{name}__A"]
+            b = b + self.biases[f"{name}__B"]
+        return (
+            a.view(*leading, self.rank, in_features),
+            b.view(*leading, out_features, self.rank),
+        )
+
+    def prompt_free_factors(self):
+        """Factors with the head weights ignored (a zero decoder output): the
+        heads' static part. For a core generator, (A, B @ (I + c))."""
+        width = self.decoder[0].out_features
+        ref = self.decoder[0].weight
+        zero = torch.zeros(width, device=ref.device, dtype=ref.dtype)
+        return {name: self.head_factors(name, zero) for name in self.shapes}
 
     def forward(self, summaries, lengths, feedback=None):
         encoded = self.encode_examples(summaries, lengths)
@@ -188,7 +275,7 @@ class LoRAGenerator(nn.Module):
         elif feedback is not None:
             raise ValueError("This generator was trained without feedback inputs")
         result = {}
-        for name, (in_features, out_features) in self.shapes.items():
+        for name in self.shapes:
             module_type, layer = self.layout[name]
             descriptor = torch.cat(
                 [
@@ -203,17 +290,7 @@ class LoRAGenerator(nn.Module):
             decoded = self.decoder(descriptor)
             if self.head_centering:
                 decoded = self._centre(name, decoded)
-            head = self.heads[
-                name if self.head_sharing == "per_module" else module_type
-            ]
-            a, b = head["A"](decoded), head["B"](decoded)
-            if self.head_sharing == "per_type_bias":
-                a = a + self.biases[f"{name}__A"]
-                b = b + self.biases[f"{name}__B"]
-            result[name] = (
-                a.view(*leading, self.rank, in_features),
-                b.view(*leading, out_features, self.rank),
-            )
+            result[name] = self.head_factors(name, decoded)
         if self.head_centering and self.training and leading:
             self.decoded_batches += 1
         return result

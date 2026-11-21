@@ -84,16 +84,9 @@ def generate(generator, runtime, rows):
 def special_factors(generator, zbar):
     """Factors decoded from z̄, and the head biases alone (weights zeroed)."""
     zf = generator.decode_factors(zbar.to(next(generator.parameters()).dtype), None)
-    bias_out = {}
-    for name, (in_f, out_f) in generator.shapes.items():
-        module_type, _ = generator.layout[name]
-        head = generator.heads[name if generator.head_sharing == "per_module" else module_type]
-        parts = []
-        for part in ("A", "B"):
-            lin = head[part]
-            parts.append(lin.bias if lin.bias is not None else generator.biases[f"{name}__{part}"])
-        bias_out[name] = (parts[0].view(generator.rank, in_f), parts[1].view(out_f, generator.rank))
-    return zf, bias_out
+    # Head weights ignored (zero decoder output): the head biases, plus the
+    # per-key biases (per_type_bias); for a core generator (A, B (I + c)).
+    return zf, generator.prompt_free_factors()
 
 
 @torch.no_grad()
@@ -120,17 +113,8 @@ def mean_decoder_factors(generator, runtime, rows):
         else:
             for k in sums:
                 sums[k] += decoded[k]
-    out = {}
-    for name, (in_f, out_f) in generator.shapes.items():
-        module_type, _ = generator.layout[name]
-        head = generator.heads[name if generator.head_sharing == "per_module" else module_type]
-        d = (sums[name] / len(rows)).to(head["A"].weight.dtype)
-        a, b = head["A"](d), head["B"](d)
-        if generator.head_sharing == "per_type_bias":
-            a = a + generator.biases[f"{name}__A"]
-            b = b + generator.biases[f"{name}__B"]
-        out[name] = (a.view(generator.rank, in_f), b.view(out_f, generator.rank))
-    return out
+    dtype = generator.decoder[0].weight.dtype
+    return {name: generator.head_factors(name, (sums[name] / len(rows)).to(dtype)) for name in generator.shapes}
 
 
 def dense_dw(factors, scale, device):

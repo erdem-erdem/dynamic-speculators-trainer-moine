@@ -52,6 +52,11 @@ GROUP_PATTERNS = (
     ("headB_b", r"^heads\..*\.B\.bias$"),
     ("bias_A", r"^biases\..*__A$"),
     ("bias_B", r"^biases\..*__B$"),
+    # AMB core generators (2026-11-21): M heads and the static A/B masters.
+    ("headM_w", r"^heads\..*\.M\.weight$"),
+    ("headM_b", r"^heads\..*\.M\.bias$"),
+    ("core_A", r"^core_a\."),
+    ("core_B", r"^core_b\."),
 )
 
 
@@ -303,7 +308,7 @@ class GeneratorDiagnostics:
             decoded[name] = (first.float(), d.float())
             head = gen.heads[name if gen.head_sharing == "per_module" else module_type]
             heads_out[name] = {}
-            for part in ("A", "B"):
+            for part in head:  # "A", "B" (factor heads) or "M" (core heads)
                 lin = head[part]
                 dbar = d.mean(0, keepdim=True)
                 bias = lin.bias if lin.bias is not None else gen.biases[f"{name}__{part}"]
@@ -347,7 +352,7 @@ class GeneratorDiagnostics:
             for key, items in dec.items():
                 res[key] = {m: sum(i[m] for i in items) / len(items) for m in items[0]}
             # head static / dynamic split, per part, pooled over modules
-            for part in ("A", "B"):
+            for part in next(iter(st["heads"].values())):
                 st_sq = dyn_sq = bias_sq = 0.0
                 for heads in st["heads"].values():
                     static, dynamic, bias = heads[part]
