@@ -423,6 +423,24 @@ def _load_trained(runtime, job, output):
     """The trained arm from `checkpoint.pt`: (generator or None, checkpoint)."""
     checkpoint = output / "checkpoint.pt"
     state = torch.load(checkpoint, map_location="cpu", weights_only=False)["model"]
+    if job.get("full_finetune"):
+        from speculators.generator.engine import full_finetune_parameters  # noqa: PLC0415
+
+        targets = full_finetune_parameters(runtime)
+        if set(state) != set(targets):
+            raise ValueError(f"{checkpoint} does not hold this run's full fine-tune weights")
+        dtype = getattr(torch, job.get("full_dtype", "float32"))
+        with torch.no_grad():
+            for name, param in targets.items():
+                value = state[name]
+                if value.dtype != dtype:
+                    raise ValueError(f"{checkpoint}: {name} is {value.dtype}, the job trained {dtype}")
+                param.data = value.to(param.device).clone()
+                param.requires_grad_(False)
+        for a, b in runtime.adapter_state().values():  # adapters stay at B = 0
+            with torch.no_grad():
+                b.zero_()
+        return None, checkpoint
     if job["arm"] == "fresh_lora":
         expected = {f"{path}.{x}" for path in runtime.paths.values() for x in "ab"}
         if set(state) != expected:
@@ -600,7 +618,9 @@ def evaluate_job(  # noqa: C901 -- one record of every offline eval
             "validation_examples": full["validation_examples"],
         }
         ablations, sweep = {}, {}
-        for coefficient in coefficients:
+        # A full fine-tune has no adapter to scale (its adapters stay at B = 0):
+        # the coefficient sweep would repeat the trained model.
+        for coefficient in (() if job.get("full_finetune") else coefficients):
             for donor in donors:
                 if generator is None and donor != "correct":
                     continue  # a static LoRA has no conditioning

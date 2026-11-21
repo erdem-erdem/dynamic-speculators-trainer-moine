@@ -2,6 +2,7 @@
 
 import json
 import random
+import re
 import shutil
 import time
 from contextlib import nullcontext
@@ -55,7 +56,23 @@ def set_learning_rate(optimizer, cfg, step):
         group["lr"] = cfg.optimization.lr * scale
 
 
-def check_trainable(runtime, generator, parameters):
+# Full fine-tune (2026-11-21): the drafter's own weights train; tensors the
+# verifier owns (embeddings, LM heads, the verifier norm) and the installed
+# adapter factors (kept at B = 0, frozen) do not.
+FULL_FINETUNE_FROZEN = re.compile(r"(^|\.)(embed_tokens|lm_head|verifier_lm_head|verifier_norm)\.")
+
+
+def full_finetune_parameters(runtime):
+    """{name: parameter} of the drafter weights a full fine-tune trains."""
+    adapters = {id(p) for pair in runtime.adapter_state().values() for p in pair}
+    return {
+        name: p
+        for name, p in runtime.drafter.named_parameters()
+        if id(p) not in adapters and not FULL_FINETUNE_FROZEN.search(name)
+    }
+
+
+def check_trainable(runtime, generator, parameters, *, full_finetune=False):
     """Fail unless exactly the intended parameters train (rigor items 2-3).
 
     Generator arm: the optimizer holds exactly the generator parameters and no
@@ -70,6 +87,10 @@ def check_trainable(runtime, generator, parameters):
             raise RuntimeError(
                 f"Frozen drafter has {len(trainable)} trainable parameters"
             )
+    elif full_finetune:
+        expected = {id(p) for p in full_finetune_parameters(runtime).values()}
+        if trainable != expected:
+            raise RuntimeError("Trainable drafter parameters are not the full fine-tune set")
     else:
         expected = {id(p) for pair in runtime.adapter_state().values() for p in pair}
         if trainable != expected:

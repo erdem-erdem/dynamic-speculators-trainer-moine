@@ -17,6 +17,7 @@ from speculators.generator.data import atomic_torch_save, groups
 from speculators.generator.engine import (
     check_trainable,
     clip_gradients,
+    full_finetune_parameters,
     set_learning_rate,
 )
 from speculators.generator.model import (
@@ -463,6 +464,29 @@ def _prefetch(runtime, schedule, step, updates, lookahead, objective):  # noqa: 
     runtime.corpus.cache.prefetch(refs)
 
 
+def start_full_finetune(runtime, job):
+    """Full fine-tune: freeze the (zero) adapters, train the drafter's own
+    weights as float32 masters (the forward runs under bf16 autocast, as for
+    the adapters). Returns the parameters in a fixed (named) order."""
+    for a, b in runtime.adapter_state().values():
+        if torch.count_nonzero(b):
+            raise ValueError("Full fine-tune expects the adapters at B = 0 (initialize_direct)")
+        a.requires_grad_(False)
+        b.requires_grad_(False)
+    dtype = getattr(torch, job.get("full_dtype", "float32"))
+    parameters = []
+    for param in full_finetune_parameters(runtime).values():
+        if param.dtype != dtype:
+            param.data = param.data.to(dtype)
+        param.requires_grad_(True)
+        parameters.append(param)
+    report(
+        f"{job['label']}: full fine-tune of {sum(p.numel() for p in parameters):,} "
+        f"drafter parameters ({dtype}); adapters frozen at B = 0"
+    )
+    return parameters
+
+
 def run_training(runtime, job, output, identity, *, lookahead, started=None):  # noqa: C901 -- durable update loop
     entered = time.perf_counter()
     started = entered if started is None else started
@@ -487,11 +511,15 @@ def run_training(runtime, job, output, identity, *, lookahead, started=None):  #
                         ),
                     )
         parameters = [p for p in runtime.drafter.parameters() if p.requires_grad]
+        if job.get("full_finetune"):
+            parameters = start_full_finetune(runtime, job)
     else:
         runtime.drafter.requires_grad_(False)
         source_weights(runtime, generator, job)
         parameters = list(generator.parameters())
-    check_trainable(runtime, generator, parameters)
+    check_trainable(
+        runtime, generator, parameters, full_finetune=bool(job.get("full_finetune"))
+    )
     optimizer = torch.optim.AdamW(
         parameters, lr=cfg.optimization.lr, weight_decay=cfg.optimization.weight_decay
     )
@@ -560,6 +588,8 @@ def run_training(runtime, job, output, identity, *, lookahead, started=None):  #
         state = (
             generator.state_dict()
             if generator is not None
+            else full_finetune_parameters(runtime)
+            if job.get("full_finetune")
             else factor_parameters(runtime.paths, runtime.adapter_state())
         )
         atomic_torch_save(

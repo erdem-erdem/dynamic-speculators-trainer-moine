@@ -1,0 +1,7 @@
+# FULL FINE-TUNE (user 2026-11-21) on NEWMIX 102K: train + validation eval + test + OOD v4.
+tier: newmix100k
+runs:
+  - {recipe: examples/dflash-lora/newmix/full_ft_100k.yaml, mode: train}
+  - {recipe: examples/dflash-lora/newmix/full_ft_100k.yaml, mode: eval}
+  - {recipe: examples/dflash-lora/newmix/full_ft_100k.yaml, mode: test}
+  - {recipe: examples/dflash-lora/newmix/full_ft_100k.yaml, mode: ood, ood_set: output/dflash-lora/ood-v4}

@@ -110,7 +110,10 @@ class Pool(BaseModel):
 class StructureStudy(CampaignConfig):
     name: str = Field(pattern=r"^[a-z0-9][a-z0-9-]*$")
     family: Literal["modules", "architecture", "baseline"]
-    arm: Literal["generator", "static_lora"] = "generator"
+    # "full_finetune" (2026-11-21): no adapters train; the drafter's own
+    # weights do (float32 masters), with the static arm's data, schedule,
+    # loss and evaluation.
+    arm: Literal["generator", "static_lora", "full_finetune"] = "generator"
     lora_dtype: Literal["float32", "bfloat16"] = "bfloat16"
     repo_id: str
     provenance_dir: Path
@@ -187,7 +190,7 @@ def training_job(cfg):
         "stage": "pretraining",
         "condition": "last",
         "label": cfg.name,
-        "arm": "fresh_lora" if cfg.arm == "static_lora" else "direct",
+        "arm": "fresh_lora" if cfg.arm in ("static_lora", "full_finetune") else "direct",
         "objective": "direct",
         "subsets": subsets,
         "validation_subsets": validation,
@@ -219,6 +222,9 @@ def training_job(cfg):
         job["hub_repo"] = cfg.repo_id
     if cfg.arm == "static_lora":
         job["adapter_dtype"] = cfg.lora_dtype
+    if cfg.arm == "full_finetune":
+        job["full_finetune"] = True
+        job["full_dtype"] = "float32"
     return job
 
 

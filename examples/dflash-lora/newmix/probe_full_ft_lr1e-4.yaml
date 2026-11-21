@@ -1,0 +1,41 @@
+# LR PROBE for the full fine-tune (2026-11-21): 300 updates on NEWMIX 24K.
+# FULL FINE-TUNE (user 2026-11-21) of the z-lab DFlash drafter on NEWMIX 24K, 3 epochs: the drafter's own weights
+# (fc, 5 layers, norms; 1,048,618,240 parameters, float32 masters, bf16 autocast) train; verifier-owned tensors
+# (embeddings, LM heads, verifier norm) stay frozen; the installed adapters stay at B = 0 and frozen. Data, schedule,
+# loss (KL + D-PACE), eval rows and store are identical to static_kl_r64_24k.yaml. LR: see FULLFT_LR below.
+extends: ../common.yaml
+name: probe-full-ft-lr1e-4
+family: baseline
+arm: full_finetune
+repo_id: erdem-erdem/dyn-spec-dflash-probe-full-ft-lr1e-4
+hub_push: false
+training_recipe: newmix/training_recipe_kl_r64.yaml  # paths resolve from common.yaml
+trajectory_recipe: newmix/trajectory_recipe.yaml
+trajectories_path: datasets/dyn-spec-qwen3-8b-trajectories-v2
+categories: [math, code, science, chat, roleplay, formal]
+expected_validation_examples: 50
+wandb:
+  name_prefix: dflash-
+evaluation_rows:
+  rows_per_subset: 50
+  seed: 20261120
+  test_subset: null
+  donor_subset: null
+pool:
+  train_subsets: [math-00000, math-00001, math-00002, math-00003, code-00000, code-00001, code-00002, code-00003, science-00000, science-00001, science-00002, science-00003, chat-00000, chat-00001, chat-00002, chat-00003, roleplay-00000, roleplay-00001, roleplay-00002, roleplay-00003, formal-00000, formal-00001, formal-00002, formal-00003]
+  validation_subsets: [math-00000, math-00002, code-00000, code-00002, science-00000, science-00002, chat-00000, chat-00002, roleplay-00000, roleplay-00002, formal-00000, formal-00002]
+  test_subsets: [math-00001, math-00003, code-00001, code-00003, science-00001, science-00003, chat-00001, chat-00003, roleplay-00001, roleplay-00003, formal-00001, formal-00003]
+  rows: examples/dflash-lora/newmix/eval_splits.json
+optimization:
+  pretraining_updates: 300  # LR probe
+  pretraining_validation_interval: 150
+  lr: 1e-4
+architecture:
+  decoder_width: 256
+  condition_dim: 32
+online:
+  activation_store:
+    path: output/dflash-lora/activation-store-newmix24k
+    mode: read
+  ram_cache_gib: 24  # probe beside two AMB lanes (host RAM)
+provenance_dir: output/dflash-lora/activation-store-newmix24k/provenance/vllm

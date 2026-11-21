@@ -250,3 +250,34 @@ def test_training_diagnostics_support_core_generators(tmp_path, monkeypatch):
     # Update 1: B = 0, so only B gets a gradient (as for a static LoRA); A and the M heads follow once B moves.
     assert step["grad"]["core_B"]["sumsq"] > 0 and step["grad"]["core_A"]["sumsq"] == 0
     assert "headM" in step["probe"]["val"] and "dW" in step["probe"]["val"]
+
+
+def test_full_finetune_trains_drafter_weights_and_evaluation_reloads_them(tmp_path, monkeypatch):
+    """Full fine-tune (2026-11-21): drafter weights train (float32 masters), adapters stay at B = 0
+    and frozen, the checkpoint holds exactly the trained weights, and offline evaluation reloads them."""
+    from speculators.generator import offline_eval
+    from speculators.generator.engine import full_finetune_parameters
+
+    runtimes = []
+    cfg, _ = build_tiny_campaign(tmp_path, monkeypatch, "dflash", runtimes)
+    job = dict(campaign.jobs(cfg)[0], arm="fresh_lora", full_finetune=True, full_dtype="float32",
+               label="scale-1-full")
+    result = campaign.run_one(cfg, job)
+    runtime = runtimes[-1]
+    trained = full_finetune_parameters(runtime)
+    assert trained and not any("embed_tokens" in k or "lm_head" in k or "verifier_norm" in k for k in trained)
+    assert not any(k.endswith((".a", ".b")) for k in trained)
+    model = torch.load(result["checkpoint_path"], weights_only=False)["model"]
+    assert set(model) == set(trained)
+    assert all(v.dtype == torch.float32 for v in model.values())
+    for a, b in runtime.adapter_state().values():
+        assert not a.requires_grad and not b.requires_grad and torch.count_nonzero(b) == 0
+    # Gradients reached every trained weight: AdamW moments are non-zero for (almost) all of them.
+    saved = torch.load(result["checkpoint_path"], weights_only=False)
+    moments = [s["exp_avg"] for s in saved["optimizer"]["state"].values()]
+    assert len(moments) == len(trained)
+    assert sum(bool(torch.count_nonzero(m)) for m in moments) >= len(moments) - 2
+    record = offline_eval.evaluate_job(cfg, job, name="full", similarity_analysis=False, cost_cohorts=0,
+                                       continuity_group_size=None)
+    assert record["reproduction"]["reproduces_training_validation"]
+    assert record["ablations"] == {}
