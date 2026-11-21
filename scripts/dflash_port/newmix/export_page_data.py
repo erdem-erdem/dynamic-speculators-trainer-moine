@@ -166,6 +166,23 @@ def main():
     bins = a["data"]["answer_hist_bins"]
     hist = [{"domain": dom, "bin": f"{bins[i]}–{bins[i + 1] - 1}", "lo": bins[i], "count": n}
             for dom, counts in a["data"]["answer_hist"].items() for i, n in enumerate(counts)]
+    # reading controls (GENDIAG controls.py on each generator's validation rows; queue_controls.sh)
+    controls = []
+    for size, run in (("24K", "24K generator r64"), ("102K", "102K generator r64")):
+        p = ROOT / f"output/dflash-lora/newmix/controls/controls_{size.lower().replace('102k', '100k')}.json"
+        if not p.exists():
+            continue
+        c = json.loads(p.read_text())
+        wins = c.get("own_win_share", {})
+        for variant, v in c["summary"].items():
+            vs = v.get("vs_reference") or {}
+            controls.append({"run": run, "variant": variant, "reference": v["reference"], "tau": r4(v["tau"]),
+                             "d_tau": r4(vs.get("delta")), "ci_lo": r4(vs.get("lo")), "ci_hi": r4(vs.get("hi")),
+                             "own_win_share": r4(wins.get(variant)), "rows": len(c["rows"]),
+                             "pca_explained_1_4_16": [r4(c["pca"]["explained"][k - 1]) for k in (1, 4, 16)
+                                                      if len(c["pca"]["explained"]) >= k]})
+    if controls:
+        write("controls", controls, "reading controls", "Reading controls on each generator's validation rows: τ with the row's own generated LoRA vs swapped / averaged / prompt-free variants (Δ vs the own LoRA, 95 % paired bootstrap CI; own_win_share = share of rows where the own LoRA gives higher τ). From scripts/dflash_port/gendiag/controls.py.")
     write("summary", summary, "headline τ per arm and set", "Category-mean τ and acceptance rate per arm, split and evaluation family, with Δ vs that family's base drafter (95 % paired bootstrap CI) and relative gains.")
     write("domains", domains, "per domain", "Per-domain τ, acceptance rate and Δ vs base (95 % CI) on validation / test.")
     write("ood", ood, "OOD v4 per benchmark", "Per-benchmark τ and Δ vs base on OOD v4 (1,010 rows, 12 benchmarks).")

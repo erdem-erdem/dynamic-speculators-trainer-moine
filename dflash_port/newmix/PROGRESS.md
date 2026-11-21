@@ -256,3 +256,22 @@
   is still above the 102K static on test. vs Nemotron MIX100K static r512 checkpoint on NEWMIX sets: +0.032 test,
   −0.004 OOD (tie). Model push to HF started by the lane.
 - 102K store public push: still in the retry loop (429 commit rate limit; attempt 5 failed 02:24, resumable).
+- **102K generator r64 done** (GPU 1; lane finished 03:28 UTC). Reading controls started 03:28 (both GPUs).
+- **HF public storage quota full (blocking).** From ≈ 20:00 on 2026-11-20 every commit of the 102K store push returned
+  "You have exceeded your public storage space"; the retry loop kept failing (561 such errors), and the 102K
+  static model push failed with the same error. State: store repo
+  `erdem-erdem/dyn-spec-dflash-store-qwen3-8b-newmix100k` @ a9bb9bd6 has 47,350 files (partial; no hub.json written
+  locally, so the store is NOT published); model repos `…newmix100k-static-lora-attn-r64-3ep-kl` @ e6699327 and
+  `…newmix100k-generator-attn-r64-3ep-kl-pt256` @ 0e60330f exist but hold only `.gitattributes`. Retry loop stopped
+  03:35 (pointless until quota is freed). Nothing on HF was deleted (needs the user's decision). To finish once quota is
+  available: `scripts/dflash_port/newmix/push_store_retry.sh output/dflash-lora/activation-store-newmix100k
+  erdem-erdem/dyn-spec-dflash-store-qwen3-8b-newmix100k` (resumes) and `run_arm.py … --mode push` per run (lane
+  publish command in `/workspace/yusuf/runs/newmix/lanes/push_newmix100k_*.log`). Checkpoints are local under
+  `/workspace/yusuf/runs/dflash/newmix100k/`.
+- **Final analysis (5,000 resamples):** 102K generator test 6.273 (+0.413 vs base, +8.5 % acceptance rate), val
+  6.386, OOD 6.428. **102K generator − static +0.135 [+0.117, +0.154] test, +0.126 val, +0.020 [+0.001, +0.039] OOD.**
+  102K − 24K: generator +0.110, static +0.036. Formal +0.465 / code +0.138 hold most of the gap; science / chat ≈ 0.
+- **Reading controls done (03:52, ≈ 23 min each).** 24K: centroid −0.001 (domain router), swap_same −0.015,
+  swap_cross −0.074, mean −0.029. 102K: centroid −0.016 [−0.027, −0.006], swap_same −0.049, swap_cross −0.181, mean
+  −0.092; pca_8 recovers own. Details and the gap decomposition: `reporting/dflash/NEWMIX.md` § Reading controls.
+- Report completed (`reporting/dflash/NEWMIX.md`); page datasets re-exported (+ `controls`).
