@@ -246,3 +246,13 @@
   lanes are done, runs GENDIAG `controls.py` (own / swap same-domain / swap cross-domain / mean condition / average
   LoRA …) on the 24K (GPU 0) and 102K (GPU 1) generators' validation rows; kept off the GPUs during training to avoid
   host-RAM contention.
+
+## 2026-11-21
+
+- **102K static r64 done** (GPU 0; lane finished 02:38 UTC, train ≈ 8 h 50 min + evals). Analysis (1,000 resamples,
+  rerun at 5,000 when the generator is in): test **6.138** (+0.278 [+0.254, +0.303] vs base, +5.7 % acceptance rate),
+  validation 6.259 (+0.264), OOD v4 6.408 (+0.246). **102K − 24K static: +0.036 [+0.026, +0.046] test**, +0.031
+  validation, +0.022 [+0.010, +0.034] OOD, i.e. 4.25× the data buys ≈ 15 % more gain. The 24K generator (test 6.163)
+  is still above the 102K static on test. vs Nemotron MIX100K static r512 checkpoint on NEWMIX sets: +0.032 test,
+  −0.004 OOD (tie). Model push to HF started by the lane.
+- 102K store public push: still in the retry loop (429 commit rate limit; attempt 5 failed 02:24, resumable).
