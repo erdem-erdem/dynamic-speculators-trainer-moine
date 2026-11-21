@@ -98,3 +98,10 @@
   JSON): method / setting / generator-trunk diagrams, τ dumbbell 24K vs 102K, forest vs base, full table, pairwise
   matrices, per-domain and OOD heatmaps, training curves, reading controls, cost table, findings. Rendered once with
   headless Chromium (no console errors, no horizontal overflow at 400 px). Published after all runs finish.
+- **Full FT 24K lane done 12:36** (train 3 h 28 on a shared GPU, eval reproduces training validation exactly, test,
+  OOD). Scores: validation 0.4623, test 0.4534, OOD 0.4879. Partial paired analysis (300 resamples, scratch), test Δτ:
+  vs base **+0.358** (+7.4 % AR), vs static +0.116 [+0.099, +0.131], vs generator **+0.055 [+0.037, +0.070]**, vs AMB
+  +0.086. OOD: full FT vs static +0.040, vs generator +0.059; AMB vs static −0.023 [−0.038, −0.009] on OOD (AMB's
+  in-domain gain does not carry to OOD at 24K). At 24K, full fine-tuning is the strongest arm on every split.
+- AMB 24K reading controls started 12:37 on GPU 1 (after the full FT 24K lane freed memory). HF push of full FT 24K
+  (≈ 4.2 GB fp32 weights) running in the background.

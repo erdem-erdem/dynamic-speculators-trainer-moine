@@ -18,7 +18,7 @@
 - [x] AMB 24K: train (4,000 upd) + eval + test done 11:0x; OOD v4 running; HF push after lane
 - [x] AMB 24K: OOD done; HF push verified (hub.json)
 - [ ] AMB 24K reading controls (queued; runs after full FT 24K frees GPU 1)
-- [ ] Full FT 24K (GPU 1, since 09:08) → eval / test / OOD → HF
+- [x] Full FT 24K (GPU 1) → eval / test / OOD done 12:36; HF push started
 - [ ] AMB 102K (GPU 1, since 08:14, ETA ≈ 20:00) → eval / test / OOD → HF → controls
 - [ ] Full FT 102K (GPU 0, queued after AMB 24K lane) → eval / test / OOD → HF
 - [x] Comparison export (`amb/export_compare.py`) + page template built
