@@ -1,0 +1,911 @@
+<title>Adapting the DFlash Drafter</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap">
+<style>
+/* Layout: one centred reading column (68ch prose) inside a 1120px figure column; figures numbered as in a paper. */
+:root {
+  --bg: #f7f8fa; --paper: #ffffff; --ink: #14171f; --ink-2: #4a5060; --ink-3: #737a8c; --rule: #dfe2e8; --rule-2: #eceef2;
+  --accent: #3442a8; --accent-soft: #e8eaf8;
+  --base: #8a8f9c; --static: #2a78d6; --gen: #eb6834; --amb: #1baf7a; --ft: #c98a00;
+  --pos: #2a78d6; --neg: #e34948; --mid: #f0efec;
+  --frozen: #eef0f4; --frozen-ink: #6b7180;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "IBM Plex Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #12141a; --paper: #191c23; --ink: #eceef3; --ink-2: #b4b9c6; --ink-3: #8a90a0; --rule: #2e323d; --rule-2: #252831;
+  --accent: #9aa5f5; --accent-soft: #262b4a;
+  --base: #8d92a0; --static: #3987e5; --gen: #d95926; --amb: #199e70; --ft: #c98500;
+  --pos: #3987e5; --neg: #e66767; --mid: #383835; --frozen: #232731; --frozen-ink: #9aa0ae; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #12141a; --paper: #191c23; --ink: #eceef3; --ink-2: #b4b9c6; --ink-3: #8a90a0; --rule: #2e323d; --rule-2: #252831;
+  --accent: #9aa5f5; --accent-soft: #262b4a;
+  --base: #8d92a0; --static: #3987e5; --gen: #d95926; --amb: #199e70; --ft: #c98500;
+  --pos: #3987e5; --neg: #e66767; --mid: #383835; --frozen: #232731; --frozen-ink: #9aa0ae; color-scheme: dark }
+*, *::before, *::after { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper) }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 40px 80px; display: grid; gap: 56px }
+.prose { max-width: 68ch; margin-inline: auto; width: 100% }
+h1, h2, h3 { font-family: var(--font-sans); text-wrap: balance; line-height: 1.2; margin: 0 }
+h1 { font-size: clamp(2rem, 4.4vw, 3.1rem); font-weight: 600; letter-spacing: -0.02em }
+h2 { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.01em }
+h3 { font-size: 1.1rem; font-weight: 600 }
+p { margin: 0 }
+.stack { display: grid; gap: 14px }
+.eyebrow { font-size: .74rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); font-weight: 600 }
+a { color: var(--accent) }
+code, .mono { font-family: var(--font-mono); font-size: .88em }
+.num { font-variant-numeric: tabular-nums }
+header.hero { text-align: center; display: grid; gap: 18px; justify-items: center; padding-top: 12px }
+header.hero .lede { font-family: var(--font-serif); font-size: 1.2rem; color: var(--ink-2); max-width: 62ch }
+.meta-line { display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: center; font-size: .86rem; color: var(--ink-3) }
+.meta-line b { color: var(--ink-2); font-weight: 500 }
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(6px); border-bottom: 1px solid var(--rule); margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); }
+nav.toc ol { list-style: none; margin: 0 auto; padding: 10px 16px; display: flex; gap: 6px 4px; flex-wrap: wrap; justify-content: center; max-width: 1120px; counter-reset: s }
+nav.toc li { counter-increment: s }
+nav.toc a { display: block; padding: 4px 10px; border-radius: 999px; font-size: .84rem; color: var(--ink-2); text-decoration: none }
+nav.toc a::before { content: counter(s) " "; color: var(--ink-3); font-variant-numeric: tabular-nums }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none }
+section { display: grid; gap: 22px; scroll-margin-top: 64px }
+section > .head { display: grid; gap: 8px; text-align: center; justify-items: center }
+section > .head p { color: var(--ink-2); max-width: 64ch }
+.secno { font-family: var(--font-mono); color: var(--accent); font-size: .85rem }
+figure { margin: 0; background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 22px 22px 16px; display: grid; gap: 14px; min-width: 0 }
+figcaption { font-family: var(--font-serif); font-size: .93rem; color: var(--ink-2); line-height: 1.5; max-width: 90ch }
+figcaption b { font-family: var(--font-sans); color: var(--ink); font-weight: 600 }
+.figgrid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)) }
+.scroll { overflow-x: auto; min-width: 0 }
+svg { display: block; max-width: 100%; height: auto }
+svg text { font-family: var(--font-sans); fill: var(--ink) }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; justify-content: center; align-items: center }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--paper) }
+.seg button { font: inherit; font-size: .86rem; border: 0; background: transparent; color: var(--ink-2); padding: 6px 14px; cursor: pointer }
+.seg button + button { border-left: 1px solid var(--rule) }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--paper) }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+.ctl-label { font-size: .78rem; color: var(--ink-3); text-transform: uppercase; letter-spacing: .1em; font-weight: 600 }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; font-size: .86rem; color: var(--ink-2) }
+.legend span { display: inline-flex; align-items: center; gap: 7px }
+.sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; font-variant-numeric: tabular-nums }
+th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--rule-2); white-space: nowrap }
+th { font-weight: 600; color: var(--ink-2); font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--rule) }
+th:first-child, td:first-child { text-align: left }
+tbody tr.group td { background: var(--rule-2); font-weight: 600; color: var(--ink); text-align: left; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase }
+td .ci { color: var(--ink-3); font-size: .8em }
+td.best { font-weight: 700 }
+.armname { display: inline-flex; align-items: center; gap: 8px }
+.pending { color: var(--ink-3); font-style: italic }
+.cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr)) }
+.card { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 18px; display: grid; gap: 8px; align-content: start; min-width: 0 }
+.card h3 { display: flex; align-items: center; gap: 9px }
+.card .eq { font-family: var(--font-serif); font-size: 1.02rem; color: var(--ink) }
+.card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: .84rem }
+.card dt { color: var(--ink-3) } .card dd { margin: 0; color: var(--ink-2); font-variant-numeric: tabular-nums }
+.card p { font-size: .9rem; color: var(--ink-2) }
+.findings { display: grid; gap: 14px; counter-reset: f; padding: 0; margin: 0; list-style: none }
+.findings li { counter-increment: f; display: grid; grid-template-columns: 2.2rem 1fr; gap: 12px; background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px }
+.findings li::before { content: counter(f); font-family: var(--font-mono); color: var(--accent); font-size: 1.1rem; font-weight: 500 }
+.findings b { font-weight: 600 }
+.note { font-size: .86rem; color: var(--ink-3) }
+.tip { position: fixed; pointer-events: none; z-index: 20; background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 8px;
+  padding: 8px 11px; font-size: .82rem; line-height: 1.45; box-shadow: 0 6px 24px rgb(0 0 0 / .14); max-width: 300px; font-variant-numeric: tabular-nums }
+.tip b { font-weight: 600 }
+.dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: .9rem }
+.dl dt { color: var(--ink-3) } .dl dd { margin: 0 }
+details { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 18px }
+details summary { cursor: pointer; font-weight: 600; font-size: .95rem }
+details[open] summary { margin-bottom: 10px }
+.dg text { font-size: 12px }
+.dg .lbl { font-size: 11px; fill: var(--ink-3) }
+.dg .title { font-size: 13px; font-weight: 600 }
+.dg .math { font-family: var(--font-serif); font-style: italic; font-size: 13px }
+.dg .frozen { fill: var(--frozen); stroke: var(--rule) }
+.dg .box { fill: var(--paper); stroke: var(--ink-3) }
+.dg .wire { stroke: var(--ink-3); fill: none; stroke-width: 1.3 }
+@media (max-width: 600px) { figure { padding: 16px 12px 12px } .wrap { gap: 44px } th, td { padding: 6px 7px } }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important } }
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="eyebrow">Speculative decoding · drafter adaptation · NEWMIX 24K and 102K</div>
+    <h1>Adapting the DFlash Drafter</h1>
+    <p class="lede">Five ways to fit a block drafter to new data: no adaptation, a static LoRA, a prompt-conditioned LoRA
+      generator, a generator that emits only a small core matrix (A·M·B), and a full fine-tune of the drafter. How much
+      does each one raise the number of tokens the verifier accepts per step?</p>
+    <div class="meta-line"><span><b>Verifier</b> Qwen3-8B</span><span><b>Drafter</b> DFlash, block 16, 5 layers (1.05B)</span>
+      <span><b>Data</b> 6 domains, 24K and 102K prompts, 3 epochs</span><span><b>Eval</b> 600 val · 600 test · 1,010 OOD</span></div>
+  </header>
+
+  <nav class="toc" aria-label="Sections"><ol>
+    <li><a href="#headline">Headline</a></li><li><a href="#setting">Setting</a></li><li><a href="#methods">Methods</a></li>
+    <li><a href="#protocol">Protocol</a></li><li><a href="#results">Results</a></li><li><a href="#pairs">Head to head</a></li>
+    <li><a href="#domains">Domains</a></li><li><a href="#ood">OOD</a></li><li><a href="#training">Training</a></li>
+    <li><a href="#controls">Mechanism</a></li><li><a href="#cost">Cost</a></li><li><a href="#findings">Findings</a></li>
+  </ol></nav>
+
+  <!-- 1 HEADLINE -->
+  <section id="headline">
+    <div class="head"><span class="secno">§1</span><h2>Accepted tokens per step, by method</h2>
+      <p>τ is the mean number of tokens accepted per 16-token draft block, counting the verifier's bonus token. The
+        acceptance rate is (τ − 1) / 15. Higher is better; τ maps directly to decoding speed-up at a fixed drafter cost.</p></div>
+    <div class="controls">
+      <span class="ctl-label">Split</span>
+      <div class="seg" data-ctl="split" role="group" aria-label="Evaluation split">
+        <button type="button" data-v="validation" aria-pressed="false">Validation</button>
+        <button type="button" data-v="test" aria-pressed="true">Test</button>
+        <button type="button" data-v="ood" aria-pressed="false">OOD v4</button>
+      </div>
+    </div>
+    <figure>
+      <div class="legend" id="leg-dumbbell"></div>
+      <div class="scroll" id="fig-dumbbell"></div>
+      <figcaption><b>Figure 1.</b> τ (macro mean over the six domains; OOD: over 12 benchmarks) for each method trained on
+        24K (hollow ring) and 102K (filled dot) prompts. The dashed line is the unadapted base drafter. Labels give the
+        relative gain in acceptance rate over the base at 102K (24K in brackets). Hover a mark for exact values and the
+        95 % paired-bootstrap interval of its difference from the base.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 2 SETTING -->
+  <section id="setting">
+    <div class="head"><span class="secno">§2</span><h2>The setting: block drafting with a frozen verifier</h2>
+      <p>The verifier never changes. Every method below adapts only the drafter, so the output distribution is untouched
+        and all gains are speed.</p></div>
+    <figure>
+      <div class="scroll">
+      <svg class="dg" viewBox="0 0 1040 300" role="img" aria-label="DFlash decoding step: the verifier's hidden states condition a 5-layer drafter that proposes a 16-token block in one pass; the verifier checks the block and keeps the longest accepted prefix plus one bonus token.">
+        <defs><marker id="ar1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--ink-3)"/></marker></defs>
+        <!-- verifier -->
+        <rect class="frozen" x="20" y="40" width="210" height="150" rx="10"/>
+        <text class="title" x="125" y="68" text-anchor="middle">Verifier · Qwen3-8B</text>
+        <text class="lbl" x="125" y="88" text-anchor="middle">frozen, 36 layers</text>
+        <rect class="box" x="45" y="104" width="160" height="30" rx="6"/><text x="125" y="124" text-anchor="middle">prompt + accepted tokens</text>
+        <text class="lbl" x="125" y="160" text-anchor="middle">hidden states from 5 layers</text>
+        <text class="lbl" x="125" y="176" text-anchor="middle">→ context for the drafter</text>
+        <!-- arrow -->
+        <line class="wire" x1="230" y1="115" x2="300" y2="115" marker-end="url(#ar1)"/>
+        <text class="lbl" x="265" y="106" text-anchor="middle">features</text>
+        <!-- drafter -->
+        <rect x="302" y="40" width="230" height="150" rx="10" fill="var(--accent-soft)" stroke="var(--accent)"/>
+        <text class="title" x="417" y="68" text-anchor="middle">DFlash drafter</text>
+        <text class="lbl" x="417" y="88" text-anchor="middle">5 layers · fc · 1.05B weights</text>
+        <text x="417" y="122" text-anchor="middle">q, k, v, o in every layer</text>
+        <text x="417" y="140" text-anchor="middle" style="fill:var(--accent);font-weight:600">← what the methods adapt</text>
+        <text class="lbl" x="417" y="172" text-anchor="middle">one parallel pass per block</text>
+        <line class="wire" x1="532" y1="115" x2="590" y2="115" marker-end="url(#ar1)"/>
+        <text class="lbl" x="561" y="106" text-anchor="middle">16 drafts</text>
+        <!-- block -->
+        <g id="blockstrip"></g>
+        <text class="title" x="800" y="48" text-anchor="middle">Draft block (16 tokens), checked by the verifier in one pass</text>
+        <text class="lbl" x="800" y="186" text-anchor="middle">accepted prefix (5) + bonus token from the verifier ⇒ τ = 6 for this block</text>
+        <!-- loop back -->
+        <path class="wire" d="M800 196 L800 250 L125 250 L125 192" marker-end="url(#ar1)"/>
+        <text class="lbl" x="462" y="268" text-anchor="middle">append τ tokens and repeat: more accepted tokens per verifier pass = faster decoding</text>
+      </svg>
+      </div>
+      <figcaption><b>Figure 2.</b> One decoding step. The drafter proposes all 16 positions of a block at once,
+        conditioned on verifier features. The verifier scores the block in a single forward pass and keeps the longest
+        prefix that matches its own choice, plus one token of its own. τ, the tokens gained per step, is the quantity
+        every table on this page reports.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 3 METHODS -->
+  <section id="methods">
+    <div class="head"><span class="secno">§3</span><h2>Five methods, one question: what may change per prompt?</h2>
+      <p>The four trained methods differ in which weights move and whether the update depends on the prompt. All LoRA
+        variants adapt the same 20 projections (q, k, v, o in each of 5 layers) at rank 64.</p></div>
+    <figure>
+      <div class="scroll">
+      <svg class="dg" viewBox="0 0 1080 430" role="img" aria-label="Four adaptation methods side by side. Static LoRA adds B times A, shared by all prompts. The big generator maps the prompt to a whole A and B per module. The A·M·B generator keeps A and B shared and emits only a 64 by 64 core M per module. Full fine-tuning changes the drafter weights themselves.">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--ink-3)"/></marker></defs>
+        <g id="methods-dg"></g>
+      </svg>
+      </div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--frozen);border:1px solid var(--rule)"></i>frozen</span>
+        <span><i class="sw" style="background:var(--paper);border:1.5px solid var(--ink-3)"></i>trained, shared by all prompts</span>
+        <span><i class="sw" style="background:var(--paper);border:1.5px dashed var(--ink)"></i>produced per prompt at inference</span>
+      </div>
+      <figcaption><b>Figure 3.</b> What each method trains (solid outline) and what it recomputes for every prompt
+        (dashed). The effective weight of an adapted projection is W + ΔW with scale α/r = 2. Static LoRA learns one ΔW
+        for all prompts. The big generator emits both factors per prompt, so its updates may span far more than 64
+        directions across prompts. A·M·B fixes the subspace (A, B shared) and lets the prompt choose only how to mix
+        within it. Full fine-tuning has no adapter: it moves every drafter weight, again identically for all prompts.</figcaption>
+    </figure>
+    <div class="cards" id="method-cards"></div>
+    <figure>
+      <div class="scroll">
+      <svg class="dg" viewBox="0 0 1080 250" role="img" aria-label="Shared generator trunk: verifier features of the prompt are encoded, pooled into a 32-dimensional condition, combined with module and layer embeddings, decoded to 256 dimensions, and passed to per-type heads. The big generator's heads output A and B; the A·M·B heads output a 64 by 64 matrix.">
+        <g id="trunk-dg"></g>
+      </svg>
+      </div>
+      <figcaption><b>Figure 4.</b> The generator trunk shared by the two prompt-conditioned methods. The prompt summary
+        is the verifier's hidden state at the last prompt token from five layers (20,480 values) plus log prompt length.
+        A set encoder (mean and spread pooled over 1–8 conditioning prompts in training, one at evaluation) yields a
+        32-d condition z. The decoder runs once per adapted module, told apart by module-type and layer embeddings. The
+        methods differ only in the heads: the big generator outputs A (64 × 4096) and B (out × 64), the A·M·B generator
+        outputs g (64 × 64) with M = I + g. Heads start at zero, so both generators begin as the plain static LoRA B·A
+        (big generator: its static head biases).</figcaption>
+    </figure>
+  </section>
+
+  <!-- 4 PROTOCOL -->
+  <section id="protocol">
+    <div class="head"><span class="secno">§4</span><h2>Matched training and evaluation protocol</h2>
+      <p>Everything except the method is held fixed, so differences are attributable to the method. One seed per arm.</p></div>
+    <div class="figgrid">
+      <figure>
+        <h3>Training</h3>
+        <dl class="dl">
+          <dt>Data</dt><dd>NEWMIX: math, code, science, chat, roleplay, formal; equal rows per domain. Answers generated by the verifier itself.</dd>
+          <dt>Sizes</dt><dd>24K prompts (4,000 per domain) and 102K (17,000 per domain); the 24K set is a subset of the 102K set</dd>
+          <dt>Schedule</dt><dd>3 epochs; 18 rows per update; 4,000 updates (24K) or 17,000 (102K); warm-up 100 updates, then constant LR</dd>
+          <dt>Loss</dt><dd>KL divergence to the verifier's distribution + D-PACE position weighting (α 0.5)</dd>
+          <dt>Optimiser</dt><dd>AdamW, weight decay 0.01, clip 0.85. LR 1e-4 for the LoRA methods; 3e-5 for full fine-tuning (chosen on validation from 1e-5 / 3e-5 / 1e-4 in a 300-update probe)</dd>
+          <dt>Precision</dt><dd>bf16 compute; trained factors and full-FT weights kept as fp32 masters</dd>
+        </dl>
+      </figure>
+      <figure>
+        <h3>Evaluation</h3>
+        <dl class="dl">
+          <dt>Validation</dt><dd>600 held-out prompts, 100 per domain, stratified by sub-domain; used for checkpoint monitoring and the full-FT LR choice only</dd>
+          <dt>Test</dt><dd>600 different held-out prompts, same stratification; untouched until the end</dd>
+          <dt>OOD v4</dt><dd>1,010 prompts from 12 public benchmarks (AIME25, GSM8K, MATH500, HumanEval, MBPP, LiveCodeBench, MT-Bench, QA, RAG, summarisation, translation, math reasoning)</dd>
+          <dt>Metric</dt><dd>τ per block, pooled per domain, then the macro mean over domains (OOD: over benchmarks)</dd>
+          <dt>Uncertainty</dt><dd>Paired bootstrap over prompts, stratified by domain, 5,000 resamples, 95 % intervals. Pairing: every method is scored on the same prompts and anchors.</dd>
+        </dl>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 5 RESULTS -->
+  <section id="results">
+    <div class="head"><span class="secno">§5</span><h2>Gain over the base drafter</h2>
+      <p>Differences from the base with their 95 % intervals, for every method, data size and split.</p></div>
+    <div class="controls">
+      <span class="ctl-label">Split</span>
+      <div class="seg" data-ctl="split" role="group" aria-label="Evaluation split">
+        <button type="button" data-v="validation" aria-pressed="false">Validation</button>
+        <button type="button" data-v="test" aria-pressed="true">Test</button>
+        <button type="button" data-v="ood" aria-pressed="false">OOD v4</button>
+      </div>
+    </div>
+    <figure>
+      <div class="scroll" id="fig-forest"></div>
+      <figcaption><b>Figure 5.</b> Δτ against the base drafter (paired, 95 % CI). Within each data size the methods are
+        ordered as in Figure 3. The right-hand column converts Δτ to a relative gain in acceptance rate.</figcaption>
+    </figure>
+    <figure>
+      <div class="scroll" id="tab-main"></div>
+      <figcaption><b>Table 1.</b> All numbers. τ and acceptance rate (AR) per split; Δτ against the base with 95 % CI;
+        "AR gain" is the relative change in acceptance rate. Bold marks the best method per column and data size.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 6 PAIRS -->
+  <section id="pairs">
+    <div class="head"><span class="secno">§6</span><h2>Head to head</h2>
+      <p>Every pair of trained methods, compared on the same prompts. Read a cell as row minus column.</p></div>
+    <div class="controls">
+      <span class="ctl-label">Split</span>
+      <div class="seg" data-ctl="split" role="group" aria-label="Evaluation split">
+        <button type="button" data-v="validation" aria-pressed="false">Validation</button>
+        <button type="button" data-v="test" aria-pressed="true">Test</button>
+        <button type="button" data-v="ood" aria-pressed="false">OOD v4</button>
+      </div>
+    </div>
+    <figure>
+      <div class="figgrid" id="fig-pairs"></div>
+      <div class="legend" id="leg-div"></div>
+      <figcaption><b>Figure 6.</b> Pairwise Δτ (row − column) with 95 % paired-bootstrap intervals. Colour encodes
+        the sign and size of the difference; cells whose interval contains zero are drawn hatched-pale and their value is
+        greyed. Empty cells are runs still in progress.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 7 DOMAINS -->
+  <section id="domains">
+    <div class="head"><span class="secno">§7</span><h2>Where the gains come from: per domain</h2>
+      <p>The six training domains differ widely in how predictable the verifier is: math and code reach τ near 10,
+        roleplay and chat stay near 3. Gains are reported in absolute τ.</p></div>
+    <div class="controls">
+      <span class="ctl-label">Split</span>
+      <div class="seg" data-ctl="dsplit" role="group" aria-label="Split for the domain view">
+        <button type="button" data-v="validation" aria-pressed="false">Validation</button>
+        <button type="button" data-v="test" aria-pressed="true">Test</button>
+      </div>
+    </div>
+    <figure>
+      <div class="figgrid" id="fig-domains"></div>
+      <div class="legend" id="leg-div2"></div>
+      <figcaption><b>Figure 7.</b> Δτ against the base per domain (row = method, column = domain). The column header
+        gives the base drafter's τ on that domain. Cells whose 95 % interval contains zero are pale.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 8 OOD -->
+  <section id="ood">
+    <div class="head"><span class="secno">§8</span><h2>Out-of-distribution benchmarks</h2>
+      <p>None of these prompts, or their sources, appear in training. This is where a method that memorises domain
+        statistics would be expected to lose ground.</p></div>
+    <figure>
+      <div class="scroll" id="fig-ood"></div>
+      <div class="legend" id="leg-div3"></div>
+      <figcaption><b>Figure 8.</b> Δτ against the base drafter on each OOD v4 benchmark, per method and data size. The
+        header row gives the base τ. Pale cells: the 95 % interval contains zero.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 9 TRAINING -->
+  <section id="training">
+    <div class="head"><span class="secno">§9</span><h2>Training dynamics</h2>
+      <p>Validation τ during training, measured on the 600 validation prompts at fixed intervals.</p></div>
+    <figure>
+      <div class="legend" id="leg-curves"></div>
+      <div class="figgrid" id="fig-curves"></div>
+      <figcaption><b>Figure 9.</b> Validation τ against the number of updates (18 rows each), for 24K (left) and 102K
+        (right), on a shared y-axis. Update 0 is the base drafter for every method, since all adapters start at zero.
+        Hover to read every method at one update.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 10 CONTROLS -->
+  <section id="controls">
+    <div class="head"><span class="secno">§10</span><h2>What do the generators actually condition on?</h2>
+      <p>Inference-time controls on the 600 validation prompts. Each one replaces the prompt-specific update with a
+        stand-in and measures the τ lost. A small loss means the stand-in carries the information.</p></div>
+    <figure>
+      <div class="legend" id="leg-controls"></div>
+      <div class="figgrid" id="fig-controls"></div>
+      <figcaption><b>Figure 10.</b> Δτ versus the generator's own update (95 % CI) when the update is computed from:
+        another prompt of the <i>same</i> domain (same-domain swap); a prompt of a <i>different</i> domain (cross-domain
+        swap). Or the update is replaced by the mean ΔW of the prompt's domain (domain-mean ΔW), the mean ΔW over all
+        600 prompts (global-mean ΔW, a single static update), or the heads' prompt-free part. The two mean-ΔW variants
+        are compared with the own ΔW applied through the same dense path. If the domain-mean ΔW costs nothing while the
+        global mean costs a lot, the generator acts as a domain router rather than a per-prompt adapter.</figcaption>
+    </figure>
+  </section>
+
+  <!-- 11 COST -->
+  <section id="cost">
+    <div class="head"><span class="secno">§11</span><h2>What each method costs</h2>
+      <p>Trainable parameters, what must be computed or stored per prompt at inference, and training time on one
+        H100 (GPUs were shared by two jobs for most runs, so times are indicative).</p></div>
+    <figure>
+      <div class="scroll" id="tab-cost"></div>
+      <figcaption><b>Table 2.</b> Cost and artefacts. "Per-prompt state" is what changes between prompts at inference.
+        Model repositories are on the Hugging Face Hub; runs are tracked in W&amp;B (project dyn-spec-dflash-v1).</figcaption>
+    </figure>
+  </section>
+
+  <!-- 12 FINDINGS -->
+  <section id="findings">
+    <div class="head"><span class="secno">§12</span><h2>Findings and limits</h2>
+      <p>Measurements, stated with their uncertainty. Open questions are listed separately.</p></div>
+    <div class="prose stack">
+      <ol class="findings" id="findings-list"></ol>
+      <details open><summary>Limits of this evidence</summary>
+        <ul id="limits-list" style="margin:0;padding-left:1.2em;display:grid;gap:6px;color:var(--ink-2)"></ul>
+      </details>
+      <p class="note" id="provenance-note"></p>
+    </div>
+  </section>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script id="compare-data" type="application/json">{"source":"analysis_partial.json","missing":["24K AMB r64/ood","102K AMB r64/validation","102K AMB r64/test","102K AMB r64/ood","24K full FT/validation","24K full FT/test","24K full FT/ood","102K full FT/validation","102K full FT/test","102K full FT/ood"],"arms":[{"key":"base","name":"Base drafter"},{"key":"static","name":"Static LoRA r64"},{"key":"generator","name":"Generator r64 (big)"},{"key":"amb","name":"M generator (A\u00b7M\u00b7B) r64"},{"key":"fullft","name":"Full fine-tune"}],"domains":["math","code","science","chat","roleplay","formal"],"sizes":{"24K":{"arms":{"base":{"splits":{"validation":{"tau":5.9956,"rate":0.333,"full_acc":0.4453,"rows":600,"d_tau":null,"ci":null,"rel_tau_pct":null,"rel_rate_pct":null,"domains":{"chat":{"tau":3.3652,"rate":0.1577,"d_tau":null,"ci":null,"rows":100},"code":{"tau":7.576,"rate":0.4384,"d_tau":null,"ci":null,"rows":100},"formal":{"tau":6.6636,"rate":0.3776,"d_tau":null,"ci":null,"rows":100},"math":{"tau":9.6444,"rate":0.5763,"d_tau":null,"ci":null,"rows":100},"roleplay":{"tau":2.5554,"rate":0.1037,"d_tau":null,"ci":null,"rows":100},"science":{"tau":6.1691,"rate":0.3446,"d_tau":null,"ci":null,"rows":100}}},"test":{"tau":5.8591,"rate":0.3239,"full_acc":0.4353,"rows":600,"d_tau":null,"ci":null,"rel_tau_pct":null,"rel_rate_pct":null,"domains":{"chat":{"tau":3.4736,"rate":0.1649,"d_tau":null,"ci":null,"rows":100},"code":{"tau":7.7295,"rate":0.4486,"d_tau":null,"ci":null,"rows":100},"formal":{"tau":6.7167,"rate":0.3811,"d_tau":null,"ci":null,"rows":100},"math":{"tau":9.121,"rate":0.5414,"d_tau":null,"ci":null,"rows":100},"roleplay":{"tau":2.5517,"rate":0.1034,"d_tau":null,"ci":null,"rows":100},"science":{"tau":5.5625,"rate":0.3042,"d_tau":null,"ci":null,"rows":100}}},"ood":{"tau":6.1613,"rate":0.3441,"full_acc":0.4734,"rows":1010,"d_tau":null,"ci":null,"rel_tau_pct":null,"rel_rate_pct":null,"domains":{"ood-aime25":{"tau":8.2404,"rate":0.4827,"d_tau":null,"ci":null,"rows":30},"ood-gsm8k":{"tau":7.42,"rate":0.428,"d_tau":null,"ci":null,"rows":100},"ood-humaneval":{"tau":8.6627,"rate":0.5108,"d_tau":null,"ci":null,"rows":100},"ood-livecodebench":{"tau":7.382,"rate":0.4255,"d_tau":null,"ci":null,"rows":100},"ood-math-reasoning":{"tau":7.3165,"rate":0.4211,"d_tau":null,"ci":null,"rows":80},"ood-math500":{"tau":9.0699,"rate":0.538,"d_tau":null,"ci":null,"rows":100},"ood-mbpp":{"tau":8.5831,"rate":0.5055,"d_tau":null,"ci":null,"rows":100},"ood-mt-bench":{"tau":4.7008,"rate":0.2467,"d_tau":null,"ci":null,"rows":80},"ood-qa":{"tau":3.1078,"rate":0.1405,"d_tau":null,"ci":null,"rows":80},"ood-rag":{"tau":3.8095,"rate":0.1873,"d_tau":null,"ci":null,"rows":80},"ood-summarization":{"tau":2.7028,"rate":0.1135,"d_tau":null,"ci":null,"rows":80},"ood-translation":{"tau":2.9405,"rate":0.1294,"d_tau":null,"ci":null,"rows":80}}}}},"static":{"splits":{"validation":{"tau":6.2281,"rate":0.3485,"full_acc":0.4561,"rows":600,"d_tau":0.2325,"ci":[0.2117,0.2533],"rel_tau_pct":3.88,"rel_rate_pct":4.65,"domains":{"chat":{"tau":3.4721,"rate":0.1648,"d_tau":0.1069,"ci":[0.0733,0.1414],"rows":100},"code":{"tau":7.8603,"rate":0.4574,"d_tau":0.2843,"ci":[0.2287,0.3364],"rows":100},"formal":{"tau":7.1661,"rate":0.4111,"d_tau":0.5025,"ci":[0.4275,0.5772],"rows":100},"math":{"tau":9.8435,"rate":0.5896,"d_tau":0.1991,"ci":[0.1627,0.2382],"rows":100},"roleplay":{"tau":2.6695,"rate":0.1113,"d_tau":0.1141,"ci":[0.086,0.1429],"rows":100},"science":{"tau":6.357,"rate":0.3571,"d_tau":0.1878,"ci":[0.151,0.2315],"rows":100}}},"test":{"tau":6.1016,"rate":0.3401,"full_acc":0.4459,"rows":600,"d_tau":0.2424,"ci":[0.2165,0.2643],"rel_tau_pct":4.14,"rel_rate_pct":4.99,"domains":{"chat":{"tau":3.5847,"rate":0.1723,"d_tau":0.1111,"ci":[0.0772,0.1461],"rows":100},"code":{"tau":8.0412,"rate":0.4694,"d_tau":0.3117,"ci":[0.2262,0.4098],"rows":100},"formal":{"tau":7.2059,"rate":0.4137,"d_tau":0.4892,"ci":[0.4298,0.5544],"rows":100},"math":{"tau":9.3593,"rate":0.5573,"d_tau":0.2383,"ci":[0.1993,0.2901],"rows":100},"roleplay":{"tau":2.648,"rate":0.1099,"d_tau":0.0962,"ci":[0.0667,0.1316],"rows":100},"science":{"tau":5.7705,"rate":0.318,"d_tau":0.2081,"ci":[0.1712,0.2486],"rows":100}}},"ood":{"tau":6.3861,"rate":0.3591,"full_acc":0.4851,"rows":1010,"d_tau":0.2247,"ci":[0.2047,0.2421],"rel_tau_pct":3.65,"rel_rate_pct":4.35,"domains":{"ood-aime25":{"tau":8.3945,"rate":0.493,"d_tau":0.1541,"ci":[0.0781,0.2226],"rows":30},"ood-gsm8k":{"tau":7.7764,"rate":0.4518,"d_tau":0.3563,"ci":[0.2727,0.4329],"rows":100},"ood-humaneval":{"tau":8.8755,"rate":0.525,"d_tau":0.2128,"ci":[0.1464,0.2833],"rows":100},"ood-livecodebench":{"tau":7.6345,"rate":0.4423,"d_tau":0.2526,"ci":[0.1933,0.3113],"rows":100},"ood-math-reasoning":{"tau":7.7883,"rate":0.4526,"d_tau":0.4718,"ci":[0.3891,0.5656],"rows":80},"ood-math500":{"tau":9.2976,"rate":0.5532,"d_tau":0.2278,"ci":[0.1516,0.2883],"rows":100},"ood-mbpp":{"tau":8.8467,"rate":0.5231,"d_tau":0.2636,"ci":[0.1789,0.3384],"rows":100},"ood-mt-bench":{"tau":4.8629,"rate":0.2575,"d_tau":0.1621,"ci":[0.1027,0.2317],"rows":80},"ood-qa":{"tau":3.2385,"rate":0.1492,"d_tau":0.1307,"ci":[0.0865,0.1819],"rows":80},"ood-rag":{"tau":3.9961,"rate":0.1997,"d_tau":0.1865,"ci":[0.1488,0.2241],"rows":80},"ood-summarization":{"tau":2.832,"rate":0.1221,"d_tau":0.1291,"ci":[0.0965,0.162],"rows":80},"ood-translation":{"tau":3.0899,"rate":0.1393,"d_tau":0.1494,"ci":[0.0697,0.2336],"rows":80}}}},"info":{"run":"newmix24k-static-lora-attn-r64-3ep-kl","training_seconds":7308.0,"parameters":8519680,"updates":4000,"wandb":"https://forge.coreweave.com/wandb/yusuf-erd-erdem-y-ld-z-technical-university/dyn-spec-dflash-v1/runs/5a1ae0b23f6c24e2","hub":"erdem-erdem/dyn-spec-dflash-newmix24k-static-lora-attn-r64-3ep-kl","hub_bytes":118581024,"hub_private":false}},"generator":{"splits":{"validation":{"tau":6.2895,"rate":0.3526,"full_acc":0.4595,"rows":600,"d_tau":0.2939,"ci":[0.2716,0.3224],"rel_tau_pct":4.9,"rel_rate_pct":5.88,"domains":{"chat":{"tau":3.4823,"rate":0.1655,"d_tau":0.1171,"ci":[0.0848,0.1428],"rows":100},"code":{"tau":7.9242,"rate":0.4616,"d_tau":0.3482,"ci":[0.2783,0.4197],"rows":100},"formal":{"tau":7.3508,"rate":0.4234,"d_tau":0.6872,"ci":[0.6009,0.7797],"rows":100},"math":{"tau":9.8816,"rate":0.5921,"d_tau":0.2372,"ci":[0.194,0.2872],"rows":100},"roleplay":{"tau":2.7236,"rate":0.1149,"d_tau":0.1682,"ci":[0.1161,0.2128],"rows":100},"science":{"tau":6.3748,"rate":0.3583,"d_tau":0.2056,"ci":[0.1557,0.2619],"rows":100}}},"test":{"tau":6.1626,"rate":0.3442,"full_acc":0.4496,"rows":600,"d_tau":0.3034,"ci":[0.279,0.3265],"rel_tau_pct":5.18,"rel_rate_pct":6.24,"domains":{"chat":{"tau":3.5875,"rate":0.1725,"d_tau":0.114,"ci":[0.083,0.1537],"rows":100},"code":{"tau":8.0878,"rate":0.4725,"d_tau":0.3583,"ci":[0.292,0.4284],"rows":100},"formal":{"tau":7.434,"rate":0.4289,"d_tau":0.7173,"ci":[0.6319,0.8023],"rows":100},"math":{"tau":9.3739,"rate":0.5583,"d_tau":0.2529,"ci":[0.2112,0.2998],"rows":100},"roleplay":{"tau":2.7045,"rate":0.1136,"d_tau":0.1527,"ci":[0.1143,0.1927],"rows":100},"science":{"tau":5.7878,"rate":0.3192,"d_tau":0.2254,"ci":[0.1834,0.2681],"rows":100}}},"ood":{"tau":6.3667,"rate":0.3578,"full_acc":0.484,"rows":1010,"d_tau":0.2054,"ci":[0.1785,0.2252],"rel_tau_pct":3.33,"rel_rate_pct":3.98,"domains":{"ood-aime25":{"tau":8.3787,"rate":0.4919,"d_tau":0.1383,"ci":[0.045,0.2306],"rows":30},"ood-gsm8k":{"tau":7.7223,"rate":0.4482,"d_tau":0.3023,"ci":[0.1891,0.4163],"rows":100},"ood-humaneval":{"tau":8.8554,"rate":0.5237,"d_tau":0.1927,"ci":[0.109,0.2669],"rows":100},"ood-livecodebench":{"tau":7.6094,"rate":0.4406,"d_tau":0.2274,"ci":[0.1575,0.3017],"rows":100},"ood-math-reasoning":{"tau":7.7457,"rate":0.4497,"d_tau":0.4293,"ci":[0.2946,0.5426],"rows":80},"ood-math500":{"tau":9.297,"rate":0.5531,"d_tau":0.2271,"ci":[0.1368,0.3006],"rows":100},"ood-mbpp":{"tau":8.8353,"rate":0.5224,"d_tau":0.2522,"ci":[0.17,0.3251],"rows":100},"ood-mt-bench":{"tau":4.8274,"rate":0.2552,"d_tau":0.1267,"ci":[0.0513,0.2132],"rows":80},"ood-qa":{"tau":3.2333,"rate":0.1489,"d_tau":0.1255,"ci":[0.0609,0.187],"rows":80},"ood-rag":{"tau":3.9671,"rate":0.1978,"d_tau":0.1576,"ci":[0.1151,0.2022],"rows":80},"ood-summarization":{"tau":2.8328,"rate":0.1222,"d_tau":0.1299,"ci":[0.0964,0.1674],"rows":80},"ood-translation":{"tau":3.096,"rate":0.1397,"d_tau":0.1555,"ci":[0.0628,0.2642],"rows":80}}}},"info":{"run":"newmix24k-generator-attn-r64-3ep-kl-pt256","training_seconds":7732.0,"parameters":448790720,"updates":4000,"wandb":"https://forge.coreweave.com/wandb/yusuf-erd-erdem-y-ld-z-technical-university/dyn-spec-dflash-v1/runs/c329254dd019bee9","hub":"erdem-erdem/dyn-spec-dflash-newmix24k-generator-attn-r64-3ep-kl-pt256","hub_bytes":2746618174,"hub_private":false}},"amb":{"splits":{"validation":{"tau":6.263,"rate":0.3509,"full_acc":0.4574,"rows":600,"d_tau":0.2674,"ci":[0.2472,0.2955],"rel_tau_pct":4.46,"rel_rate_pct":5.35,"domains":{"chat":{"tau":3.4751,"rate":0.165,"d_tau":0.1099,"ci":[0.0755,0.1471],"rows":100},"code":{"tau":7.909,"rate":0.4606,"d_tau":0.333,"ci":[0.262,0.4036],"rows":100},"formal":{"tau":7.2818,"rate":0.4188,"d_tau":0.6182,"ci":[0.5422,0.6929],"rows":100},"math":{"tau":9.8629,"rate":0.5909,"d_tau":0.2185,"ci":[0.175,0.2547],"rows":100},"roleplay":{"tau":2.6847,"rate":0.1123,"d_tau":0.1293,"ci":[0.0941,0.1634],"rows":100},"science":{"tau":6.3648,"rate":0.3577,"d_tau":0.1956,"ci":[0.1547,0.242],"rows":100}}},"test":{"tau":6.1307,"rate":0.342,"full_acc":0.4475,"rows":600,"d_tau":0.2715,"ci":[0.247,0.2956],"rel_tau_pct":4.63,"rel_rate_pct":5.59,"domains":{"chat":{"tau":3.5845,"rate":0.1723,"d_tau":0.111,"ci":[0.0775,0.1474],"rows":100},"code":{"tau":8.0584,"rate":0.4706,"d_tau":0.3289,"ci":[0.2611,0.4041],"rows":100},"formal":{"tau":7.3222,"rate":0.4215,"d_tau":0.6056,"ci":[0.5319,0.6816],"rows":100},"math":{"tau":9.3465,"rate":0.5564,"d_tau":0.2255,"ci":[0.1791,0.2734],"rows":100},"roleplay":{"tau":2.6764,"rate":0.1118,"d_tau":0.1247,"ci":[0.0867,0.1685],"rows":100},"science":{"tau":5.796,"rate":0.3197,"d_tau":0.2336,"ci":[0.1894,0.2832],"rows":100}}}},"info":{"run":"newmix24k-amb-attn-r64-3ep-kl-pt256","training_seconds":8905.0,"parameters":23609536,"updates":4000,"wandb":"https://forge.coreweave.com/wandb/yusuf-erd-erdem-y-ld-z-technical-university/dyn-spec-dflash-v1/runs/02215ca1118b5405","hub":"erdem-erdem/dyn-spec-dflash-newmix24k-amb-attn-r64-3ep-kl-pt256","hub_bytes":246638240,"hub_private":false}},"fullft":{"splits":{},"info":{"run":"newmix24k-full-ft-3ep-kl","wandb":"https://forge.coreweave.com/wandb/yusuf-erd-erdem-y-ld-z-technical-university/dyn-spec-dflash-v1/runs/fc2896cf90aa1c76","hub":null}}},"pairs":{"generator-static":{"validation":{"d_tau":0.0615,"ci":[0.0468,0.0753],"domains":{"code":{"d_tau":0.0639,"ci":[0.0168,0.1149]},"chat":{"d_tau":0.0102,"ci":[-0.008,0.0277]},"formal":{"d_tau":0.1848,"ci":[0.1396,0.2337]},"roleplay":{"d_tau":0.0541,"ci":[0.0208,0.0886]},"science":{"d_tau":0.0178,"ci":[-0.0226,0.0582]},"math":{"d_tau":0.0381,"ci":[0.0085,0.076]}}},"test":{"d_tau":0.061,"ci":[0.0446,0.0754],"domains":{"science":{"d_tau":0.0173,"ci":[-0.0089,0.0441]},"math":{"d_tau":0.0146,"ci":[-0.021,0.0468]},"roleplay":{"d_tau":0.0565,"ci":[0.0294,0.0843]},"formal":{"d_tau":0.2281,"ci":[0.17,0.2861]},"chat":{"d_tau":0.0028,"ci":[-0.0176,0.0203]},"code":{"d_tau":0.0466,"ci":[-0.0124,0.0947]}}},"ood":{"d_tau":-0.0194,"ci":[-0.0393,-0.0014],"domains":{"ood-mt-bench":{"d_tau":-0.0355,"ci":[-0.098,0.0307]},"ood-gsm8k":{"d_tau":-0.0541,"ci":[-0.1376,0.0282]},"ood-mbpp":{"d_tau":-0.0114,"ci":[-0.0671,0.0368]},"ood-translation":{"d_tau":0.0061,"ci":[-0.0873,0.0881]},"ood-aime25":{"d_tau":-0.0158,"ci":[-0.0906,0.0638]},"ood-humaneval":{"d_tau":-0.0201,"ci":[-0.0879,0.0334]},"ood-math-reasoning":{"d_tau":-0.0426,"ci":[-0.1279,0.0469]},"ood-summarization":{"d_tau":0.0008,"ci":[-0.0249,0.0271]},"ood-qa":{"d_tau":-0.0052,"ci":[-0.0468,0.0367]},"ood-livecodebench":{"d_tau":-0.0251,"ci":[-0.0779,0.0305]},"ood-rag":{"d_tau":-0.0289,"ci":[-0.0667,0.0126]},"ood-math500":{"d_tau":-0.0006,"ci":[-0.0668,0.0607]}}}},"amb-static":{"validation":{"d_tau":0.035,"ci":[0.0238,0.0473],"domains":{"code":{"d_tau":0.0487,"ci":[0.0057,0.0942]},"chat":{"d_tau":0.003,"ci":[-0.0149,0.0195]},"formal":{"d_tau":0.1157,"ci":[0.0751,0.1531]},"roleplay":{"d_tau":0.0152,"ci":[-0.009,0.0361]},"science":{"d_tau":0.0078,"ci":[-0.018,0.0354]},"math":{"d_tau":0.0193,"ci":[-0.0053,0.0431]}}},"test":{"d_tau":0.0291,"ci":[0.0181,0.0405],"domains":{"science":{"d_tau":0.0255,"ci":[0.0017,0.0484]},"math":{"d_tau":-0.0127,"ci":[-0.0393,0.0111]},"roleplay":{"d_tau":0.0284,"ci":[0.0073,0.0515]},"formal":{"d_tau":0.1163,"ci":[0.0814,0.1526]},"chat":{"d_tau":-0.0001,"ci":[-0.0171,0.015]},"code":{"d_tau":0.0172,"ci":[-0.0284,0.0533]}}}},"amb-generator":{"validation":{"d_tau":-0.0265,"ci":[-0.0403,-0.0128],"domains":{"code":{"d_tau":-0.0152,"ci":[-0.0672,0.0317]},"chat":{"d_tau":-0.0072,"ci":[-0.0251,0.0125]},"formal":{"d_tau":-0.0691,"ci":[-0.1139,-0.0385]},"roleplay":{"d_tau":-0.0389,"ci":[-0.0624,-0.0136]},"science":{"d_tau":-0.01,"ci":[-0.0401,0.0191]},"math":{"d_tau":-0.0187,"ci":[-0.0528,0.0127]}}},"test":{"d_tau":-0.0319,"ci":[-0.0451,-0.0187],"domains":{"science":{"d_tau":0.0082,"ci":[-0.0167,0.0346]},"math":{"d_tau":-0.0274,"ci":[-0.0675,0.0075]},"roleplay":{"d_tau":-0.028,"ci":[-0.0515,-0.0027]},"formal":{"d_tau":-0.1117,"ci":[-0.1496,-0.0731]},"chat":{"d_tau":-0.003,"ci":[-0.0256,0.0165]},"code":{"d_tau":-0.0294,"ci":[-0.0734,0.0101]}}}}},"controls":{"generator":{"variants":{"own":{"tau":6.2816,"delta":null,"lo":null,"hi":null},"base":{"tau":5.9872,"delta":-0.2944,"lo":-0.3191,"hi":-0.2704},"swap_same":{"tau":6.2664,"delta":-0.0152,"lo":-0.024,"hi":-0.0064},"swap_cross":{"tau":6.2073,"delta":-0.0743,"lo":-0.0899,"hi":-0.0595},"zbar":{"tau":6.2513,"delta":-0.0303,"lo":-0.0429,"hi":-0.0191},"dbar":{"tau":6.254,"delta":-0.0276,"lo":-0.0403,"hi":-0.0164},"bias_only":{"tau":5.9963,"delta":-0.2853,"lo":-0.3098,"hi":-0.2613},"own_dense":{"tau":6.2833,"delta":null,"lo":null,"hi":null},"mean":{"tau":6.2543,"delta":-0.029,"lo":-0.0414,"hi":-0.0173},"centroid":{"tau":6.2824,"delta":-0.0009,"lo":-0.0078,"hi":0.0061},"coef_-1":{"tau":6.1355,"delta":-0.1478,"lo":-0.1704,"hi":-0.1273},"coef_0.5":{"tau":6.2806,"delta":-0.0027,"lo":-0.0104,"hi":0.005},"coef_1.5":{"tau":6.2542,"delta":-0.0292,"lo":-0.0372,"hi":-0.0214},"coef_2":{"tau":6.1951,"delta":-0.0883,"lo":-0.1013,"hi":-0.0759},"pca_1":{"tau":6.2807,"delta":-0.0027,"lo":-0.0126,"hi":0.0071},"pca_2":{"tau":6.2769,"delta":-0.0064,"lo":-0.0144,"hi":0.0017},"pca_4":{"tau":6.285,"delta":0.0016,"lo":-0.0041,"hi":0.0071},"pca_8":{"tau":6.2793,"delta":-0.004,"lo":-0.0078,"hi":-0.0003},"pca_16":{"tau":6.2823,"delta":-0.001,"lo":-0.0044,"hi":0.0024}},"own_win_share":{"swap_same":0.457,"swap_cross":0.577,"zbar":0.5,"bias_only":0.807,"mean":0.518,"centroid":0.418},"rows":600}},"curves":{"static":[{"update":0,"tau":5.9872},{"update":250,"tau":6.1298},{"update":500,"tau":6.1475},{"update":750,"tau":6.1635},{"update":1000,"tau":6.1763},{"update":1250,"tau":6.1838},{"update":1500,"tau":6.1817},{"update":1750,"tau":6.1877},{"update":2000,"tau":6.1983},{"update":2250,"tau":6.2022},{"update":2500,"tau":6.2017},{"update":2750,"tau":6.2052},{"update":3000,"tau":6.2122},{"update":3250,"tau":6.2097},{"update":3500,"tau":6.2134},{"update":3750,"tau":6.2203},{"update":4000,"tau":6.2197}],"generator":[{"update":0,"tau":5.9872},{"update":250,"tau":6.1544},{"update":500,"tau":6.1748},{"update":750,"tau":6.1966},{"update":1000,"tau":6.2148},{"update":1250,"tau":6.2304},{"update":1500,"tau":6.2279},{"update":1750,"tau":6.2362},{"update":2000,"tau":6.2423},{"update":2250,"tau":6.2441},{"update":2500,"tau":6.254},{"update":2750,"tau":6.2467},{"update":3000,"tau":6.2667},{"update":3250,"tau":6.2585},{"update":3500,"tau":6.2669},{"update":3750,"tau":6.2673},{"update":4000,"tau":6.2826}],"amb":[{"update":0,"tau":5.9872},{"update":250,"tau":6.1422},{"update":500,"tau":6.1616},{"update":750,"tau":6.1803},{"update":1000,"tau":6.1944},{"update":1250,"tau":6.1998},{"update":1500,"tau":6.205},{"update":1750,"tau":6.2103},{"update":2000,"tau":6.2124},{"update":2250,"tau":6.2202},{"update":2500,"tau":6.2205},{"update":2750,"tau":6.2281},{"update":3000,"tau":6.2353},{"update":3250,"tau":6.2301},{"update":3500,"tau":6.243},{"update":3750,"tau":6.2446},{"update":4000,"tau":6.2542}]}},"102K":{"arms":{"base":{"splits":{"validation":{"tau":5.9956,"rate":0.333,"full_acc":0.4453,"rows":600,"d_tau":null,"ci":null,"rel_tau_pct":null,"rel_rate_pct":null,"domains":{"chat":{"tau":3.3652,"rate":0.1577,"d_tau":null,"ci":null,"rows":100},"code":{"tau":7.576,"rate":0.4384,"d_tau":null,"ci":null,"rows":100},"formal":{"tau":6.6636,"rate":0.3776,"d_tau":null,"ci":null,"rows":100},"math":{"tau":9.6444,"rate":0.5763,"d_tau":null,"ci":null,"rows":100},"roleplay":{"tau":2.5554,"rate":0.1037,"d_tau":null,"ci":null,"rows":100},"science":{"tau":6.1691,"rate":0.3446,"d_tau":null,"ci":null,"rows":100}}},"test":{"tau":5.8591,"rate":0.3239,"full_acc":0.4353,"rows":600,"d_tau":null,"ci":null,"rel_tau_pct":null,"rel_rate_pct":null,"domains":{"chat":{"tau":3.4736,"rate":0.1649,"d_tau":null,"ci":null,"rows":100},"code":{"tau":7.7295,"rate":0.4486,"d_tau":null,"ci":null,"rows":100},"formal":{"tau":6.7167,"rate":0.3811,"d_tau":null,"ci":null,"rows":100},"math":{"tau":9.121,"rate":0.5414,"d_tau":null,"ci":null,"rows":100},"roleplay":{"tau":2.5517,"rate":0.1034,"d_tau":null,"ci":null,"rows":100},"science":{"tau":5.5625,"rate":0.3042,"d_tau":null,"ci":null,"rows":100}}},"ood":{"tau":6.1613,"rate":0.3441,"full_acc":0.4734,"rows":1010,"d_tau":null,"ci":null,"rel_tau_pct":null,"rel_rate_pct":null,"domains":{"ood-aime25":{"tau":8.2404,"rate":0.4827,"d_tau":null,"ci":null,"rows":30},"ood-gsm8k":{"tau":7.42,"rate":0.428,"d_tau":null,"ci":null,"rows":100},"ood-humaneval":{"tau":8.6627,"rate":0.5108,"d_tau":null,"ci":null,"rows":100},"ood-livecodebench":{"tau":7.382,"rate":0.4255,"d_tau":null,"ci":null,"rows":100},"ood-math-reasoning":{"tau":7.3165,"rate":0.4211,"d_tau":null,"ci":null,"rows":80},"ood-math500":{"tau":9.0699,"rate":0.538,"d_tau":null,"ci":null,"rows":100},"ood-mbpp":{"tau":8.5831,"rate":0.5055,"d_tau":null,"ci":null,"rows":100},"ood-mt-bench":{"tau":4.7008,"rate":0.2467,"d_tau":null,"ci":null,"rows":80},"ood-qa":{"tau":3.1078,"rate":0.1405,"d_tau":null,"ci":null,"rows":80},"ood-rag":{"tau":3.8095,"rate":0.1873,"d_tau":null,"ci":null,"rows":80},"ood-summarization":{"tau":2.7028,"rate":0.1135,"d_tau":null,"ci":null,"rows":80},"ood-translation":{"tau":2.9405,"rate":0.1294,"d_tau":null,"ci":null,"rows":80}}}}},"static":{"splits":{"validation":{"tau":6.2594,"rate":0.3506,"full_acc":0.4578,"rows":600,"d_tau":0.2638,"ci":[0.2435,0.289],"rel_tau_pct":4.4,"rel_rate_pct":5.28,"domains":{"chat":{"tau":3.489,"rate":0.1659,"d_tau":0.1239,"ci":[0.0852,0.1587],"rows":100},"code":{"tau":7.8989,"rate":0.4599,"d_tau":0.3229,"ci":[0.2707,0.3822],"rows":100},"formal":{"tau":7.2581,"rate":0.4172,"d_tau":0.5945,"ci":[0.5182,0.668],"rows":100},"math":{"tau":9.8577,"rate":0.5905,"d_tau":0.2133,"ci":[0.1706,0.2513],"rows":100},"roleplay":{"tau":2.6813,"rate":0.1121,"d_tau":0.1259,"ci":[0.0965,0.1559],"rows":100},"science":{"tau":6.3715,"rate":0.3581,"d_tau":0.2024,"ci":[0.1634,0.2478],"rows":100}}},"test":{"tau":6.1376,"rate":0.3425,"full_acc":0.4481,"rows":600,"d_tau":0.2784,"ci":[0.2507,0.3032],"rel_tau_pct":4.75,"rel_rate_pct":5.73,"domains":{"chat":{"tau":3.5962,"rate":0.1731,"d_tau":0.1226,"ci":[0.0912,0.158],"rows":100},"code":{"tau":8.0978,"rate":0.4732,"d_tau":0.3683,"ci":[0.2725,0.4718],"rows":100},"formal":{"tau":7.3076,"rate":0.4205,"d_tau":0.591,"ci":[0.5187,0.6627],"rows":100},"math":{"tau":9.3748,"rate":0.5583,"d_tau":0.2538,"ci":[0.2172,0.3022],"rows":100},"roleplay":{"tau":2.6564,"rate":0.1104,"d_tau":0.1047,"ci":[0.0726,0.1396],"rows":100},"science":{"tau":5.7926,"rate":0.3195,"d_tau":0.2302,"ci":[0.1987,0.2694],"rows":100}}},"ood":{"tau":6.4077,"rate":0.3605,"full_acc":0.4866,"rows":1010,"d_tau":0.2464,"ci":[0.2253,0.2644],"rel_tau_pct":4.0,"rel_rate_pct":4.77,"domains":{"ood-aime25":{"tau":8.4189,"rate":0.4946,"d_tau":0.1785,"ci":[0.1089,0.2476],"rows":30},"ood-gsm8k":{"tau":7.8055,"rate":0.4537,"d_tau":0.3855,"ci":[0.2973,0.4622],"rows":100},"ood-humaneval":{"tau":8.9086,"rate":0.5272,"d_tau":0.2459,"ci":[0.1643,0.3238],"rows":100},"ood-livecodebench":{"tau":7.6345,"rate":0.4423,"d_tau":0.2526,"ci":[0.1994,0.308],"rows":100},"ood-math-reasoning":{"tau":7.8351,"rate":0.4557,"d_tau":0.5186,"ci":[0.426,0.6133],"rows":80},"ood-math500":{"tau":9.3472,"rate":0.5565,"d_tau":0.2774,"ci":[0.212,0.3326],"rows":100},"ood-mbpp":{"tau":8.8638,"rate":0.5243,"d_tau":0.2807,"ci":[0.1952,0.3531],"rows":100},"ood-mt-bench":{"tau":4.8619,"rate":0.2575,"d_tau":0.1611,"ci":[0.1016,0.23],"rows":80},"ood-qa":{"tau":3.2557,"rate":0.1504,"d_tau":0.1479,"ci":[0.0984,0.2005],"rows":80},"ood-rag":{"tau":4.0071,"rate":0.2005,"d_tau":0.1976,"ci":[0.1581,0.2343],"rows":80},"ood-summarization":{"tau":2.8367,"rate":0.1224,"d_tau":0.1339,"ci":[0.1017,0.1688],"rows":80},"ood-translation":{"tau":3.1174,"rate":0.1412,"d_tau":0.1768,"ci":[0.0679,0.2756],"rows":80}}}},"info":{"run":"newmix100k-static-lora-attn-r64-3ep-kl","training_seconds":30907.0,"parameters":8519680,"updates":17000,"wandb":"https://forge.coreweave.com/wandb/yusuf-erd-erdem-y-ld-z-technical-university/dyn-spec-dflash-v1/runs/6b8aa3fe1ea9844e","hub":"erdem-erdem/dyn-spec-dflash-newmix100k-static-lora-attn-r64-3ep-kl","hub_bytes":166943257,"hub_private":false}},"generator":{"splits":{"validation":{"tau":6.3856,"rate":0.359,"full_acc":0.4653,"rows":600,"d_tau":0.39,"ci":[0.3652,0.4202],"rel_tau_pct":6.5,"rel_rate_pct":7.81,"domains":{"chat":{"tau":3.4889,"rate":0.1659,"d_tau":0.1237,"ci":[0.0872,0.155],"rows":100},"code":{"tau":8.0492,"rate":0.4699,"d_tau":0.4733,"ci":[0.3906,0.557],"rows":100},"formal":{"tau":7.7045,"rate":0.447,"d_tau":1.0409,"ci":[0.9128,1.1597],"rows":100},"math":{"tau":9.9256,"rate":0.595,"d_tau":0.2812,"ci":[0.236,0.3235],"rows":100},"roleplay":{"tau":2.744,"rate":0.1163,"d_tau":0.1886,"ci":[0.1438,0.23],"rows":100},"science":{"tau":6.4012,"rate":0.3601,"d_tau":0.2321,"ci":[0.1749,0.2957],"rows":100}}},"test":{"tau":6.2725,"rate":0.3515,"full_acc":0.4562,"rows":600,"d_tau":0.4134,"ci":[0.3805,0.4438],"rel_tau_pct":7.06,"rel_rate_pct":8.51,"domains":{"chat":{"tau":3.603,"rate":0.1735,"d_tau":0.1295,"ci":[0.0911,0.1665],"rows":100},"code":{"tau":8.2357,"rate":0.4824,"d_tau":0.5062,"ci":[0.4172,0.5969],"rows":100},"formal":{"tau":7.7723,"rate":0.4515,"d_tau":1.0556,"ci":[0.9496,1.1719],"rows":100},"math":{"tau":9.4531,"rate":0.5635,"d_tau":0.3321,"ci":[0.2858,0.3868],"rows":100},"roleplay":{"tau":2.7549,"rate":0.117,"d_tau":0.2031,"ci":[0.1495,0.2643],"rows":100},"science":{"tau":5.8161,"rate":0.3211,"d_tau":0.2536,"ci":[0.2068,0.3013],"rows":100}}},"ood":{"tau":6.4282,"rate":0.3619,"full_acc":0.4873,"rows":1010,"d_tau":0.2668,"ci":[0.2413,0.2882],"rel_tau_pct":4.33,"rel_rate_pct":5.17,"domains":{"ood-aime25":{"tau":8.424,"rate":0.4949,"d_tau":0.1836,"ci":[0.088,0.2835],"rows":30},"ood-gsm8k":{"tau":7.8577,"rate":0.4572,"d_tau":0.4377,"ci":[0.3373,0.5569],"rows":100},"ood-humaneval":{"tau":8.8919,"rate":0.5261,"d_tau":0.2292,"ci":[0.152,0.3066],"rows":100},"ood-livecodebench":{"tau":7.5971,"rate":0.4398,"d_tau":0.2151,"ci":[0.1458,0.2986],"rows":100},"ood-math-reasoning":{"tau":7.9479,"rate":0.4632,"d_tau":0.6314,"ci":[0.5218,0.7586],"rows":80},"ood-math500":{"tau":9.3791,"rate":0.5586,"d_tau":0.3092,"ci":[0.2339,0.3904],"rows":100},"ood-mbpp":{"tau":8.898,"rate":0.5265,"d_tau":0.3149,"ci":[0.2361,0.3955],"rows":100},"ood-mt-bench":{"tau":4.8883,"rate":0.2592,"d_tau":0.1875,"ci":[0.1031,0.2741],"rows":80},"ood-qa":{"tau":3.2719,"rate":0.1515,"d_tau":0.1641,"ci":[0.1017,0.2335],"rows":80},"ood-rag":{"tau":3.9799,"rate":0.1987,"d_tau":0.1704,"ci":[0.1298,0.2152],"rows":80},"ood-summarization":{"tau":2.8818,"rate":0.1255,"d_tau":0.1789,"ci":[0.1409,0.2254],"rows":80},"ood-translation":{"tau":3.1204,"rate":0.1414,"d_tau":0.1799,"ci":[0.0764,0.3097],"rows":80}}}},"info":{"run":"newmix100k-generator-attn-r64-3ep-kl-pt256","training_seconds":32671.0,"parameters":448790720,"updates":17000,"wandb":"https://forge.coreweave.com/wandb/yusuf-erd-erdem-y-ld-z-technical-university/dyn-spec-dflash-v1/runs/edb22e8636ff35e9","hub":"erdem-erdem/dyn-spec-dflash-newmix100k-generator-attn-r64-3ep-kl-pt256","hub_bytes":2810314725,"hub_private":false}},"amb":{"splits":{},"info":{"run":"newmix100k-amb-attn-r64-3ep-kl-pt256","wandb":"https://forge.coreweave.com/wandb/yusuf-erd-erdem-y-ld-z-technical-university/dyn-spec-dflash-v1/runs/1fda18988a0439fe","hub":null}},"fullft":{"splits":{},"info":{"run":"newmix100k-full-ft-3ep-kl","wandb":"https://forge.coreweave.com/wandb/yusuf-erd-erdem-y-ld-z-technical-university/dyn-spec-dflash-v1/runs/da6d713ea0a784e9","hub":null}}},"pairs":{"generator-static":{"validation":{"d_tau":0.1262,"ci":[0.1092,0.1458],"domains":{"code":{"d_tau":0.1504,"ci":[0.087,0.2176]},"chat":{"d_tau":-0.0002,"ci":[-0.0297,0.027]},"formal":{"d_tau":0.4464,"ci":[0.3634,0.5221]},"roleplay":{"d_tau":0.0627,"ci":[0.0271,0.099]},"science":{"d_tau":0.0297,"ci":[-0.0083,0.0638]},"math":{"d_tau":0.0679,"ci":[0.0384,0.0973]}}},"test":{"d_tau":0.1349,"ci":[0.1155,0.1515],"domains":{"science":{"d_tau":0.0235,"ci":[-0.0109,0.0525]},"math":{"d_tau":0.0783,"ci":[0.035,0.1192]},"roleplay":{"d_tau":0.0984,"ci":[0.0604,0.1432]},"formal":{"d_tau":0.4647,"ci":[0.4011,0.5315]},"chat":{"d_tau":0.0069,"ci":[-0.0126,0.0264]},"code":{"d_tau":0.138,"ci":[0.0848,0.1929]}}},"ood":{"d_tau":0.0205,"ci":[-0.0011,0.0382],"domains":{"ood-mt-bench":{"d_tau":0.0264,"ci":[-0.0378,0.0827]},"ood-gsm8k":{"d_tau":0.0522,"ci":[-0.038,0.1396]},"ood-mbpp":{"d_tau":0.0342,"ci":[-0.0235,0.0891]},"ood-translation":{"d_tau":0.003,"ci":[-0.0956,0.1143]},"ood-aime25":{"d_tau":0.0051,"ci":[-0.0589,0.0817]},"ood-humaneval":{"d_tau":-0.0167,"ci":[-0.0899,0.0543]},"ood-math-reasoning":{"d_tau":0.1128,"ci":[0.0154,0.2119]},"ood-summarization":{"d_tau":0.045,"ci":[0.0141,0.079]},"ood-qa":{"d_tau":0.0161,"ci":[-0.0255,0.0545]},"ood-livecodebench":{"d_tau":-0.0374,"ci":[-0.0904,0.0192]},"ood-rag":{"d_tau":-0.0272,"ci":[-0.0599,0.0095]},"ood-math500":{"d_tau":0.0318,"ci":[-0.0358,0.0942]}}}}},"controls":{"generator":{"variants":{"own":{"tau":6.3775,"delta":null,"lo":null,"hi":null},"base":{"tau":5.9872,"delta":-0.3903,"lo":-0.4209,"hi":-0.3611},"swap_same":{"tau":6.3286,"delta":-0.0489,"lo":-0.0624,"hi":-0.036},"swap_cross":{"tau":6.1965,"delta":-0.181,"lo":-0.2041,"hi":-0.1591},"zbar":{"tau":6.2724,"delta":-0.105,"lo":-0.1243,"hi":-0.0876},"dbar":{"tau":6.2803,"delta":-0.0971,"lo":-0.1159,"hi":-0.08},"bias_only":{"tau":6.0013,"delta":-0.3762,"lo":-0.4061,"hi":-0.3474},"own_dense":{"tau":6.3797,"delta":null,"lo":null,"hi":null},"mean":{"tau":6.2873,"delta":-0.0924,"lo":-0.1096,"hi":-0.076},"centroid":{"tau":6.3634,"delta":-0.0163,"lo":-0.0272,"hi":-0.0058},"coef_-1":{"tau":5.9959,"delta":-0.3837,"lo":-0.4253,"hi":-0.3429},"coef_0.5":{"tau":6.3632,"delta":-0.0165,"lo":-0.026,"hi":-0.0069},"coef_1.5":{"tau":6.3374,"delta":-0.0423,"lo":-0.052,"hi":-0.033},"coef_2":{"tau":6.2268,"delta":-0.1529,"lo":-0.1704,"hi":-0.1363},"pca_1":{"tau":6.3396,"delta":-0.0401,"lo":-0.0536,"hi":-0.0274},"pca_2":{"tau":6.356,"delta":-0.0237,"lo":-0.0351,"hi":-0.0131},"pca_4":{"tau":6.365,"delta":-0.0147,"lo":-0.0233,"hi":-0.0062},"pca_8":{"tau":6.382,"delta":0.0023,"lo":-0.0035,"hi":0.0084},"pca_16":{"tau":6.3831,"delta":0.0034,"lo":-0.0016,"hi":0.0082}},"own_win_share":{"swap_same":0.513,"swap_cross":0.667,"zbar":0.577,"bias_only":0.828,"mean":0.562,"centroid":0.455},"rows":600}},"curves":{"static":[{"update":0,"tau":5.9872},{"update":500,"tau":6.1532},{"update":1000,"tau":6.176},{"update":1500,"tau":6.1877},{"update":2000,"tau":6.1924},{"update":2500,"tau":6.198},{"update":3000,"tau":6.2081},{"update":3500,"tau":6.2132},{"update":4000,"tau":6.2164},{"update":4500,"tau":6.2161},{"update":5000,"tau":6.2234},{"update":5500,"tau":6.2271},{"update":6000,"tau":6.2311},{"update":6500,"tau":6.2284},{"update":7000,"tau":6.2345},{"update":7500,"tau":6.2308},{"update":8000,"tau":6.2402},{"update":8500,"tau":6.2425},{"update":9000,"tau":6.2433},{"update":9500,"tau":6.2479},{"update":10000,"tau":6.2472},{"update":10500,"tau":6.2468},{"update":11000,"tau":6.2447},{"update":11500,"tau":6.2437},{"update":12000,"tau":6.2448},{"update":12500,"tau":6.2462},{"update":13000,"tau":6.2442},{"update":13500,"tau":6.249},{"update":14000,"tau":6.2461},{"update":14500,"tau":6.2509},{"update":15000,"tau":6.2497},{"update":15500,"tau":6.249},{"update":16000,"tau":6.2476},{"update":16500,"tau":6.2502},{"update":17000,"tau":6.2509}],"generator":[{"update":0,"tau":5.9872},{"update":500,"tau":6.1844},{"update":1000,"tau":6.203},{"update":1500,"tau":6.2366},{"update":2000,"tau":6.242},{"update":2500,"tau":6.2532},{"update":3000,"tau":6.2712},{"update":3500,"tau":6.2688},{"update":4000,"tau":6.2866},{"update":4500,"tau":6.2809},{"update":5000,"tau":6.3039},{"update":5500,"tau":6.3004},{"update":6000,"tau":6.3193},{"update":6500,"tau":6.3173},{"update":7000,"tau":6.321},{"update":7500,"tau":6.3269},{"update":8000,"tau":6.3367},{"update":8500,"tau":6.3439},{"update":9000,"tau":6.343},{"update":9500,"tau":6.3452},{"update":10000,"tau":6.3469},{"update":10500,"tau":6.353},{"update":11000,"tau":6.355},{"update":11500,"tau":6.3558},{"update":12000,"tau":6.3614},{"update":12500,"tau":6.3624},{"update":13000,"tau":6.3615},{"update":13500,"tau":6.3697},{"update":14000,"tau":6.3719},{"update":14500,"tau":6.3761},{"update":15000,"tau":6.3788},{"update":15500,"tau":6.3793},{"update":16000,"tau":6.3761},{"update":16500,"tau":6.3867},{"update":17000,"tau":6.3786}]}}},"ood_benchmarks":["ood-aime25","ood-gsm8k","ood-humaneval","ood-livecodebench","ood-math-reasoning","ood-math500","ood-mbpp","ood-mt-bench","ood-qa","ood-rag","ood-summarization","ood-translation"]}</script>
+<script id="findings-data" type="application/json">{"findings":[],"limits":[]}</script>
+<script>
+(() => {
+const D = JSON.parse(document.getElementById('compare-data').textContent || '{}');
+const F = JSON.parse(document.getElementById('findings-data').textContent || '{}');
+const SIZES = ['24K', '102K'];
+const ARM = {
+  base: { name: 'Base drafter', short: 'Base', c: 'var(--base)' },
+  static: { name: 'Static LoRA r64', short: 'Static LoRA', c: 'var(--static)' },
+  generator: { name: 'Generator r64 (big)', short: 'Big generator', c: 'var(--gen)' },
+  amb: { name: 'A·M·B generator r64', short: 'A·M·B generator', c: 'var(--amb)' },
+  fullft: { name: 'Full fine-tune', short: 'Full fine-tune', c: 'var(--ft)' },
+};
+const TRAINED = ['static', 'generator', 'amb', 'fullft'];
+const ALL = ['base', ...TRAINED];
+const SPLIT_NAME = { validation: 'Validation', test: 'Test', ood: 'OOD v4' };
+const state = { split: 'test', dsplit: 'test' };
+const NS = 'http://www.w3.org/2000/svg';
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const f3 = x => x == null ? '—' : x.toFixed(3);
+const f2 = x => x == null ? '—' : x.toFixed(2);
+const sg = (x, d = 3) => x == null ? '—' : (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d);
+const pct = x => x == null ? '—' : (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(1) + ' %';
+const ciTxt = ci => ci ? `[${sg(ci[0])}, ${sg(ci[1])}]` : '';
+const sigOf = ci => ci && (ci[0] > 0 || ci[1] < 0);
+function el(tag, attrs = {}, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function svgRoot(w, h, label) { const s = el('svg', { viewBox: `0 0 ${w} ${h}`, role: 'img', 'aria-label': label }); s.style.width = '100%'; return s; }
+const arms = size => (D.sizes && D.sizes[size] && D.sizes[size].arms) || {};
+const split = (size, arm, sp) => (arms(size)[arm] || {}).splits?.[sp];
+function nice(lo, hi, n = 5) {
+  const span = hi - lo || 1, step0 = span / n, mag = 10 ** Math.floor(Math.log10(step0));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0);
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
+  for (let v = a; v <= b + step / 2; v += step) t.push(+v.toFixed(10));
+  return { lo: a, hi: b, ticks: t, step };
+}
+// tooltip
+const tip = document.getElementById('tip');
+function showTip(ev, html) { tip.innerHTML = html; tip.hidden = false; moveTip(ev); }
+function moveTip(ev) {
+  const r = tip.getBoundingClientRect(); let x = ev.clientX + 14, y = ev.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - 14; if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - 14;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+const hideTip = () => { tip.hidden = true; };
+function hover(node, html) {
+  node.style.cursor = 'default';
+  node.addEventListener('pointerenter', e => showTip(e, typeof html === 'function' ? html() : html));
+  node.addEventListener('pointermove', moveTip); node.addEventListener('pointerleave', hideTip);
+}
+function legend(id, keys, extra) {
+  const L = document.getElementById(id); if (!L) return; L.innerHTML = '';
+  for (const k of keys) { const s = document.createElement('span'); s.innerHTML = `<i class="sw" style="background:${ARM[k].c}"></i>${ARM[k].name}`; L.appendChild(s); }
+  if (extra) for (const x of extra) { const s = document.createElement('span'); s.innerHTML = x; L.appendChild(s); }
+}
+function divColor(v, max) {
+  const t = Math.max(-1, Math.min(1, v / max));
+  const mix = (a, b, w) => `color-mix(in oklab, ${a} ${Math.round(w * 100)}%, ${b})`;
+  return t >= 0 ? mix('var(--pos)', 'var(--mid)', Math.abs(t) * 0.9 + 0.06) : mix('var(--neg)', 'var(--mid)', Math.abs(t) * 0.9 + 0.06);
+}
+function divLegend(id, max) {
+  const L = document.getElementById(id); if (!L) return;
+  const steps = [-1, -0.5, 0, 0.5, 1].map(t => t * max);
+  L.innerHTML = steps.map(v => `<span><i class="sw" style="background:${divColor(v, max)}"></i>${sg(v, 2)}</span>`).join('') +
+    `<span><i class="sw" style="background:var(--paper);border:1px dashed var(--ink-3)"></i>CI contains 0</span>`;
+}
+// patterns for non-significant cells
+function hatch(svg) {
+  const defs = el('defs', {}, svg); const p = el('pattern', { id: 'h' + Math.random().toString(36).slice(2, 8), width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' }, defs);
+  el('rect', { width: 6, height: 6, fill: 'var(--paper)' }, p); el('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: 'var(--rule)', 'stroke-width': 2 }, p);
+  return `url(#${p.id})`;
+}
+
+/* ---------- static diagrams ---------- */
+function blockStrip() {
+  const g = document.getElementById('blockstrip'); const x0 = 598, y = 72, w = 24, gap = 2.5;
+  const toks = ['The', 'sum', 'of', 'the', 'roots', 'is', 'equal', 'to', 'x', '²', '+', '…', '…', '…', '…', '…'];
+  toks.forEach((t, i) => {
+    const acc = i < 5, rej = i === 5;
+    el('rect', { x: x0 + i * (w + gap), y, width: w, height: 58, rx: 4, fill: acc ? 'color-mix(in oklab, var(--amb) 26%, var(--paper))' : 'var(--paper)',
+      stroke: acc ? 'var(--amb)' : rej ? 'var(--neg)' : 'var(--rule)', 'stroke-width': rej ? 1.6 : 1 }, g);
+    el('text', { x: x0 + i * (w + gap) + w / 2, y: y + 22, 'text-anchor': 'middle', style: 'font-size:10px' }, g, i + 1);
+    el('text', { x: x0 + i * (w + gap) + w / 2, y: y + 44, 'text-anchor': 'middle', style: `font-size:11px;fill:${acc ? 'var(--ink)' : 'var(--ink-3)'}` }, g, acc ? '✓' : rej ? '✗' : '·');
+  });
+  const bx = x0 + 5 * (w + gap);
+  el('rect', { x: bx, y: y + 64, width: w, height: 22, rx: 4, fill: 'color-mix(in oklab, var(--accent) 22%, var(--paper))', stroke: 'var(--accent)' }, g);
+  el('text', { x: bx + w / 2, y: y + 79, 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--accent);font-weight:600' }, g, '+1');
+  el('text', { x: bx + w + 8, y: y + 79, class: 'lbl' }, g, 'bonus token (verifier’s own)');
+}
+function box(g, x, y, w, h, opts = {}) {
+  const r = el('rect', { x, y, width: w, height: h, rx: opts.rx ?? 6, class: opts.cls || 'box' }, g);
+  if (opts.dash) { r.setAttribute('stroke-dasharray', '4 3'); r.setAttribute('stroke', 'var(--ink)'); r.setAttribute('stroke-width', '1.4'); }
+  if (opts.color) { r.setAttribute('stroke', opts.color); r.setAttribute('stroke-width', '1.8'); }
+  if (opts.fill) r.setAttribute('fill', opts.fill);
+  if (opts.label) el('text', { x: x + w / 2, y: y + h / 2 + 4.5, 'text-anchor': 'middle', class: opts.math ? 'math' : null }, g, opts.label);
+  return r;
+}
+function arrow(g, x1, y1, x2, y2, lbl, marker = 'ar2') {
+  el('line', { x1, y1, x2, y2, class: 'wire', 'marker-end': `url(#${marker})` }, g);
+  if (lbl) el('text', { x: (x1 + x2) / 2 + 6, y: (y1 + y2) / 2 + 4, class: 'lbl' }, g, lbl);
+}
+function methodsDiagram() {
+  const g = document.getElementById('methods-dg'); const W = 252, gap = 13;
+  const cols = [
+    { k: 'static', t: 'Static LoRA' }, { k: 'generator', t: 'Big generator' }, { k: 'amb', t: 'A·M·B generator' }, { k: 'fullft', t: 'Full fine-tune' }];
+  cols.forEach((c, i) => {
+    const x = 10 + i * (W + gap), cx = x + W / 2;
+    el('rect', { x, y: 6, width: W, height: 414, rx: 10, fill: 'none', stroke: 'var(--rule)' }, g);
+    el('rect', { x, y: 6, width: W, height: 5, rx: 2, fill: ARM[c.k].c }, g);
+    el('text', { x: cx, y: 36, 'text-anchor': 'middle', class: 'title' }, g, c.t);
+    // input x
+    const y0 = 56;
+    if (c.k === 'generator' || c.k === 'amb') {
+      box(g, cx - 70, y0, 140, 30, { label: 'prompt features', cls: 'frozen' });
+      arrow(g, cx, y0 + 30, cx, y0 + 52);
+      box(g, cx - 80, y0 + 54, 160, 34, { label: 'generator trunk', fill: 'var(--paper)' });
+      el('text', { x: cx, y: y0 + 104, 'text-anchor': 'middle', class: 'lbl' }, g, 'encoder → z → decoder');
+    } else {
+      el('text', { x: cx, y: y0 + 46, 'text-anchor': 'middle', class: 'lbl' }, g, c.k === 'static' ? 'no prompt input' : 'no adapter, no prompt input');
+      el('text', { x: cx, y: y0 + 62, 'text-anchor': 'middle', class: 'lbl' }, g, 'same weights for every prompt');
+    }
+    // factor row
+    const fy = 190;
+    if (c.k === 'static') {
+      box(g, cx - 92, fy, 80, 40, { label: 'B', math: true }); box(g, cx + 12, fy, 80, 40, { label: 'A', math: true });
+      el('text', { x: cx - 52, y: fy + 56, 'text-anchor': 'middle', class: 'lbl' }, g, 'out × 64'); el('text', { x: cx + 52, y: fy + 56, 'text-anchor': 'middle', class: 'lbl' }, g, '64 × in');
+      el('text', { x: cx, y: fy + 25, 'text-anchor': 'middle', class: 'math' }, g, '·');
+    } else if (c.k === 'generator') {
+      arrow(g, cx - 40, y0 + 112, cx - 52, fy - 4); arrow(g, cx + 40, y0 + 112, cx + 52, fy - 4);
+      box(g, cx - 92, fy, 80, 40, { label: 'B(x)', math: true, dash: true }); box(g, cx + 12, fy, 80, 40, { label: 'A(x)', math: true, dash: true });
+      el('text', { x: cx - 52, y: fy + 56, 'text-anchor': 'middle', class: 'lbl' }, g, 'out × 64'); el('text', { x: cx + 52, y: fy + 56, 'text-anchor': 'middle', class: 'lbl' }, g, '64 × in');
+      el('text', { x: cx, y: fy + 25, 'text-anchor': 'middle', class: 'math' }, g, '·');
+    } else if (c.k === 'amb') {
+      arrow(g, cx, y0 + 112, cx, fy - 4);
+      box(g, cx - 112, fy, 66, 40, { label: 'B', math: true }); box(g, cx - 30, fy + 6, 60, 28, { label: 'M(x)', math: true, dash: true }); box(g, cx + 46, fy, 66, 40, { label: 'A', math: true });
+      el('text', { x: cx - 79, y: fy + 56, 'text-anchor': 'middle', class: 'lbl' }, g, 'out × 64'); el('text', { x: cx, y: fy + 56, 'text-anchor': 'middle', class: 'lbl' }, g, '64 × 64');
+      el('text', { x: cx + 79, y: fy + 56, 'text-anchor': 'middle', class: 'lbl' }, g, '64 × in');
+      el('text', { x: cx, y: fy + 72, 'text-anchor': 'middle', class: 'lbl' }, g, 'M = I + g(x)');
+    } else {
+      box(g, cx - 92, fy - 18, 184, 76, { fill: 'var(--paper)' });
+      el('text', { x: cx, y: fy + 14, 'text-anchor': 'middle', class: 'math' }, g, 'W → W′');
+      el('text', { x: cx, y: fy + 34, 'text-anchor': 'middle', class: 'lbl' }, g, 'fc, 5 layers, norms');
+    }
+    // weight
+    const wy = 300;
+    arrow(g, cx, fy + (c.k === 'amb' ? 78 : 62), cx, wy - 4);
+    box(g, cx - 100, wy, 200, 40, { cls: c.k === 'fullft' ? 'box' : 'frozen', label: c.k === 'fullft' ? 'W′ (all trained)' : 'W  +  ΔW', math: c.k !== 'fullft' });
+    const eq = { static: 'ΔW = 2 · B A', generator: 'ΔW(x) = 2 · B(x) A(x)', amb: 'ΔW(x) = 2 · B M(x) A', fullft: 'embeddings, LM head frozen' }[c.k];
+    el('text', { x: cx, y: wy + 64, 'text-anchor': 'middle', class: c.k === 'fullft' ? 'lbl' : 'math' }, g, eq);
+    const per = { static: 'per prompt: nothing', generator: 'per prompt: 20 full factor pairs', amb: 'per prompt: 20 matrices 64 × 64', fullft: 'per prompt: nothing' }[c.k];
+    el('text', { x: cx, y: wy + 90, 'text-anchor': 'middle', class: 'lbl' }, g, per);
+    const rank = { static: 'one rank-64 update', generator: 'rank 64 per prompt, any subspace', amb: 'rank ≤ 64, one shared subspace', fullft: 'unconstrained, shared' }[c.k];
+    el('text', { x: cx, y: wy + 108, 'text-anchor': 'middle', class: 'lbl' }, g, rank);
+  });
+}
+function trunkDiagram() {
+  const g = document.getElementById('trunk-dg');
+  const Y = 70, H = 46;
+  const steps = [
+    { x: 10, w: 150, t: 'prompt features', s: '20,480 + log len', cls: 'frozen' },
+    { x: 200, w: 130, t: 'encoder', s: '→ 512 → 128' },
+    { x: 370, w: 130, t: 'set pooling', s: 'mean, std, log K' },
+    { x: 540, w: 110, t: 'condition z', s: '32-d' },
+  ];
+  steps.forEach((s, i) => {
+    box(g, s.x, Y, s.w, H, { cls: s.cls || 'box' });
+    el('text', { x: s.x + s.w / 2, y: Y + 20, 'text-anchor': 'middle', class: 'title' }, g, s.t);
+    el('text', { x: s.x + s.w / 2, y: Y + 37, 'text-anchor': 'middle', class: 'lbl' }, g, s.s);
+    if (i) arrow(g, steps[i - 1].x + steps[i - 1].w, Y + H / 2, s.x - 3, Y + H / 2);
+  });
+  // embeddings
+  box(g, 540, 160, 110, 40, { cls: 'box' });
+  el('text', { x: 595, y: 178, 'text-anchor': 'middle', class: 'title' }, g, 'module, layer'); el('text', { x: 595, y: 193, 'text-anchor': 'middle', class: 'lbl' }, g, 'embeddings 2 × 32');
+  box(g, 690, Y, 140, H, {});
+  el('text', { x: 760, y: Y + 20, 'text-anchor': 'middle', class: 'title' }, g, 'decoder'); el('text', { x: 760, y: Y + 37, 'text-anchor': 'middle', class: 'lbl' }, g, '96 → 256, 2 res. blocks');
+  arrow(g, 650, Y + H / 2, 687, Y + H / 2); el('path', { d: `M650 180 L668 180 L668 ${Y + H / 2 + 8} L687 ${Y + H / 2 + 8}`, class: 'wire', 'marker-end': 'url(#ar2)' }, g);
+  el('text', { x: 760, y: Y - 12, 'text-anchor': 'middle', class: 'lbl' }, g, 'run once per module (20×)');
+  // heads
+  box(g, 880, 20, 190, 64, { color: 'var(--gen)' });
+  el('text', { x: 975, y: 42, 'text-anchor': 'middle', class: 'title' }, g, 'Big: heads → A, B'); el('text', { x: 975, y: 60, 'text-anchor': 'middle', class: 'lbl' }, g, '256 → 64·in and out·64');
+  el('text', { x: 975, y: 75, 'text-anchor': 'middle', class: 'lbl' }, g, '≈ 437M head weights');
+  box(g, 880, 110, 190, 64, { color: 'var(--amb)' });
+  el('text', { x: 975, y: 132, 'text-anchor': 'middle', class: 'title' }, g, 'A·M·B: head → g'); el('text', { x: 975, y: 150, 'text-anchor': 'middle', class: 'lbl' }, g, '256 → 64·64, M = I + g');
+  el('text', { x: 975, y: 165, 'text-anchor': 'middle', class: 'lbl' }, g, '4.2M head weights');
+  el('path', { d: `M830 ${Y + H / 2} L855 ${Y + H / 2} L855 52 L877 52`, class: 'wire', 'marker-end': 'url(#ar2)' }, g);
+  el('path', { d: `M855 ${Y + H / 2} L855 142 L877 142`, class: 'wire', 'marker-end': 'url(#ar2)' }, g);
+  el('text', { x: 975, y: 200, 'text-anchor': 'middle', class: 'lbl' }, g, 'one head per module type (q, k, v, o)');
+  el('text', { x: 975, y: 216, 'text-anchor': 'middle', class: 'lbl' }, g, 'zero-initialised');
+}
+function methodCards() {
+  const host = document.getElementById('method-cards');
+  const P = k => { for (const s of ['102K', '24K']) { const p = arms(s)[k]?.info?.parameters; if (p) return p; } return null; };
+  const M = n => n == null ? '—' : n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : (n / 1e6).toFixed(1) + 'M';
+  const cards = [
+    ['base', 'W', 'The released DFlash drafter for Qwen3-8B, trained by its authors on their own data. Reference point for every gain.', '0', 'nothing'],
+    ['static', 'W + 2·B A', 'One rank-64 update per projection, learned on the training mix and applied to every prompt.', M(P('static')), 'nothing'],
+    ['generator', 'W + 2·B(x) A(x)', 'A hypernetwork maps the prompt to both LoRA factors of every projection. Different prompts may use different subspaces.', M(P('generator')), 'A(x), B(x) for 20 modules'],
+    ['amb', 'W + 2·B (I + g(x)) A', 'A and B are learned once; the prompt only sets a 64 × 64 mixing matrix inside that subspace. Starts exactly as static LoRA.', M(P('amb')), '20 × (64 × 64)'],
+    ['fullft', 'W′', 'Every drafter weight (fc, attention, MLP, norms) is trained, at a lower LR. Verifier-owned embeddings and LM heads stay frozen.', M(P('fullft')) === '—' ? '1.05B' : M(P('fullft')), 'nothing'],
+  ];
+  host.innerHTML = cards.map(([k, eq, txt, p, per]) => `<div class="card"><h3><i class="sw" style="background:${ARM[k].c}"></i>${ARM[k].name}</h3>
+    <div class="eq">${eq}</div><p>${txt}</p><dl><dt>Trained</dt><dd>${p}</dd><dt>Per prompt</dt><dd>${per}</dd></dl></div>`).join('');
+}
+
+/* ---------- Figure 1: dumbbell ---------- */
+function dumbbell() {
+  const host = document.getElementById('fig-dumbbell'); host.innerHTML = '';
+  const sp = state.split, base = split('24K', 'base', sp)?.tau ?? split('102K', 'base', sp)?.tau;
+  const vals = []; for (const s of SIZES) for (const k of ALL) { const v = split(s, k, sp)?.tau; if (v != null) vals.push(v); }
+  if (!vals.length) { host.innerHTML = '<p class="pending">No data yet.</p>'; return; }
+  const W = 1000, rowH = 54, top = 30, left = 190, right = 230, H = top + rowH * ALL.length + 34;
+  const H2 = H + 14;
+  const sc = nice(Math.min(...vals) - 0.04, Math.max(...vals) + 0.04, 6);
+  const X = v => left + (v - sc.lo) / (sc.hi - sc.lo) * (W - left - right);
+  const s = svgRoot(W, H2, `τ by method on the ${SPLIT_NAME[sp]} split, 24K and 102K training data`);
+  for (const t of sc.ticks) { el('line', { x1: X(t), x2: X(t), y1: top - 8, y2: H - 30, stroke: 'var(--rule-2)' }, s); el('text', { x: X(t), y: H - 12, 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--ink-3)' }, s, t.toFixed(2)); }
+  el('text', { x: (left + W - right) / 2, y: H + 6, 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--ink-3)' }, s, 'τ (tokens per step)');
+  if (base != null) { el('line', { x1: X(base), x2: X(base), y1: top - 14, y2: H - 30, stroke: 'var(--base)', 'stroke-dasharray': '5 4', 'stroke-width': 1.5 }, s);
+    el('text', { x: X(base), y: top - 18, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--ink-3)' }, s, `base ${f3(base)}`); }
+  el('text', { x: W - right + 18, y: top - 10, style: 'font-size:11px;fill:var(--ink-3);font-weight:600' }, s, 'AR gain vs base');
+  ALL.forEach((k, i) => {
+    const y = top + rowH * i + rowH / 2;
+    el('text', { x: left - 16, y: y + 5, 'text-anchor': 'end', style: 'font-size:14px;font-weight:500' }, s, ARM[k].name);
+    if (k === 'base') { if (base != null) { const c = el('circle', { cx: X(base), cy: y, r: 7, fill: 'var(--base)', stroke: 'var(--paper)', 'stroke-width': 2 }, s); hover(c, `<b>Base drafter</b><br>τ ${f3(base)} · AR ${f3(split('24K', 'base', sp)?.rate)}`); } return; }
+    const a = split('24K', k, sp), b = split('102K', k, sp);
+    if (a && b) el('line', { x1: X(a.tau), x2: X(b.tau), y1: y, y2: y, stroke: ARM[k].c, 'stroke-width': 3, 'stroke-linecap': 'round', opacity: .45 }, s);
+    for (const [sz, d] of [['24K', a], ['102K', b]]) {
+      if (!d) continue;
+      const c = el('circle', { cx: X(d.tau), cy: y, r: sz === '102K' ? 8 : 6.5, fill: sz === '102K' ? ARM[k].c : 'var(--paper)', stroke: sz === '102K' ? 'var(--paper)' : ARM[k].c, 'stroke-width': sz === '102K' ? 2 : 2.6 }, s);
+      hover(c, `<b>${ARM[k].name} · ${sz}</b><br>τ ${f3(d.tau)} · AR ${f3(d.rate)}<br>Δτ vs base ${sg(d.d_tau)} ${ciTxt(d.ci)}<br>AR gain ${pct(d.rel_rate_pct)}`);
+    }
+    const lbl = b ? `${pct(b.rel_rate_pct)}` : 'pending';
+    el('text', { x: W - right + 18, y: y + 5, style: `font-size:14px;font-weight:600;${b ? '' : 'fill:var(--ink-3);font-style:italic;font-weight:400'}` }, s, lbl);
+    if (a) el('text', { x: W - right + 100, y: y + 5, style: 'font-size:12px;fill:var(--ink-3)' }, s, `(${pct(a.rel_rate_pct)})`);
+    else el('text', { x: W - right + 100, y: y + 5, style: 'font-size:12px;fill:var(--ink-3);font-style:italic' }, s, '(pending)');
+  });
+  host.appendChild(s);
+  const L = document.getElementById('leg-dumbbell');
+  L.innerHTML = `<span><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="var(--paper)" stroke="var(--ink-2)" stroke-width="2.4"/></svg>24K training prompts</span>
+    <span><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="var(--ink-2)"/></svg>102K training prompts</span>
+    <span><svg width="22" height="10" viewBox="0 0 22 10"><line x1="0" x2="22" y1="5" y2="5" stroke="var(--base)" stroke-dasharray="5 4" stroke-width="1.6"/></svg>base drafter</span>`;
+}
+
+/* ---------- Figure 5: forest ---------- */
+function forest() {
+  const host = document.getElementById('fig-forest'); host.innerHTML = '';
+  const sp = state.split, rows = [];
+  for (const s of SIZES) { rows.push({ head: `${s} training prompts` }); for (const k of TRAINED) rows.push({ s, k, d: split(s, k, sp) }); }
+  const ds = rows.filter(r => r.d?.ci).flatMap(r => r.d.ci);
+  if (!ds.length) { host.innerHTML = '<p class="pending">No data yet.</p>'; return; }
+  const W = 1000, rowH = 34, top = 18, left = 210, right = 150, H = top + rowH * rows.length + 34;
+  const sc = nice(Math.min(0, ...ds), Math.max(...ds) * 1.05, 6);
+  const X = v => left + (v - sc.lo) / (sc.hi - sc.lo) * (W - left - right);
+  const s = svgRoot(W, H + 14, `Gain in τ over the base drafter on the ${SPLIT_NAME[sp]} split`);
+  for (const t of sc.ticks) { el('line', { x1: X(t), x2: X(t), y1: top, y2: H - 30, stroke: t === 0 ? 'var(--ink-3)' : 'var(--rule-2)', 'stroke-width': t === 0 ? 1.2 : 1 }, s);
+    el('text', { x: X(t), y: H - 12, 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--ink-3)' }, s, sg(t, 2)); }
+  el('text', { x: (left + W - right) / 2, y: H + 6, 'text-anchor': 'middle', style: 'font-size:12px;fill:var(--ink-3)' }, s, 'Δτ vs base drafter');
+  el('text', { x: W - right + 14, y: top + 12, style: 'font-size:11px;fill:var(--ink-3);font-weight:600' }, s, 'AR gain');
+  rows.forEach((r, i) => {
+    const y = top + rowH * i + rowH / 2;
+    if (r.head) { el('text', { x: 10, y: y + 5, style: 'font-size:12px;font-weight:600;fill:var(--ink-2);letter-spacing:.06em' }, s, r.head.toUpperCase()); return; }
+    el('text', { x: left - 14, y: y + 5, 'text-anchor': 'end', style: 'font-size:13.5px' }, s, ARM[r.k].name);
+    if (!r.d) { el('text', { x: left + 8, y: y + 5, style: 'font-size:12px;fill:var(--ink-3);font-style:italic' }, s, 'running'); return; }
+    const [lo, hi] = r.d.ci;
+    el('line', { x1: X(lo), x2: X(hi), y1: y, y2: y, stroke: ARM[r.k].c, 'stroke-width': 2.2 }, s);
+    for (const v of [lo, hi]) el('line', { x1: X(v), x2: X(v), y1: y - 6, y2: y + 6, stroke: ARM[r.k].c, 'stroke-width': 2 }, s);
+    const c = el('rect', { x: X(r.d.d_tau) - 6, y: y - 6, width: 12, height: 12, rx: 2.5, fill: ARM[r.k].c, stroke: 'var(--paper)', 'stroke-width': 2 }, s);
+    hover(c, `<b>${ARM[r.k].name} · ${r.s}</b><br>Δτ ${sg(r.d.d_tau)} ${ciTxt(r.d.ci)}<br>τ ${f3(r.d.tau)} (base ${f3(split(r.s, 'base', sp)?.tau)})<br>AR gain ${pct(r.d.rel_rate_pct)}`);
+    el('text', { x: X(hi) + 10, y: y + 4.5, style: 'font-size:12px;fill:var(--ink-2)' }, s, sg(r.d.d_tau));
+    el('text', { x: W - right + 14, y: y + 5, style: 'font-size:13px;font-weight:600' }, s, pct(r.d.rel_rate_pct));
+  });
+  host.appendChild(s);
+}
+
+/* ---------- Table 1 ---------- */
+function mainTable() {
+  const host = document.getElementById('tab-main'); const sps = ['validation', 'test', 'ood'];
+  let h = '<table><thead><tr><th rowspan="2">Method</th>' + sps.map(sp => `<th colspan="4" style="text-align:center">${SPLIT_NAME[sp]}</th>`).join('') + '</tr><tr>' +
+    sps.map(() => '<th>τ</th><th>AR</th><th>Δτ [95 % CI]</th><th>AR gain</th>').join('') + '</tr></thead><tbody>';
+  const best = {};
+  for (const s of SIZES) for (const sp of sps) { let b = null; for (const k of TRAINED) { const v = split(s, k, sp)?.tau; if (v != null && (b == null || v > b)) b = v; } best[s + sp] = b; }
+  h += `<tr><td><span class="armname"><i class="sw" style="background:${ARM.base.c}"></i>Base drafter</span></td>` + sps.map(sp => { const d = split('24K', 'base', sp) || split('102K', 'base', sp);
+    return d ? `<td>${f3(d.tau)}</td><td>${f3(d.rate)}</td><td>—</td><td>—</td>` : '<td colspan="4" class="pending">—</td>'; }).join('') + '</tr>';
+  for (const s of SIZES) {
+    h += `<tr class="group"><td colspan="13">${s} training prompts</td></tr>`;
+    for (const k of TRAINED) {
+      h += `<tr><td><span class="armname"><i class="sw" style="background:${ARM[k].c}"></i>${ARM[k].name}</span></td>`;
+      for (const sp of sps) { const d = split(s, k, sp);
+        h += d ? `<td class="${d.tau === best[s + sp] ? 'best' : ''}">${f3(d.tau)}</td><td>${f3(d.rate)}</td><td>${sg(d.d_tau)}<br><span class="ci">${ciTxt(d.ci)}</span></td><td>${pct(d.rel_rate_pct)}</td>` : '<td colspan="4" class="pending" style="text-align:center">running</td>'; }
+      h += '</tr>';
+    }
+  }
+  host.innerHTML = h + '</tbody></table>';
+}
+
+/* ---------- Figure 6: pairwise matrices ---------- */
+function pairs() {
+  const host = document.getElementById('fig-pairs'); host.innerHTML = ''; const sp = state.split; let max = 0.05;
+  const get = (s, a, b) => { const P = D.sizes?.[s]?.pairs || {}; if (P[`${a}-${b}`]?.[sp]) return P[`${a}-${b}`][sp];
+    const q = P[`${b}-${a}`]?.[sp]; return q ? { d_tau: -q.d_tau, ci: q.ci ? [-q.ci[1], -q.ci[0]] : null } : null; };
+  for (const s of SIZES) for (const a of TRAINED) for (const b of TRAINED) { const d = get(s, a, b); if (d) max = Math.max(max, Math.abs(d.d_tau)); }
+  max = Math.ceil(max * 20) / 20;
+  for (const s of SIZES) {
+    const div = document.createElement('div'); div.style.minWidth = '0';
+    const W = 520, cell = 92, left = 150, top = 92, H = top + cell * 4 + 10;
+    const svg = svgRoot(W, H, `Pairwise differences in τ, ${s}, ${SPLIT_NAME[sp]}`); const pat = hatch(svg);
+    el('text', { x: W / 2, y: 18, 'text-anchor': 'middle', style: 'font-size:14px;font-weight:600' }, svg, `${s} training prompts`);
+    TRAINED.forEach((b, j) => { const x = left + j * cell + cell / 2;
+      el('text', { x, y: top - 34, 'text-anchor': 'middle', style: 'font-size:12px;font-weight:500' }, svg, ARM[b].short.split(' ')[0]);
+      el('text', { x, y: top - 19, 'text-anchor': 'middle', style: 'font-size:12px;font-weight:500' }, svg, ARM[b].short.split(' ').slice(1).join(' ') || ' ');
+      el('rect', { x: x - 14, y: top - 10, width: 28, height: 4, rx: 2, fill: ARM[b].c }, svg); });
+    TRAINED.forEach((a, i) => {
+      const y = top + i * cell;
+      el('rect', { x: left - 12, y: y + cell / 2 - 14, width: 4, height: 28, rx: 2, fill: ARM[a].c }, svg);
+      el('text', { x: left - 20, y: y + cell / 2 + 4.5, 'text-anchor': 'end', style: 'font-size:12.5px;font-weight:500' }, svg, ARM[a].short);
+      TRAINED.forEach((b, j) => {
+        const x = left + j * cell;
+        if (a === b) { el('rect', { x: x + 2, y: y + 2, width: cell - 4, height: cell - 4, rx: 6, fill: 'var(--rule-2)' }, svg); return; }
+        const d = get(s, a, b);
+        if (!d) { el('rect', { x: x + 2, y: y + 2, width: cell - 4, height: cell - 4, rx: 6, fill: 'none', stroke: 'var(--rule)', 'stroke-dasharray': '3 3' }, svg);
+          el('text', { x: x + cell / 2, y: y + cell / 2 + 4, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--ink-3);font-style:italic' }, svg, 'pending'); return; }
+        const sig = sigOf(d.ci);
+        const r = el('rect', { x: x + 2, y: y + 2, width: cell - 4, height: cell - 4, rx: 6, fill: sig ? divColor(d.d_tau, max) : pat, stroke: sig ? 'none' : 'var(--rule)' }, svg);
+        const strong = sig && Math.abs(d.d_tau) / max > 0.55;
+        el('text', { x: x + cell / 2, y: y + cell / 2 - 2, 'text-anchor': 'middle', style: `font-size:15px;font-weight:600;fill:${strong ? '#fff' : sig ? 'var(--ink)' : 'var(--ink-3)'}` }, svg, sg(d.d_tau));
+        el('text', { x: x + cell / 2, y: y + cell / 2 + 15, 'text-anchor': 'middle', style: `font-size:10px;fill:${strong ? '#fff' : 'var(--ink-3)'}` }, svg, d.ci ? `${sg(d.ci[0])}, ${sg(d.ci[1])}` : '');
+        hover(r, `<b>${ARM[a].name} − ${ARM[b].name}</b><br>${s} · ${SPLIT_NAME[sp]}<br>Δτ ${sg(d.d_tau)} ${ciTxt(d.ci)}${sig ? '' : '<br>interval contains 0'}`);
+      });
+    });
+    div.appendChild(svg); host.appendChild(div);
+  }
+  divLegend('leg-div', max);
+}
+
+/* ---------- Figure 7: domains ---------- */
+function domains() {
+  const host = document.getElementById('fig-domains'); host.innerHTML = ''; const sp = state.dsplit, doms = D.domains || [];
+  let max = 0.1;
+  for (const s of SIZES) for (const k of TRAINED) for (const c of doms) { const v = split(s, k, sp)?.domains?.[c]?.d_tau; if (v != null) max = Math.max(max, Math.abs(v)); }
+  max = Math.ceil(max * 10) / 10;
+  for (const s of SIZES) {
+    const div = document.createElement('div'); div.style.minWidth = '0';
+    const cw = 66, ch = 50, left = 132, top = 64, W = left + cw * doms.length + 8, H = top + ch * TRAINED.length + 8;
+    const svg = svgRoot(W, H, `Gain per domain, ${s}, ${SPLIT_NAME[sp]}`); const pat = hatch(svg);
+    el('text', { x: W / 2, y: 16, 'text-anchor': 'middle', style: 'font-size:14px;font-weight:600' }, svg, `${s} training prompts`);
+    doms.forEach((c, j) => { const x = left + j * cw + cw / 2;
+      el('text', { x, y: top - 24, 'text-anchor': 'middle', style: 'font-size:12px;font-weight:500' }, svg, c);
+      el('text', { x, y: top - 9, 'text-anchor': 'middle', style: 'font-size:10.5px;fill:var(--ink-3)' }, svg, 'base ' + f2(split(s, 'base', sp)?.domains?.[c]?.tau)); });
+    TRAINED.forEach((k, i) => {
+      const y = top + i * ch;
+      el('rect', { x: 4, y: y + ch / 2 - 10, width: 4, height: 20, rx: 2, fill: ARM[k].c }, svg);
+      el('text', { x: 14, y: y + ch / 2 + 4.5, style: 'font-size:12.5px;font-weight:500' }, svg, ARM[k].short);
+      doms.forEach((c, j) => {
+        const x = left + j * cw, d = split(s, k, sp)?.domains?.[c];
+        if (!d) { el('rect', { x: x + 2, y: y + 2, width: cw - 4, height: ch - 4, rx: 5, fill: 'none', stroke: 'var(--rule)', 'stroke-dasharray': '3 3' }, svg); return; }
+        const sig = sigOf(d.ci), strong = sig && Math.abs(d.d_tau) / max > 0.55;
+        const r = el('rect', { x: x + 2, y: y + 2, width: cw - 4, height: ch - 4, rx: 5, fill: sig ? divColor(d.d_tau, max) : pat, stroke: sig ? 'none' : 'var(--rule)' }, svg);
+        el('text', { x: x + cw / 2, y: y + ch / 2 + 4.5, 'text-anchor': 'middle', style: `font-size:13px;font-weight:600;fill:${strong ? '#fff' : sig ? 'var(--ink)' : 'var(--ink-3)'}` }, svg, sg(d.d_tau, 2));
+        hover(r, `<b>${ARM[k].name} · ${s} · ${c}</b><br>τ ${f3(d.tau)} (base ${f3(split(s, 'base', sp)?.domains?.[c]?.tau)})<br>Δτ ${sg(d.d_tau)} ${ciTxt(d.ci)}<br>${d.rows} prompts`);
+      });
+    });
+    div.appendChild(svg); host.appendChild(div);
+  }
+  divLegend('leg-div2', max);
+}
+
+/* ---------- Figure 8: OOD ---------- */
+function ood() {
+  const host = document.getElementById('fig-ood'); host.innerHTML = ''; const bm = D.ood_benchmarks || [];
+  if (!bm.length) { host.innerHTML = '<p class="pending">No data yet.</p>'; return; }
+  let max = 0.1; const rows = [];
+  for (const s of SIZES) for (const k of TRAINED) { rows.push({ s, k }); for (const b of bm) { const v = split(s, k, 'ood')?.domains?.[b]?.d_tau; if (v != null) max = Math.max(max, Math.abs(v)); } }
+  max = Math.ceil(max * 10) / 10;
+  const cw = 62, ch = 34, left = 190, top = 92, W = left + cw * (bm.length + 1) + 10, H = top + ch * rows.length + 22;
+  const svg = svgRoot(W, H, 'Gain per OOD benchmark'); const pat = hatch(svg);
+  const cols = [...bm, 'all'];
+  cols.forEach((b, j) => { const x = left + j * cw + cw / 2 + (b === 'all' ? 8 : 0); const name = b === 'all' ? 'mean' : b.replace('ood-', '');
+    const t = el('text', { x, y: top - 30, 'text-anchor': 'start', transform: `rotate(-35 ${x} ${top - 30})`, style: `font-size:11.5px;font-weight:${b === 'all' ? 700 : 500}` }, svg, name);
+    const bt = b === 'all' ? split('24K', 'base', 'ood')?.tau : split('24K', 'base', 'ood')?.domains?.[b]?.tau;
+    el('text', { x, y: top - 8, 'text-anchor': 'middle', style: 'font-size:10px;fill:var(--ink-3)' }, svg, f2(bt)); });
+  el('text', { x: left - 12, y: top - 8, 'text-anchor': 'end', style: 'font-size:10px;fill:var(--ink-3)' }, svg, 'base τ');
+  rows.forEach((r, i) => {
+    const y = top + i * ch + (r.s === '102K' ? 14 : 0);
+    if (i === 0 || i === TRAINED.length) el('text', { x: 4, y: y - 3 + (i ? 0 : 0), style: 'font-size:10.5px;font-weight:600;fill:var(--ink-3);letter-spacing:.06em' }, svg, '');
+    el('rect', { x: 4, y: y + ch / 2 - 9, width: 4, height: 18, rx: 2, fill: ARM[r.k].c }, svg);
+    el('text', { x: 14, y: y + ch / 2 + 4.5, style: 'font-size:12px;font-weight:500' }, svg, `${r.s} · ${ARM[r.k].short}`);
+    const sd = split(r.s, r.k, 'ood');
+    cols.forEach((b, j) => {
+      const x = left + j * cw + (b === 'all' ? 8 : 0);
+      const d = sd ? (b === 'all' ? { d_tau: sd.d_tau, ci: sd.ci, tau: sd.tau } : sd.domains?.[b]) : null;
+      if (!d) { el('rect', { x: x + 2, y: y + 2, width: cw - 4, height: ch - 4, rx: 4, fill: 'none', stroke: 'var(--rule)', 'stroke-dasharray': '3 3' }, svg); return; }
+      const sig = sigOf(d.ci), strong = sig && Math.abs(d.d_tau) / max > 0.55;
+      const rr = el('rect', { x: x + 2, y: y + 2, width: cw - 4, height: ch - 4, rx: 4, fill: sig ? divColor(d.d_tau, max) : pat, stroke: b === 'all' ? 'var(--ink-3)' : sig ? 'none' : 'var(--rule)' }, svg);
+      el('text', { x: x + cw / 2, y: y + ch / 2 + 4.5, 'text-anchor': 'middle', style: `font-size:12px;font-weight:600;fill:${strong ? '#fff' : sig ? 'var(--ink)' : 'var(--ink-3)'}` }, svg, sg(d.d_tau, 2));
+      hover(rr, `<b>${ARM[r.k].name} · ${r.s}</b><br>${b === 'all' ? 'OOD mean' : b.replace('ood-', '')}<br>τ ${f3(d.tau)} · Δτ ${sg(d.d_tau)} ${ciTxt(d.ci)}`);
+    });
+  });
+  host.appendChild(svg); divLegend('leg-div3', max);
+}
+
+/* ---------- Figure 9: curves ---------- */
+function curves() {
+  const host = document.getElementById('fig-curves'); host.innerHTML = ''; let lo = Infinity, hi = -Infinity;
+  for (const s of SIZES) for (const k of TRAINED) for (const p of D.sizes?.[s]?.curves?.[k] || []) { lo = Math.min(lo, p.tau); hi = Math.max(hi, p.tau); }
+  if (!isFinite(lo)) { host.innerHTML = '<p class="pending">No curves yet.</p>'; return; }
+  const ys = nice(lo, hi, 5);
+  for (const s of SIZES) {
+    const C = D.sizes?.[s]?.curves || {}; const div = document.createElement('div'); div.style.minWidth = '0';
+    const W = 520, H = 320, l = 50, r = 16, t = 30, b = 40;
+    const maxU = Math.max(1, ...TRAINED.flatMap(k => (C[k] || []).map(p => p.update)));
+    const xs = nice(0, maxU, 5);
+    const X = u => l + u / xs.hi * (W - l - r), Y = v => t + (1 - (v - ys.lo) / (ys.hi - ys.lo)) * (H - t - b);
+    const svg = svgRoot(W, H, `Validation τ during training, ${s}`);
+    el('text', { x: W / 2, y: 16, 'text-anchor': 'middle', style: 'font-size:14px;font-weight:600' }, svg, `${s} training prompts`);
+    for (const v of ys.ticks) { el('line', { x1: l, x2: W - r, y1: Y(v), y2: Y(v), stroke: 'var(--rule-2)' }, svg); el('text', { x: l - 8, y: Y(v) + 4, 'text-anchor': 'end', style: 'font-size:11px;fill:var(--ink-3)' }, svg, v.toFixed(2)); }
+    for (const u of xs.ticks) el('text', { x: X(u), y: H - b + 18, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--ink-3)' }, svg, u >= 1000 ? (u / 1000) + 'k' : u);
+    el('text', { x: W - r, y: H - 6, 'text-anchor': 'end', style: 'font-size:11px;fill:var(--ink-3)' }, svg, 'updates');
+    for (const k of TRAINED) { const P = C[k]; if (!P?.length) continue;
+      el('polyline', { points: P.map(p => `${X(p.update)},${Y(p.tau)}`).join(' '), fill: 'none', stroke: ARM[k].c, 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+      const e = P[P.length - 1]; el('circle', { cx: X(e.update), cy: Y(e.tau), r: 4, fill: ARM[k].c, stroke: 'var(--paper)', 'stroke-width': 2 }, svg); }
+    const cross = el('line', { y1: t, y2: H - b, stroke: 'var(--ink-3)', 'stroke-dasharray': '3 3', visibility: 'hidden' }, svg);
+    const hit = el('rect', { x: l, y: t, width: W - l - r, height: H - t - b, fill: 'transparent' }, svg);
+    const allU = [...new Set(TRAINED.flatMap(k => (C[k] || []).map(p => p.update)))].sort((a, b) => a - b);
+    hit.addEventListener('pointermove', ev => {
+      const box = svg.getBoundingClientRect(); const u = (ev.clientX - box.left) / box.width * W;
+      const target = (u - l) / (W - l - r) * xs.hi; const near = allU.reduce((a, b) => Math.abs(b - target) < Math.abs(a - target) ? b : a, allU[0]);
+      cross.setAttribute('x1', X(near)); cross.setAttribute('x2', X(near)); cross.setAttribute('visibility', 'visible');
+      const lines = TRAINED.map(k => { const p = (C[k] || []).find(q => q.update === near); return p ? `<i class="sw" style="background:${ARM[k].c};width:9px;height:9px"></i> ${ARM[k].short} ${f3(p.tau)}` : null; }).filter(Boolean);
+      showTip(ev, `<b>${s} · update ${near}</b><br>${lines.join('<br>')}`);
+    });
+    hit.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); hideTip(); });
+    div.appendChild(svg); host.appendChild(div);
+  }
+  legend('leg-curves', TRAINED);
+}
+
+/* ---------- Figure 10: controls ---------- */
+function controls() {
+  const host = document.getElementById('fig-controls'); host.innerHTML = '';
+  const V = [['swap_same', 'same-domain swap'], ['swap_cross', 'cross-domain swap'], ['centroid', 'domain-mean ΔW'], ['mean', 'global-mean ΔW'], ['bias_only', 'prompt-free part']];
+  const G = ['generator', 'amb']; let lo = 0, hi = 0, any = false;
+  for (const s of SIZES) for (const g of G) for (const [v] of V) { const c = D.sizes?.[s]?.controls?.[g]?.variants?.[v]; if (c?.lo != null) { lo = Math.min(lo, c.lo); hi = Math.max(hi, c.hi); any = true; } }
+  if (!any) { host.innerHTML = '<p class="pending">Controls pending.</p>'; return; }
+  const sc = nice(lo, hi, 5);
+  for (const s of SIZES) {
+    const div = document.createElement('div'); div.style.minWidth = '0';
+    const W = 520, groupH = 46, top = 34, left = 170, right = 20, H = top + groupH * V.length + 34;
+    const X = v => left + (v - sc.lo) / (sc.hi - sc.lo) * (W - left - right);
+    const svg = svgRoot(W, H, `Reading controls, ${s}`);
+    el('text', { x: W / 2, y: 16, 'text-anchor': 'middle', style: 'font-size:14px;font-weight:600' }, svg, `${s} training prompts`);
+    for (const t of sc.ticks) { el('line', { x1: X(t), x2: X(t), y1: top - 6, y2: H - 30, stroke: t === 0 ? 'var(--ink-3)' : 'var(--rule-2)' }, svg);
+      el('text', { x: X(t), y: H - 12, 'text-anchor': 'middle', style: 'font-size:11px;fill:var(--ink-3)' }, svg, sg(t, 2)); }
+    V.forEach(([v, name], i) => {
+      const y0 = top + i * groupH;
+      el('text', { x: left - 12, y: y0 + groupH / 2 + 4, 'text-anchor': 'end', style: 'font-size:12px' }, svg, name);
+      G.forEach((g, j) => {
+        const c = D.sizes?.[s]?.controls?.[g]?.variants?.[v]; const y = y0 + 14 + j * 16;
+        if (!c || c.delta == null) { el('text', { x: X(0) + 6, y: y + 4, style: 'font-size:10px;fill:var(--ink-3);font-style:italic' }, svg, 'pending'); return; }
+        const x0 = X(0), x1 = X(c.delta);
+        const bar = el('rect', { x: Math.min(x0, x1), y: y - 5, width: Math.max(1.5, Math.abs(x1 - x0)), height: 10, rx: 2, fill: ARM[g].c }, svg);
+        el('line', { x1: X(c.lo), x2: X(c.hi), y1: y, y2: y, stroke: 'var(--ink)', 'stroke-width': 1.2 }, svg);
+        hover(bar, `<b>${ARM[g].name} · ${s}</b><br>${name}<br>Δτ vs own ${sg(c.delta)} [${sg(c.lo)}, ${sg(c.hi)}]`);
+      });
+    });
+    div.appendChild(svg); host.appendChild(div);
+  }
+  legend('leg-controls', G);
+}
+
+/* ---------- Table 2: cost ---------- */
+function costTable() {
+  const host = document.getElementById('tab-cost');
+  const M = n => n == null ? '—' : n >= 1e9 ? (n / 1e9).toFixed(3) + 'B' : (n / 1e6).toFixed(2) + 'M';
+  const T = s => s == null ? '—' : `${Math.floor(s / 3600)} h ${String(Math.round(s % 3600 / 60)).padStart(2, '0')}`;
+  const per = { static: '—', generator: '20 × (A, B) ≈ 13.1M values', amb: '20 × 64 × 64 = 81,920 values', fullft: '—' };
+  let h = '<table><thead><tr><th>Method</th><th>Data</th><th>Trained params</th><th>Per-prompt state</th><th>Updates</th><th>Train time</th><th>Model (HF Hub)</th><th>W&amp;B run</th></tr></thead><tbody>';
+  for (const k of TRAINED) for (const s of SIZES) {
+    const i = arms(s)[k]?.info || {};
+    const hub = i.hub ? `<a href="https://huggingface.co/${i.hub}" target="_blank" rel="noopener">${i.hub.replace('erdem-erdem/', '')}</a>` : (i.updates ? '<span class="pending">local copy</span>' : '<span class="pending">running</span>');
+    const wb = i.wandb ? `<a href="${i.wandb}" target="_blank" rel="noopener">${i.wandb.split('/').pop()}</a>` : '—';
+    h += `<tr><td><span class="armname"><i class="sw" style="background:${ARM[k].c}"></i>${ARM[k].name}</span></td><td>${s}</td><td>${M(i.parameters)}</td><td>${per[k]}</td><td>${i.updates?.toLocaleString() ?? '—'}</td><td>${T(i.training_seconds)}</td><td style="text-align:left">${hub}</td><td style="text-align:left">${wb}</td></tr>`;
+  }
+  host.innerHTML = h + '</tbody></table>';
+}
+
+function findings() {
+  const L = document.getElementById('findings-list'); L.innerHTML = (F.findings || []).map(x => `<li><div>${x}</div></li>`).join('') || '<li><div class="pending">Written once all runs are evaluated.</div></li>';
+  document.getElementById('limits-list').innerHTML = (F.limits || []).map(x => `<li>${x}</li>`).join('');
+  const miss = (D.missing || []); document.getElementById('provenance-note').innerHTML =
+    `Numbers from <code>${D.source || '—'}</code> via <code>scripts/dflash_port/amb/export_compare.py</code>. ` + (miss.length ? `Still running at export: ${miss.join(', ')}.` : 'All runs evaluated.');
+}
+
+function renderData() { dumbbell(); forest(); mainTable(); pairs(); domains(); ood(); curves(); controls(); costTable(); findings(); }
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const key = seg.dataset.ctl; state[key] = b.dataset.v;
+  document.querySelectorAll(`.seg[data-ctl="${key}"] button`).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.v === state[key])));
+  if (key === 'split') { dumbbell(); forest(); pairs(); } else domains();
+}));
+blockStrip(); methodsDiagram(); trunkDiagram(); methodCards(); renderData();
+})();
+</script>

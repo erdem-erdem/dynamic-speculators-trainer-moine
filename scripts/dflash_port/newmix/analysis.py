@@ -193,8 +193,9 @@ def data_stats():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--resamples", type=int, default=5000)
+    ap.add_argument("--out", type=Path, default=OUT / "analysis.json", help="output JSON (default: the page source)")
     args = ap.parse_args()
-    OUT.mkdir(parents=True, exist_ok=True)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     result = {"missing": [], "newmix": {}, "xeval": {}, "nemotron": {}, "diffs": {}, "curves": {}, "wandb": {}}
     data, meta = data_stats()
     result["data"] = data
@@ -272,7 +273,7 @@ def main():
     for label, run in NEMOTRON.items():
         if label != "base":
             result["curves"][f"Nemotron {label}"] = history(run)
-    (OUT / "analysis.json").write_text(json.dumps(result, indent=1, default=float))
+    args.out.write_text(json.dumps(result, indent=1, default=float))
     print("missing:", result["missing"])
     print("diffs:", len(result["diffs"]))
 
