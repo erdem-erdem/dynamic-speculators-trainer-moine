@@ -1,7 +1,9 @@
 # FULL FINE-TUNE (user 2026-11-21) of the z-lab DFlash drafter on NEWMIX 102K, 3 epochs: the drafter's own weights
 # (fc, 5 layers, norms; 1,048,618,240 parameters, float32 masters, bf16 autocast) train; verifier-owned tensors
 # (embeddings, LM heads, verifier norm) stay frozen; the installed adapters stay at B = 0 and frozen. Data, schedule,
-# loss (KL + D-PACE), eval rows and store are identical to static_kl_r64_100k.yaml. LR: see FULLFT_LR below.
+# loss (KL + D-PACE), eval rows and store are identical to static_kl_r64_100k.yaml. LR 3e-5 from a 300-update probe on
+# 24K (validation full_acc 1e-5 0.4508, 3e-5 0.4536, 1e-4 0.4541; 3e-5 chosen: same short-run gain at 1/3 of the step
+# for runs 13-57x longer; dflash_port/amb/PROGRESS.md).
 extends: ../common.yaml
 name: newmix100k-full-ft-3ep-kl
 family: baseline
@@ -26,6 +28,7 @@ pool:
   rows: examples/dflash-lora/newmix/eval_splits.json
 optimization:
   pretraining_updates: 17000  # 102,000 x 3 / 18
+  lr: 3.0e-5  # full fine-tune (LoRA arms: 1e-4)
   pretraining_validation_interval: 500  # as MIX100K
 architecture:
   decoder_width: 256
