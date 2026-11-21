@@ -88,3 +88,13 @@
   the smoke). Coefficient sweep peaks at coef 2 (= the trained scale). **Test 0.4476** (static 0.4460, generator
   0.4498): AMB sits between static and the big generator at 24K, as the PLAN expectation predicted (no rank > 64 gain).
   Paired CIs follow in the analysis. OOD v4 running 11:07.
+- **AMB 24K lane done 11:10** (OOD v4 included); **HF push done** (`erdem-erdem/dyn-spec-dflash-newmix24k-amb-attn-r64-3ep-kl-pt256`,
+  hub.json). Partial analysis (300 resamples, scratch): test Δτ vs static **+0.029 [+0.018, +0.041]**, vs generator
+  −0.032 [−0.045, −0.019]; validation +0.035 / −0.027. AMB keeps about half of the big generator's lead over static
+  at 24K with 5 % of its parameters.
+- **Full FT 102K started 11:10 on GPU 0** (queue script), RAM cache 120 GiB; ≈ 2.2–2.4 s/update alone on the GPU,
+  ETA ≈ 22:00 + evals. Host RAM 408 / 512 GB steady with three trainings.
+- **Comparison page built** (`scripts/dflash_port/amb/page/index.html`, data from `export_compare.py`, injected
+  JSON): method / setting / generator-trunk diagrams, τ dumbbell 24K vs 102K, forest vs base, full table, pairwise
+  matrices, per-domain and OOD heatmaps, training curves, reading controls, cost table, findings. Rendered once with
+  headless Chromium (no console errors, no horizontal overflow at 400 px). Published after all runs finish.
