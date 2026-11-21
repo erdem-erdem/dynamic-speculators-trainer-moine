@@ -56,3 +56,30 @@
 - Caveats: HF public storage is full, so the model pushes will fail until space is freed (models ≈ 95 MB each in fp32
   A/B + bf16 trunk). The GENDIAG offline summary scripts (`gendiag/internals.py`, `summarize_diag.py`) still read A/B
   heads only; not needed for training or controls.
+
+## 2026-11-21 (later): trainings (user mandate: AMB r64 + full fine-tune, 24K and 102K, end to end)
+
+- User freed ≈ 160 GB on HF. Retried pushes: **102K static and 102K generator models now on HF** (push_retry2, exit 0).
+- **AMB lanes started 08:14** (`/workspace/yusuf/runs/amb/lanes`): GPU 0 `newmix24k_amb_r64.yaml`, GPU 1
+  `newmix100k_amb_r64.yaml` (train → eval → test → OOD v4; HF publish after each matrix). ETA 24K ≈ 2 h 50 (shared GPU),
+  102K ≈ 12 h at the first updates' pace.
+- **Full fine-tune implemented** (`arm: full_finetune`, commit `0a80692`): job arm `fresh_lora` + `full_finetune: true`;
+  `start_full_finetune` freezes the adapters at B = 0 and trains every drafter weight except verifier-owned tensors
+  (embeddings, LM heads, verifier norm) as float32 masters under bf16 autocast: **1,048,626,432 parameters** (fc, 5
+  layers, norms — exactly the released drafter checkpoint). `check_trainable` verifies the set; the checkpoint holds
+  those weights; offline eval reloads them and skips the (meaningless) adapter coefficient sweep. Unit test: training
+  path, frozen zero adapters, float32 checkpoint, optimizer moments non-zero, eval reproduces training validation.
+- **LR probe** (the LoRA LR does not transfer to full weights): 300 updates on 24K at lr 1e-5 / 3e-5 / 1e-4 (W&B
+  f6ccf137e52d7c91, ab38243b136c6ecd, …), next to the AMB lanes with a 24 GiB RAM cache; selection on validation
+  (the test split stays untouched). GPU memory with an AMB lane + a probe: 74 / 80 GB.
+- **LR probe result** (24K, validation full_acc pooled, updates 0 / 150 / 300): 1e-5 0.4449 / 0.4482 / 0.4508; 3e-5
+  0.4449 / 0.4513 / 0.4536; 1e-4 0.4449 / 0.4527 / 0.4541. **Chosen lr 3e-5** (constant after 100 warmup updates, as the
+  other arms): within 0.0005 of 1e-4 at 300 updates with the gap closing, at 1/3 of the step, for runs 13–57× longer
+  on 1.05B weights (a short probe favours large LRs). Unit suite after the full-FT change: 415 passed, 10 skipped.
+- **Schedule (minimise wall time):** GPU 1: AMB 102K (since 08:14) + full FT 24K beside it (since 09:08, RAM cache
+  48 GiB; GPU 1 at 75 / 80 GB, host RAM ≈ 410 GB); GPU 0: AMB 24K (since 08:14) → full FT 102K (queued,
+  `/workspace/yusuf/runs/fullft/queue_gpu0.sh`). AMB reading controls queued on GPU 1
+  (`scripts/dflash_port/amb/queue_controls.sh`). W&B: full FT 24K fc2896cf90aa1c76.
+- Full-FT eval fix (before any full-FT eval ran): per-row validation records (`record["validation"]`), since the
+  adapter coefficient sweep that holds them for LoRA arms is skipped. `analysis.py` now includes AMB and full FT
+  (vs base, vs static, vs generator, full FT vs AMB, 102K vs 24K).
