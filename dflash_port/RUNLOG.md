@@ -517,3 +517,10 @@ The template is below. Record failures as well as successes. Never edit past ent
 
 - Implemented `architecture.parameterization: core` (A,B fp32 static masters, per-type M heads, M = I + g(x)); 15 new tests, generator suite 414 passed.
 - GPU smoke (24K store, 60 updates): 23.6M generator parameters; generator fwd+bwd ≈ 45 ms/update; validation 0.4447 → 0.4487; eval reload and reading controls run. Trainings wait for the user's go.
+
+## 2026-11-21 → 23 AMB r64 + full fine-tune trainings (NEWMIX 24K / 102K, 3 ep)
+
+- AMB 24K (GPU 0, 08:14–11:10), AMB 102K (GPU 1, 08:14–19:02), full FT 24K (GPU 1, 09:08–12:36), full FT 102K (GPU 0,
+  11:10–22:25); all with eval / test / OOD v4 and HF push (public). AMB reading controls 12:37 and 19:03.
+- Final analysis 2026-11-23 (5,000 resamples, CPU). Report `reporting/dflash/AMB.md`; page
+  https://claude.ai/artifact/JVxwajH7b73psoDGtBf4pJ.

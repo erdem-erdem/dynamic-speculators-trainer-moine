@@ -112,3 +112,10 @@
   −0.003; global-mean ΔW −0.018; prompt-free (M = I + c) −0.177. Same reading as the big generator at 24K (centroid
   −0.001, global mean −0.029, cross swap −0.074): **a domain router**, with a smaller routing part (about 0.015–0.02 vs
   0.03) since all its updates share one rank-64 subspace.
+- **AMB 102K done 19:02 (2026-11-21)**: validation 0.4611, test 0.4528, OOD 0.4862; HF 310 MB. Controls 19:03–19:19.
+- **Full FT 102K done 22:25**: validation 0.4698, test 0.4610, OOD 0.4917; HF 12.7 GB.
+- **2026-11-23: final analysis** (`analysis.py --resamples 5000`, CPU only; GPUs busy with the user's vLLM), export
+  (`export_compare.py`, nothing missing), report `reporting/dflash/AMB.md`, page published
+  https://claude.ai/artifact/JVxwajH7b73psoDGtBf4pJ (render-checked in headless Chromium, light 1280 px / dark 400 px).
+  102K test Δτ vs base: full FT +0.502, generator +0.413, AMB +0.359, static +0.278. AMB − static +0.081
+  [+0.066, +0.096]; full FT − generator +0.089 [+0.071, +0.107] (OOD +0.084).
