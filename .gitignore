@@ -206,3 +206,7 @@ examples/dflash-lora/machine.local.yaml
 .venv-vllm/
 /models/
 /output/
+
+# local env backup and W&B run cache
+.venv-backup-*/
+wandb/

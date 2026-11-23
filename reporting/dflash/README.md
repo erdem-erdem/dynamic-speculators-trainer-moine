@@ -2,9 +2,22 @@
 
 One brief file per experiment: what is tested, methodology, measurements, runs, results and notes. Fill each one after its runs, with numbers taken from the run outputs (each linked to its `dflash_port/RUNLOG.md` entry).
 
-- **TL;DR of all results:** [TLDR.md](TLDR.md). **Inside the generator (GENDIAG: reading controls, no-input twins, per-row signal, training dynamics, bf16, heads; in progress):** [GENDIAG.md](GENDIAG.md). **24K ablations, 2 epochs (loss, static rank 32–1024, generator size):** [ABL24K.md](ABL24K.md). **100K static r512 vs generator r64:** [MIX100K.md](MIX100K.md). **10K-math static vs generator:** [MATH10K.md](MATH10K.md). **10K-math generator loss (CE / lk_hybrid / KL):** [MATH10K_LOSSES.md](MATH10K_LOSSES.md). **24K mixed, static vs generator (both KL):** [MIX24K.md](MIX24K.md). **Where the drafter can be moved (error decomposition, gradient maps, prompt usage, knock-outs, representations on the 24K checkpoints):** [ANALYSIS24K.md](ANALYSIS24K.md). **Move vs Improve (perturbation study of the drafter):** [PERTURB24K.md](PERTURB24K.md). **Critique and suggested paths:** [experiment_suggestions/future_suggestions.md](experiment_suggestions/future_suggestions.md). **Guide to the W&B figures:** [dflash-first-eval-graphs/README.md](dflash-first-eval-graphs/README.md).
+- **TL;DR of all results:** [TLDR.md](TLDR.md). **Every future direction and experiment idea so far, with status and source:** [FUTURE_DIRECTIONS.md](FUTURE_DIRECTIONS.md). **Five-way comparison on NEWMIX 24K / 102K (base, static r64, generator r64, A·M·B core generator, full fine-tune):** [AMB.md](AMB.md). **NEWMIX (new 6-domain dataset), static r64 vs generator r64:** [NEWMIX.md](NEWMIX.md). **Inside the generator (GENDIAG: reading controls, no-input twins, per-row signal, training dynamics, bf16, heads; in progress):** [GENDIAG.md](GENDIAG.md). **24K ablations, 2 epochs (loss, static rank 32–1024, generator size):** [ABL24K.md](ABL24K.md). **100K static r512 vs generator r64:** [MIX100K.md](MIX100K.md). **10K-math static vs generator:** [MATH10K.md](MATH10K.md). **10K-math generator loss (CE / lk_hybrid / KL):** [MATH10K_LOSSES.md](MATH10K_LOSSES.md). **24K mixed, static vs generator (both KL):** [MIX24K.md](MIX24K.md). **Where the drafter can be moved (error decomposition, gradient maps, prompt usage, knock-outs, representations on the 24K checkpoints):** [ANALYSIS24K.md](ANALYSIS24K.md). **Move vs Improve (perturbation study of the drafter):** [PERTURB24K.md](PERTURB24K.md). **Critique and suggested paths:** [experiment_suggestions/future_suggestions.md](experiment_suggestions/future_suggestions.md). **Guide to the W&B figures:** [dflash-first-eval-graphs/README.md](dflash-first-eval-graphs/README.md).
 - **Plan, order and status:** `dflash_port/EXPERIMENT_MATRIX.md`.
 - **These files are Markdown records.** The LaTeX report in `reporting/` is updated only on explicit request (`AGENTS.md`).
+
+## Results pages (claude.ai artifacts, private until shared)
+
+| Report | Page |
+|---|---|
+| [AMB.md](AMB.md): five-way comparison, academic page | https://claude.ai/artifact/JVxwajH7b73psoDGtBf4pJ |
+| [NEWMIX.md](NEWMIX.md) | https://claude.ai/artifact/MGQfFU1j2M2k8HKFNhtsuu |
+| [GENDIAG.md](GENDIAG.md) | https://claude.ai/artifact/FNQ2xY7YWm7KBJUJ9VJEUo |
+| [MIX100K.md](MIX100K.md) | https://claude.ai/artifact/7B8e3ojcYJCL5KA2eB6JDB |
+| [ABL24K.md](ABL24K.md) | https://claude.ai/artifact/GJDcjp7Wd4K2Egvb22mHxQ |
+| [PERTURB24K.md](PERTURB24K.md) | https://claude.ai/artifact/PfGkMMia1hyakW7CT74aEw |
+| [ANALYSIS24K.md](ANALYSIS24K.md) | https://claude.ai/artifact/8PFHPXYS74DCCMv4QX2x2R |
+| Dataset curation (`new_training_resources/`) | https://claude.ai/artifact/AHWfdZzLbGaL5d3SZEmoUV |
 
 ## Evaluation protocol
 
@@ -54,3 +67,5 @@ Settled with the user on 2026-11-09 (`dflash_port/EXPERIMENT_MATRIX.md` §4, rou
 | [D13](D13.md) | LoRA similarity and dynamism | 1 (with M0), 2 (with M2) | M0, M1, M2, M5 done |
 | [D14](D14.md) | Generator cost | 1, 2, 4 | M0–M6, D1–D5 runs done |
 | [P5](P5.md) | Serving throughput | 6 | planned |
+| NEWMIX | [NEWMIX.md](NEWMIX.md): static r64 vs generator r64 on the 6-domain dataset, 24K / 102K | new data | done |
+| AMB | [AMB.md](AMB.md): A·M·B core generator and full fine-tune vs the NEWMIX arms | new data | done |

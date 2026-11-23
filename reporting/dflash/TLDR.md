@@ -2,6 +2,30 @@
 
 *2026-11-10. Drafter `z-lab/Qwen3-8B-DFlash-b16`, target Qwen3-8B. Every run trained on the same 4K pool (≈ 1,100 rows per category: math, code, stem, chat) for 1,500 updates, ≈ 6.75 epochs, one seed. Per-experiment details are in this folder's other reports.*
 
+## Update: A·M·B core generator and full fine-tune, NEWMIX 24K / 102K (2026-11-23, [AMB.md](AMB.md))
+
+Five arms on the 6-domain NEWMIX data, 3 epochs, one seed each; paired bootstrap with 5,000 resamples, stratified by domain. Page: https://claude.ai/artifact/JVxwajH7b73psoDGtBf4pJ
+
+| Test Δτ vs base (AR gain) | 24K | 102K |
+|---|---|---|
+| static LoRA r64 (8.5M) | +0.242 (+5.0 %) | +0.278 (+5.7 %) |
+| A·M·B generator r64 (23.6M) | +0.272 (+5.6 %) | +0.359 (+7.4 %) |
+| big generator r64 (449M) | +0.303 (+6.2 %) | +0.413 (+8.5 %) |
+| full fine-tune (1.05B) | **+0.358 (+7.4 %)** | **+0.502 (+10.3 %)** |
+
+- **Ranking:** full FT > big generator > A·M·B > static, at both sizes and on validation and test. Every pair is significant on test.
+- **A·M·B vs the big generator:** A·M·B keeps about 60 % of the big generator's lead over static (102K: +0.081 vs +0.135) with 5 % of its parameters.
+- **OOD:** the generators tie static. Full FT leads everywhere (102K OOD +0.084 over the big generator).
+- **Both generators are domain routers:** the domain-mean ΔW matches A·M·B's own update (−0.005, not significant).
+- Next steps: [FUTURE_DIRECTIONS.md](FUTURE_DIRECTIONS.md).
+
+## Update: NEWMIX, new 6-domain dataset, static r64 vs generator r64 (2026-11-21, [NEWMIX.md](NEWMIX.md))
+
+- **The generator beats the rank-matched static LoRA in distribution, and the gap grows with data.** Test Δτ (generator − static): 24K +0.061, 102K +0.135.
+- **OOD is roughly a tie:** −0.019 at 24K and +0.020 at 102K.
+- **More data mostly helps the generator:** going from 24K to 102K adds +0.110 for the generator and +0.036 for static.
+- Page: https://claude.ai/artifact/MGQfFU1j2M2k8HKFNhtsuu
+
 ## Update: GENDIAG, inside the generator (2026-11-17, [GENDIAG.md](GENDIAG.md))
 
 24K, 2 epochs, 10 instrumented trainings plus reading controls on 11 generators. Page: https://claude.ai/artifact/FNQ2xY7YWm7KBJUJ9VJEUo

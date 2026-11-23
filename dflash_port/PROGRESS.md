@@ -4,6 +4,9 @@
 > Spec: `starting_docs/task_description.md`. Secondary guide (original, unverified):
 > `../../Porting the dynamic-speculators-trainer LoRA Generator from EAGLE-3 to a DFlash Drafter.md`.
 
+## Latest (2026-11-23)
+- AMB + full FT done: `reporting/dflash/AMB.md`. **All future directions / ideas with status: `reporting/dflash/FUTURE_DIRECTIONS.md`.** Results pages listed in `reporting/dflash/README.md`.
+
 ## Current state (2026-11-09): start here
 - **Code is complete through S8, plus round 6** (2026-11-09; `EXPERIMENT_MATRIX.md` §4):
   - 50 fixed rows per category (200) for every evaluation;

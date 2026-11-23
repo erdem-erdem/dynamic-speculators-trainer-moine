@@ -162,6 +162,8 @@ Files: `output/dflash-lora/amb/controls/controls_{24k,100k}.json`. AMB's gain ov
 
 ## Next (open)
 
+Every direction raised so far, with status and source: [FUTURE_DIRECTIONS.md](FUTURE_DIRECTIONS.md).
+
 - Generator (AMB or big) on top of the full-FT drafter.
 - Diagonal and low-rank M (future directions in the PLAN).
 - High-rank static on NEWMIX 102K.

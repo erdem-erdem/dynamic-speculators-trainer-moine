@@ -246,4 +246,36 @@ What I'd change, in order:
   4. Check whether there's room at all. Fit a LoRA on 1–8 prompts and measure the in-sample gain. If even that is barely above static, a per-prompt LoRA can't do much for this drafter, and that is a finding in itself.
 
 
-  
+  16.11.2026 - 100K static r512 vs generator r64
+
+
+  Results page: ⧉ https://claude.ai/artifact/7B8e3ojcYJCL5KA2eB6JDB (private until you share it). The report is reporting/dflash/MIX100K.md.
+
+┌──────────────────┬───────┬───────────────────┬───────────────────────┬─────────────────────────────┐
+│   Split (rows)   │ Base  │ Static r512 (68M) │ Generator r64 (0.45B) │ Generator − static (95% CI) │
+├──────────────────┼───────┼───────────────────┼───────────────────────┼─────────────────────────────┤
+│ Validation (500) │ 7.225 │ 7.488             │ 7.470                 │ −0.019 [−0.031, −0.005]     │
+├──────────────────┼───────┼───────────────────┼───────────────────────┼─────────────────────────────┤
+│ Test (500)       │ 7.251 │ 7.542             │ 7.530                 │ −0.013 [−0.026, +0.001]     │
+├──────────────────┼───────┼───────────────────┼───────────────────────┼─────────────────────────────┤
+│ OOD (240)        │ 5.936 │ 6.231             │ 6.182                 │ −0.049 [−0.081, −0.015]     │
+└──────────────────┴───────┴───────────────────┴───────────────────────┴─────────────────────────────┘
+
+The test gap is borderline; the validation and OOD gaps are resolvable. Scores are offline greedy τ, one seed per arm; serving speed hasn't been measured.
+
+- Both arms gain the same from more data. 100K at 3 epochs vs 24K at 2 epochs adds +0.060 τ to the static and +0.061 to the generator on test, so the gap doesn't close.
+- 100K static r512 vs the base drafter is +0.29 τ on test (751 vs 721 accepted draft tokens per 100 blocks), and +0.106 over the 24K static r32.
+- The generator's LoRAs became more prompt-specific (cross-row cosine 0.73, vs 0.91 at 24K), but that didn't turn into accuracy. It loses most on HumanEval and summarization, and leads only on chat (+0.011, within noise).
+- Training looks close to finished. Both validation curves were flattening in the third epoch.
+
+Everything else is done:
+- Both models are on HF (public): dyn-spec-dflash-mix100k-static-lora-attn-r512-3ep-kl @ bedb1f51 and dyn-spec-dflash-mix100k-generator-attn-r64-3ep-kl-pt256 @ b4270ecc.
+- W&B runs are logged under dyn-spec-dflash-v1.
+- RUNLOG, TLDR, README, PROGRESS and EXPERIMENT_MATRIX are updated, and everything is committed and pushed (284688b).
+- Both GPUs are idle.
+
+Ideas that could still change the picture (in the report):
+- the hybrid with a lower learning rate on the generator's heads, so its static path can match a standalone static;
+- the core-matrix generator (A and B static, the generator emits only M);
+- data where the right adaptation depends on the prompt, such as thinking-mode responses;
+- seeds, since the test gap is within seed noise.
