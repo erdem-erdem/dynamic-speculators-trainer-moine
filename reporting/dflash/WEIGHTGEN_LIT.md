@@ -2,7 +2,7 @@
 
 Purpose: see how recent prompt/text/context-to-weights work builds its generators (architecture, output regime,
 objective, size, conditioning) and turn that into concrete **< 50M / < 100M** generator designs for our setting.
-Brainstorm document: measurements are the papers' (as read), proposals are untested. Index of all ideas:
+Brainstorm document: measurements are the papers' (as read), proposals are untested. Visual explainer (method workflows, why our generator was 449M–1.1B, taxonomy, costs): https://claude.ai/artifact/CLw4gkgDmSdGGGsRFuXgx8 (source `pages/weightgen_atlas.html`). Index of all ideas:
 [FUTURE_DIRECTIONS.md](FUTURE_DIRECTIONS.md); new IDs here are `W1…` and are cross-linked there.
 
 **Reading quality.** DnD, T2L, D2L, Zhyper, P2P, SHINE, Generative Adapter, MoEGen, LoRA-Gen and ORAL were read

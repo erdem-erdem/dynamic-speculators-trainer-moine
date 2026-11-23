@@ -1,0 +1,811 @@
+<title>Prompt-to-Weights Atlas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one centred reading column (~880px) of method "plates": each plate = header, workflow diagram, explanation grid, cost strip.
+   Diagram colour grammar is fixed across the page: condition/input = teal, frozen = grey, trained static = blue, generated = amber, loss = rose. */
+:root{
+  --bg:#f5f7f9; --surface:#ffffff; --sunk:#eef2f5; --fg:#15202b; --muted:#566273; --line:#d9e0e7;
+  --accent:#0c6b70;
+  --in:#0f8a8f;  --in-bg:#e3f4f4;
+  --fr:#7d8796;  --fr-bg:#eef0f3;
+  --tr:#2c5cc5;  --tr-bg:#e6edfb;
+  --ge:#c7721c;  --ge-bg:#fcefdf;
+  --lo:#b3385a;  --lo-bg:#fbe7ed;
+  --ok:#2f7d4f; --warn:#b07a12; --bad:#b3385a;
+  --f-display:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f151b; --surface:#151d25; --sunk:#1b252f; --fg:#e4eaf0; --muted:#9aa7b5; --line:#2a3642;
+  --accent:#5cc3c6;
+  --in:#4fc1c4; --in-bg:#123234; --fr:#97a2b0; --fr-bg:#202a34; --tr:#7fa3ef; --tr-bg:#18284a;
+  --ge:#eaa45a; --ge-bg:#3a2a16; --lo:#ec7c9a; --lo-bg:#3d1d27; --ok:#6cc58f; --warn:#e2b552; --bad:#ec7c9a;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f151b; --surface:#151d25; --sunk:#1b252f; --fg:#e4eaf0; --muted:#9aa7b5; --line:#2a3642;
+  --accent:#5cc3c6;
+  --in:#4fc1c4; --in-bg:#123234; --fr:#97a2b0; --fr-bg:#202a34; --tr:#7fa3ef; --tr-bg:#18284a;
+  --ge:#eaa45a; --ge-bg:#3a2a16; --lo:#ec7c9a; --lo-bg:#3d1d27; --ok:#6cc58f; --warn:#e2b552; --bad:#ec7c9a;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15.5px;line-height:1.62;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:880px;margin:0 auto;padding-block:48px 96px;display:flex;flex-direction:column;gap:56px}
+h1,h2,h3,h4{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:2.5rem;letter-spacing:-.02em}
+h2{font-size:1.65rem;letter-spacing:-.01em}
+h3{font-size:1.25rem}
+h4{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+p{margin:0}
+a{color:var(--accent);text-underline-offset:2px}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+code,.m{font-family:var(--f-mono);font-size:.86em}
+.eyebrow{font-family:var(--f-mono);font-size:.78rem;color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+.lead{font-size:1.1rem;color:var(--muted);max-width:68ch}
+section{display:flex;flex-direction:column;gap:18px}
+.prose{display:flex;flex-direction:column;gap:12px;max-width:72ch}
+.muted{color:var(--muted)}
+.small{font-size:.88rem}
+
+/* hero */
+header.hero{display:flex;flex-direction:column;gap:16px;text-align:left}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:.85rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;border:1.5px solid}
+.sw.in{background:var(--in-bg);border-color:var(--in)} .sw.fr{background:var(--fr-bg);border-color:var(--fr)}
+.sw.tr{background:var(--tr-bg);border-color:var(--tr)} .sw.ge{background:var(--ge-bg);border-color:var(--ge)}
+.sw.lo{background:var(--lo-bg);border-color:var(--lo)}
+
+/* toc */
+nav.toc{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px 24px;font-size:.92rem}
+nav.toc a{text-decoration:none;color:var(--fg);display:flex;gap:8px}
+nav.toc a:hover{color:var(--accent)}
+nav.toc .n{font-family:var(--f-mono);color:var(--muted);min-width:2.2em}
+
+/* plates */
+.plate{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:26px 26px 22px;display:flex;flex-direction:column;gap:18px}
+.plate-head{display:flex;flex-direction:column;gap:8px}
+.ptitle{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.cite{font-size:.86rem;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:.74rem;font-family:var(--f-mono);padding:2px 8px;border-radius:999px;background:var(--sunk);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.tag.k{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.oneliner{font-size:1.04rem;border-left:3px solid var(--ge);padding-left:14px}
+.dg{overflow-x:auto;background:var(--sunk);border-radius:10px;padding:10px 6px}
+.dg svg{display:block;margin:0 auto;min-width:640px;max-width:100%;height:auto}
+.dg-cap{font-size:.82rem;color:var(--muted);margin-top:-8px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px}
+.cols>div{min-width:0;display:flex;flex-direction:column;gap:6px}
+.cols ol,.cols ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:4px}
+.full{grid-column:1/-1}
+.costbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;border-top:1px dashed var(--line);padding-top:14px;font-size:.9rem}
+.cost{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+.pips{display:inline-flex;gap:3px}
+.pips i{width:9px;height:9px;border-radius:2px;background:var(--line);display:block}
+.pips[data-l="1"] i:nth-child(-n+1),.pips[data-l="2"] i:nth-child(-n+2),.pips[data-l="3"] i:nth-child(-n+3),.pips[data-l="4"] i:nth-child(-n+4){background:var(--ge)}
+.forus{background:var(--in-bg);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.forus h4{color:var(--in)}
+
+/* tables */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-display);font-weight:600;font-size:.82rem;color:var(--muted);background:var(--sunk);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;font-family:var(--f-mono);font-size:.84rem;white-space:nowrap}
+tr.hl td{background:color-mix(in srgb,var(--ge-bg) 70%,transparent)}
+
+/* callouts */
+.callout{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.formula{font-family:var(--f-mono);font-size:.95rem;background:var(--sunk);border-radius:8px;padding:12px 14px;overflow-x:auto;white-space:nowrap}
+.routes{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.route{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--surface);display:flex;flex-direction:column;gap:6px;min-width:0}
+.route .rn{font-family:var(--f-mono);font-size:.75rem;color:var(--ge)}
+.tax{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.tx{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--surface);display:flex;flex-direction:column;gap:8px;min-width:0}
+.tx p{font-size:.9rem;color:var(--muted)}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 8px;overflow-x:auto}
+.chart svg{display:block;margin:0 auto;min-width:620px;max-width:100%;height:auto}
+.insights{display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none}
+.insights li{display:grid;grid-template-columns:2.2em 1fr;gap:10px}
+.insights .k{font-family:var(--f-mono);color:var(--ge);font-weight:500}
+.costkey{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.costkey>div{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--surface);font-size:.86rem;display:flex;flex-direction:column;gap:6px;min-width:0}
+footer{font-size:.85rem;color:var(--muted);border-top:1px solid var(--line);padding-top:20px;display:flex;flex-direction:column;gap:6px}
+.refs{columns:2;column-gap:28px;font-size:.86rem;padding-left:1.2em;margin:0}
+.refs li{break-inside:avoid;margin-bottom:6px}
+
+/* svg grammar */
+svg text{font-family:var(--f-body);fill:var(--fg)}
+svg .lb{font-size:12.5px;font-weight:600}
+svg .sb{font-size:11px;fill:var(--muted)}
+svg .el{font-size:10.5px;fill:var(--muted);font-family:var(--f-mono)}
+svg .b rect{stroke-width:1.5}
+svg .in rect{fill:var(--in-bg);stroke:var(--in)}
+svg .fr rect{fill:var(--fr-bg);stroke:var(--fr)}
+svg .tr rect{fill:var(--tr-bg);stroke:var(--tr)}
+svg .ge rect{fill:var(--ge-bg);stroke:var(--ge)}
+svg .lo rect{fill:var(--lo-bg);stroke:var(--lo)}
+svg .ed{fill:none;stroke:var(--muted);stroke-width:1.4}
+svg .ed.d{stroke-dasharray:5 4}
+svg .ah{fill:var(--muted)}
+svg .grid{stroke:var(--line);stroke-width:1}
+svg .bar{fill:var(--tr)} svg .bar.ge{fill:var(--ge)} svg .bar.fr{fill:var(--fr)} svg .bar.in{fill:var(--in)}
+svg .ax{font-size:11px;fill:var(--muted);font-family:var(--f-mono)}
+
+@media (max-width:720px){
+  h1{font-size:1.9rem} .cols{grid-template-columns:1fr} .routes{grid-template-columns:1fr} .tax{grid-template-columns:1fr}
+  .costkey{grid-template-columns:1fr 1fr} .refs{columns:1} .plate{padding:18px 16px}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+html{scroll-behavior:smooth}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+</svg>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Generator architecture · literature study · 2026-11-23</div>
+  <h1>Prompt-to-Weights Atlas</h1>
+  <p class="lead">How recent work turns text, documents and prompts into adapter weights, read method by method, and what each one offers a generator for the DFlash drafter that has to fit under 50–100M parameters. Our own generators were 449M and 1.11B.</p>
+  <div class="legend" aria-label="Diagram colour key">
+    <span><i class="sw in"></i>condition / input</span>
+    <span><i class="sw fr"></i>frozen model or data</span>
+    <span><i class="sw tr"></i>trained, shared by all inputs</span>
+    <span><i class="sw ge"></i>generated per input</span>
+    <span><i class="sw lo"></i>training signal</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Contents">
+  <a href="#ours"><span class="n">§1</span>Why our generator was 449M–1.1B</a>
+  <a href="#routes"><span class="n">§2</span>Three ways to shrink a generator</a>
+  <a href="#taxonomy"><span class="n">§3</span>Taxonomy: paradigms and keywords</a>
+  <a href="#dnd"><span class="n">M1</span>Drag-and-Drop LLMs (DnD)</a>
+  <a href="#t2l"><span class="n">M2</span>Text-to-LoRA (T2L)</a>
+  <a href="#d2l"><span class="n">M3</span>Doc-to-LoRA (D2L)</a>
+  <a href="#zhyper"><span class="n">M4</span>Zhyper</a>
+  <a href="#p2p"><span class="n">M5</span>Profile-to-PEFT (P2P)</a>
+  <a href="#ga"><span class="n">M6</span>Generative Adapter</a>
+  <a href="#shine"><span class="n">M7</span>SHINE</a>
+  <a href="#moegen"><span class="n">M8</span>MoEGen</a>
+  <a href="#loragen"><span class="n">M9</span>LoRA-Gen</a>
+  <a href="#diff"><span class="n">M10</span>Parameter diffusion (ORAL, RPG, Cond P-Diff)</a>
+  <a href="#more"><span class="n">M11</span>Related ideas in brief</a>
+  <a href="#insights"><span class="n">§4</span>What the field agrees on</a>
+  <a href="#designs"><span class="n">§5</span>Our small designs W1–W10</a>
+  <a href="#addons"><span class="n">§6</span>Training add-ons O1–O4</a>
+  <a href="#refs"><span class="n">§7</span>References</a>
+</nav>
+
+<!-- ============ §1 OURS ============ -->
+<section id="ours">
+  <div class="eyebrow">§1 · Our starting point</div>
+  <h2>Why the full A–B generator was 449M to 1.1B parameters</h2>
+  <div class="prose">
+    <p>The drafter adapts 20 attention projections: q, k, v and o in each of 5 layers. q and o are 4096→4096; k and v are 4096→1024 because of grouped-query attention. One unit of LoRA rank across all 20 modules therefore holds <b class="m">133,120</b> numbers (per layer 8,192 + 5,120 + 5,120 + 8,192, times 5). A static r64 LoRA is 64 × 133,120 = <b>8.52M</b> parameters.</p>
+    <p>The generator reads the verifier, compresses the prompt to a 32-d code, mixes in a module and layer embedding, and runs a 256-wide decoder. A <b>linear head</b> then writes out every entry of A and B. A linear layer costs one weight per (input unit × output number), so <b>each generated number costs 256 parameters</b>. The heads therefore carry almost the whole model.</p>
+  </div>
+  <div class="dg" data-d="ours" role="img" aria-label="Workflow of our generator: prompt, verifier, encoder, set pooling, decoder, then either full A/B heads or core heads, applied to the drafter and trained with KL to the verifier."></div>
+  <p class="dg-cap">Our trunk (NEWMIX runs). The only difference between the big generator and A·M·B is the head: it writes all of A and B, or only the 64×64 core M.</p>
+
+  <div class="callout">
+    <h4>The head is the bill</h4>
+    <div class="formula">head params = decoder width × (numbers one head writes) = 256 × r × Σ(d_in + d_out)</div>
+    <div class="tbl"><table>
+      <thead><tr><th>Configuration</th><th>Numbers written per prompt</th><th>How heads are shared</th><th>Head params</th><th>Total</th></tr></thead>
+      <tbody>
+        <tr><td>Per-module heads, r32 (ABL24K, MIX24K)</td><td class="num">4.26M</td><td>none: 20 heads × 256 × 32 × (d_in+d_out)</td><td class="num">1.09B</td><td class="num">1.11B</td></tr>
+        <tr class="hl"><td>Heads shared per type, r64 ("big", NEWMIX)</td><td class="num">8.52M</td><td>4 heads, reused across 5 layers</td><td class="num">436M</td><td class="num">448.8M</td></tr>
+        <tr><td>Heads shared per type, r32 (ABL24K)</td><td class="num">4.26M</td><td>4 heads, reused across layers</td><td class="num">218M</td><td class="num">0.23B</td></tr>
+        <tr class="hl"><td>A·M·B core, r64 (NEWMIX)</td><td class="num">81,920</td><td>4 heads write M (64×64); A, B are static</td><td class="num">4.2M</td><td class="num">23.6M</td></tr>
+        <tr><td>Static LoRA r64 (reference)</td><td class="num">0</td><td>no generator</td><td class="num">0</td><td class="num">8.52M</td></tr>
+      </tbody>
+    </table></div>
+    <p class="small muted">Once the heads are small, the next-largest piece is the encoder's first layer: 20,481 → 512 = 10.5M parameters, nearly half of A·M·B. Every design in §5 also slims that layer. In the ABL24K and GENDIAG measurements, sizes from 0.23B to 2.2B scored the same, and ΔW varied across prompts in only 2–3 directions, so most of those parameters were not used.</p>
+  </div>
+</section>
+
+<!-- ============ §2 ROUTES ============ -->
+<section id="routes">
+  <div class="eyebrow">§2 · The key idea of this page</div>
+  <h2>Three ways to make a generator small</h2>
+  <p class="prose">Every small generator in the literature uses one or more of these. Keep them in mind while reading the methods; each plate says which route it takes.</p>
+  <div class="routes">
+    <div class="route"><span class="rn">ROUTE A</span><h3>Write fewer numbers</h3><p class="small">Keep a trained static basis and generate only a small part: an r×r core, an r-vector, or K mixture weights. The head shrinks in proportion.</p><p class="small muted">Zhyper · LoRA-Gen · A·M·B · VeRA-style vectors</p></div>
+    <div class="route"><span class="rn">ROUTE B</span><h3>Reuse one small head many times</h3><p class="small">Write one row of A, or one rank direction, at a time, and tell rows apart with a learned position embedding. Head size no longer grows with rank or row count.</p><p class="small muted">T2L-S · MoEGen · D2L latents</p></div>
+    <div class="route"><span class="rn">ROUTE C</span><h3>Let the input supply the matrix</h3><p class="small">Build ΔW from the input's own vectors, for example a sum of outer products of hidden states, or attention over tokens. The parameters only project and normalise.</p><p class="small muted">Generative Adapter · D2L · SHINE · fast-weight programmers</p></div>
+  </div>
+  <div class="chart" data-c="sizes" role="img" aria-label="Log-scale bar chart of generator sizes, from Zhyper at 4.2M to our per-module generator at 1.11B."></div>
+  <p class="dg-cap">Total trainable parameters (log scale). Literature methods target 2–8B base models; ours targets a 1B drafter. Totals include any static factors the method trains. MoEGen's generator network alone is ≈4K parameters; its 50M is mostly static B and row coordinates. SHINE does not report a size, so it is omitted.</p>
+</section>
+
+<!-- ============ §3 TAXONOMY ============ -->
+<section id="taxonomy">
+  <div class="eyebrow">§3 · Mental map</div>
+  <h2>Taxonomy: paradigms and keywords</h2>
+  <p class="prose">The same problem, producing weights from a condition, appears under several names. These are the search terms and the families each method belongs to.</p>
+  <div class="tax">
+    <div class="tx"><h3>Hypernetworks</h3><p>A network whose output is another network's weights, trained through the target network's loss.</p><div class="tags"><span class="tag k">hypernetwork</span><span class="tag k">HyperNetworks (Ha 2016)</span><span class="tag">T2L</span><span class="tag">P2P</span><span class="tag">Zhyper</span><span class="tag">MoEGen</span><span class="tag">ours</span><span class="tag">Hyperdecoders</span><span class="tag">HyperTuning</span></div></div>
+    <div class="tx"><h3>Parameter generation as generative modelling</h3><p>Treat a set of trained checkpoints as data and learn their distribution (diffusion), or regress onto them.</p><div class="tags"><span class="tag k">neural network diffusion</span><span class="tag k">p-diff</span><span class="tag k">weight-space learning</span><span class="tag">RPG</span><span class="tag">ORAL</span><span class="tag">Cond P-Diff</span><span class="tag">DnD (regression)</span></div></div>
+    <div class="tx"><h3>Amortised fine-tuning / context distillation</h3><p>Learn to produce, in one forward pass, the adapter that fine-tuning on a context would have produced. The trained generator stands in for the fine-tuning loop.</p><div class="tags"><span class="tag k">context distillation</span><span class="tag k">knowledge internalisation</span><span class="tag k">amortised optimisation</span><span class="tag">D2L</span><span class="tag">Generative Adapter</span><span class="tag">SHINE</span></div></div>
+    <div class="tx"><h3>Fast weights / linear-attention memory</h3><p>Write information into a matrix as a sum of outer products of activations. A linear-attention state is exactly such a matrix.</p><div class="tags"><span class="tag k">fast weight programmer</span><span class="tag k">outer-product memory</span><span class="tag k">linear attention</span><span class="tag">Generative Adapter</span><span class="tag">MEND (rank-1 gradients)</span></div></div>
+    <div class="tx"><h3>Factorised / subspace adaptation</h3><p>Fix or share most of the update and adapt only a small factor: a core, a diagonal, or scaling vectors.</p><div class="tags"><span class="tag k">LoRA-XS</span><span class="tag k">VeRA</span><span class="tag k">core tensor</span><span class="tag k">SVD basis</span><span class="tag">Zhyper</span><span class="tag">A·M·B</span><span class="tag">HyperDreamBooth</span></div></div>
+    <div class="tx"><h3>Mixtures and routing of adapters</h3><p>Keep a library of K adapters and generate only the mixing weights, per task, per input, per layer or per token.</p><div class="tags"><span class="tag k">mixture of LoRA experts</span><span class="tag k">routing</span><span class="tag k">load balancing</span><span class="tag k">model merging</span><span class="tag">LoRA-Gen</span><span class="tag">MoEGen</span><span class="tag">X-LoRA</span><span class="tag">LoRA-Flow</span><span class="tag">Arrow</span></div></div>
+    <div class="tx"><h3>Latent bottlenecks and set encoders</h3><p>Map a variable-size input (tokens, prompts) to a fixed number of slots that become rank directions or codes.</p><div class="tags"><span class="tag k">Perceiver</span><span class="tag k">memory tokens</span><span class="tag k">set pooling</span><span class="tag">D2L</span><span class="tag">SHINE</span><span class="tag">DnD prompt batches</span><span class="tag">our set pooling</span></div></div>
+    <div class="tx"><h3>Conditioning granularity</h3><p>What one generated adapter is for. This decides what information the generator can use at all.</p><div class="tags"><span class="tag k">dataset-level</span><span class="tag">DnD</span><span class="tag k">task-level</span><span class="tag">T2L · Zhyper · LoRA-Gen · ORAL</span><span class="tag k">user-level</span><span class="tag">P2P</span><span class="tag k">instance-level</span><span class="tag">D2L · GA · SHINE · MoEGen · ours</span></div></div>
+  </div>
+</section>
+
+<!-- ============ COST KEY ============ -->
+<section>
+  <div class="eyebrow">How to read the cost strips</div>
+  <h3>Implementation cost for our codebase</h3>
+  <p class="prose small muted">Estimated for <code>src/speculators/generator/</code>. Measured run times on one shared H100 at 3 epochs: static r64 2.0 h at 24K / 8.6 h at 102K; big generator 2.1 / 9.1 h; A·M·B 2.5 / 10.1 h. Evaluation and reading controls add about 1 h per arm.</p>
+  <div class="costkey">
+    <div><span class="cost"><span class="pips" data-l="1"><i></i><i></i><i></i><i></i></span>Low</span>A config change or a new head type in the existing generator. ≤ 1 day of code, one 24K run (≈ 2.5 GPU-h).</div>
+    <div><span class="cost"><span class="pips" data-l="2"><i></i><i></i><i></i><i></i></span>Medium</span>New module or loss inside the trainer; no data-store change. 2–4 days, 24K + 102K runs (≈ 13 GPU-h).</div>
+    <div><span class="cost"><span class="pips" data-l="3"><i></i><i></i><i></i><i></i></span>High</span>Needs new stored features (per-token verifier states) or a drafter forward inside the generator. 1–2 weeks plus a store refill.</div>
+    <div><span class="cost"><span class="pips" data-l="4"><i></i><i></i><i></i><i></i></span>Very high</span>Needs a checkpoint library or a new training paradigm. Weeks, many GPU-days, uncertain payoff.</div>
+  </div>
+</section>
+
+<!-- ============ M1 DnD ============ -->
+<article class="plate" id="dnd">
+  <div class="plate-head">
+    <div class="eyebrow">M1 · Convolutional · dataset-level</div>
+    <div class="ptitle"><h2>Drag-and-Drop LLMs</h2><span class="cite">Liang et al., 2025 · <a href="https://arxiv.org/abs/2506.16406">arXiv 2506.16406</a></span></div>
+    <div class="tags"><span class="tag k">prompt-to-weights</span><span class="tag k">hyper-convolution</span><span class="tag k">checkpoint regression</span><span class="tag">route: none (writes every weight)</span></div>
+  </div>
+  <p class="oneliner">Show it a handful of unlabeled prompts from a new dataset and it writes a LoRA for that dataset in under a second, without any training on that dataset.</p>
+  <div class="dg" data-d="dnd" role="img" aria-label="DnD workflow: batch of prompts, frozen Sentence-BERT, embedding tensor, hyper-convolutional decoder, LoRA for all layers; trained by MSE against checkpoints from a LoRA training trajectory."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li><b>Collect weights.</b> For each training dataset, train a LoRA, then keep fine-tuning briefly and save a checkpoint at every step (50–200 steps). This gives a cloud of nearby "correct" LoRAs per dataset.</li>
+      <li><b>Encode prompts.</b> Sample a batch of 16–128 prompts from the same dataset and embed each with a frozen Sentence-BERT (MiniLM). The result is a tensor [prompts N, tokens L, channels C].</li>
+      <li><b>Hyper-convolutional decoder.</b> Stacked blocks of 2D convolutions mix along the width (ConvW), the height (ConvH) and across the prompt/layer axis (ConvL), reshaping the tensor step by step until it has the shape of the tokenised LoRA weights.</li>
+      <li><b>Train with MSE</b> between the decoder output and a random checkpoint of the same dataset. No language-model loss is used.</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li>Beats the average training LoRA on unseen datasets by +21 points on common-sense tasks and +15 to +31 on HumanEval pass@k. Up to 12,000× faster than fine-tuning.</li>
+      <li>Prompts alone work better than prompt+answer (51.6 vs 27.0 on ARC-c), because answers are long and saturate the encoder.</li>
+      <li>Fails when trained on too few datasets: 2 train / 5 test gives −1.4.</li>
+    </ul>
+    <h4 style="margin-top:8px">Contribution</h4><p class="small">It shows that the <i>condition</i> can be a sample of the data distribution, unlabeled prompts, instead of a description, and that a regression onto checkpoint clouds can generalise across datasets.</p></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small">Its architecture writes every weight and was never ablated for size, so it does not help us shrink. Two ideas transfer. <b>Condition on a set of prompts</b> (W9): our generators already act as domain routers, which is what a prompt set encodes, and generating once per session costs nothing at serving. <b>Checkpoint clouds as a warm start</b> (O1). Lesson: generalisation needs many distinct training distributions. We have 6 domains, which is few by DnD's standard.</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="4"><i></i><i></i><i></i><i></i></span>Full method: very high</span><span class="small muted">a conv decoder over 8.5M weights plus a checkpoint library</span><span class="cost"><span class="pips" data-l="1"><i></i><i></i><i></i><i></i></span>Set conditioning (W9): low</span><span class="small muted">set pooling already exists (<code>max_examples</code>)</span></div>
+</article>
+
+<!-- ============ M2 T2L ============ -->
+<article class="plate" id="t2l">
+  <div class="plate-head">
+    <div class="eyebrow">M2 · MLP hypernetwork · task-level</div>
+    <div class="ptitle"><h2>Text-to-LoRA</h2><span class="cite">Charakorn, Cetin, Tang, Lange (Sakana AI), ICML 2025 · <a href="https://arxiv.org/abs/2506.06105">arXiv 2506.06105</a> · <a href="https://github.com/SakanaAI/text-to-lora">code</a></span></div>
+    <div class="tags"><span class="tag k">hypernetwork</span><span class="tag k">module/layer embeddings</span><span class="tag k">rank-wise generation</span><span class="tag k">SFT vs reconstruction</span><span class="tag">route B (variant S)</span></div>
+  </div>
+  <p class="oneliner">Type a sentence describing a task and get a LoRA for it in one forward pass. Three head designs show how output size trades against quality.</p>
+  <div class="dg" data-d="t2l" role="img" aria-label="T2L workflow: task description, frozen gte-large, projection plus module and layer embeddings, MLP with residual blocks, then one of three heads (L, M, S), applied to frozen Mistral with LoRA and trained with SFT loss."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li>Embed the task description with a frozen sentence encoder (gte-large), then project it to 64-d.</li>
+      <li>For every target (module type, layer), concatenate the task vector with a learned module embedding and a layer embedding. This is the same trick as our <code>module_embedding</code> and <code>layer_embedding</code>.</li>
+      <li>A small MLP (128 → 512 → 128, three residual blocks) maps the concatenation to a code. All targets are processed in one batch.</li>
+      <li>The head decides the size:
+        <ul><li><b>L</b>: writes A and B together (55M).</li><li><b>M</b>: one shared head writes A <i>or</i> B, chosen by an embedding (34M).</li><li><b>S</b>: writes <b>one rank row</b> at a time, chosen by a rank embedding (4.9M).</li></ul></li>
+      <li>Train end to end with the base model's SFT loss on 479 tasks, or by L1 reconstruction of pre-trained task LoRAs.</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li>Zero-shot on 10 benchmarks: T2L-L 67.7, T2L-M 67.5, T2L-S 65.9, against multi-task LoRA 66.3 and base 55.8.</li>
+      <li><b>SFT beats reconstruction</b> by 4.5 points on average. Reconstruction cannot generalise because functionally similar LoRAs are not close in weight space.</li>
+      <li>Random-string descriptions still score 68.2 (L). Most of the gain comes from a good "mean adapter".</li>
+      <li>Initialisation matters: zero head weights with the bias set to a normal LoRA init (Bias-HyperInit) keeps training stable.</li>
+    </ul>
+    <h4 style="margin-top:8px">Contribution</h4><p class="small">The reference design for text-conditioned LoRA hypernetworks, plus the clearest evidence that the training objective (end to end vs reconstruction) matters more than head size.</p></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small">Our trunk is T2L-L with a different encoder. <b>T2L-S is the direct test of whether 449M is needed</b> (W4): writing each of the 64 rank rows with one shared head per module type costs ≈ 6.8M instead of 436M, while still producing full, free A and B. If W4 matches the big generator, the size was never the point. Its random-description result predicts our twin and domain-mean findings.</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="1"><i></i><i></i><i></i><i></i></span>T2L-S head (W4): low–medium</span><span class="small muted">new head type and rank embedding in <code>model.py</code>, ≈ 1–2 days</span><span class="cost"><span class="pips" data-l="2"><i></i><i></i><i></i><i></i></span>Reconstruction warm start (O1): medium</span></div>
+</article>
+
+<!-- ============ M3 D2L ============ -->
+<article class="plate" id="d2l">
+  <div class="plate-head">
+    <div class="eyebrow">M3 · Perceiver · instance-level</div>
+    <div class="ptitle"><h2>Doc-to-LoRA</h2><span class="cite">Charakorn, Cetin, Uesaka, Lange (Sakana AI), 2026 · <a href="https://arxiv.org/abs/2602.15902">arXiv 2602.15902</a></span></div>
+    <div class="tags"><span class="tag k">context distillation</span><span class="tag k">Perceiver</span><span class="tag k">latent = rank direction</span><span class="tag k">per-token reading</span><span class="tag k">rank concatenation</span><span class="tag">route B + C</span></div>
+  </div>
+  <p class="oneliner">Read a document once and turn it into a LoRA, so the model can answer questions about the document without the document in its context.</p>
+  <div class="dg" data-d="d2l" role="img" aria-label="D2L workflow: document chunks, frozen LLM gives per-token per-layer activations, Perceiver with r latent queries per layer, each latent becomes one row of A and one column of B, chunks concatenated along rank; student with LoRA and no document matched to teacher with document by KL."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li>Run the frozen base LLM over the document and keep the activations of <b>every token at every layer</b>.</li>
+      <li>For each layer, <b>r = 8 learned latent queries</b> cross-attend over those token activations (a Perceiver).</li>
+      <li><b>Each latent becomes one rank direction</b>: a head maps it to one row of A and one column of B. Rank = number of latents.</li>
+      <li>Long documents are split into chunks. Each chunk gives a rank-8 adapter, and the adapters are concatenated along rank (rank 8·K).</li>
+      <li><b>Training = context distillation.</b> The teacher is the LLM <i>with</i> the document in context, the student is the LLM <i>with the generated LoRA and no document</i>. Loss is KL on the teacher's top-16 logits for answers to generated questions about the document.</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li>Recovers 81–91% of in-context QA quality (SQuAD 0.81, ROPES 0.91 normalised). Update latency is 0.09 s, against 9 s for per-document distillation.</li>
+      <li>Needle-in-a-haystack recall stays near perfect up to 40K tokens, 5× the base context. This is the strongest evidence in the field that a generated adapter carries <i>input-specific</i> information.</li>
+      <li>KL beats next-token loss (0.819 vs 0.763).</li>
+      <li>Cost: 309M generator, about 5 days on 8 H200s.</li>
+    </ul>
+    <h4 style="margin-top:8px">Contribution</h4><p class="small">It shows that adapters can store facts from one instance, not only a task style, when the generator reads per-token features and is trained by distillation.</p></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small">This is the clearest contrast with our trunk: <b>we read one token, D2L reads all of them</b>. Our generators route by domain, which is roughly the information that survives a one-token summary. A scaled-down D2L (W7: 64 latents per layer, width 256, each latent writing one row of our core M) is ≈ 1.5–3M parameters on top of the static factors. Our training already uses KL to the verifier, the same objective family.</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="3"><i></i><i></i><i></i><i></i></span>Perceiver core (W7): high</span><span class="small muted">needs per-token prompt features in the store (≈ 1 KB/token after a fixed projection) and a cross-attention module</span></div>
+</article>
+
+<!-- ============ M4 Zhyper ============ -->
+<article class="plate" id="zhyper">
+  <div class="plate-head">
+    <div class="eyebrow">M4 · Factorised hypernetwork · task-level</div>
+    <div class="ptitle"><h2>Zhyper</h2><span class="cite">Abdalla et al., 2025 · <a href="https://arxiv.org/abs/2510.19733">arXiv 2510.19733</a></span></div>
+    <div class="tags"><span class="tag k">factorised hypernetwork</span><span class="tag k">diagonal modulation</span><span class="tag k">shared A, B</span><span class="tag">route A</span></div>
+  </div>
+  <p class="oneliner">Train one LoRA basis A, B for everything, and have the hypernetwork output only r numbers per module that scale its rank directions.</p>
+  <div class="dg" data-d="zhyper" role="img" aria-label="Zhyper workflow: description, frozen encoder, MLP with type and layer embeddings outputs vector z of length r; delta W equals A times diag(z) times B, with A and B trained once and shared."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li>Embed the condition (task description or cultural context) with gte-large.</li>
+      <li>An MLP takes [condition, module-type embedding, layer embedding] and outputs <b>z ∈ ℝ<sup>r</sup></b> (diag variant) or an r×r matrix (square variant).</li>
+      <li>ΔW = A · diag(z) · B. A and B are trained jointly with the hypernetwork and shared by every condition.</li>
+      <li>Train end to end with the SFT loss.</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li><b>4.2M parameters total</b> (r8) against T2L's 55–110M, and close in quality: 65.9 vs 66.4 on 10 unseen tasks. Multi-task LoRA scores 65.4.</li>
+      <li>Diag ≥ square (64.8 vs 64.3 average). It also has a lower complexity bound, O(√(r/N)) vs O(r/√N): the smaller output space generalises more easily from limited data.</li>
+      <li>Cultural alignment: beats T2L by about 4 points on CulturalBench.</li>
+    </ul>
+    <h4 style="margin-top:8px">Contribution</h4><p class="small">Shows that the cheapest possible output, r numbers per module, captures nearly all of what full-LoRA hypernetworks capture.</p></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small">A·M·B is Zhyper's square variant. <b>Zhyper-diag on our setting is W2</b>: 64 numbers per module (1,280 per prompt), ≈ 9.8M total. Our ΔW varies across prompts in only 2–3 directions, so a diagonal should be enough. Because A and B are trained jointly, no SVD-aligned basis is needed, unlike our earlier C-diag plan.</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="1"><i></i><i></i><i></i><i></i></span>W2: low</span><span class="small muted">a diag option in the existing <code>parameterization="core"</code> path, ≈ ½–1 day</span></div>
+</article>
+
+<!-- ============ M5 P2P ============ -->
+<article class="plate" id="p2p">
+  <div class="plate-head">
+    <div class="eyebrow">M5 · MLP hypernetwork · user-level</div>
+    <div class="ptitle"><h2>Profile-to-PEFT</h2><span class="cite">Tan et al., 2025 · <a href="https://arxiv.org/abs/2510.16282">arXiv 2510.16282</a></span></div>
+    <div class="tags"><span class="tag k">personalisation</span><span class="tag k">retrieval-augmented condition</span><span class="tag k">shuffled/random controls</span><span class="tag">route: none (full A, B)</span></div>
+  </div>
+  <p class="oneliner">Summarise a user's history, retrieve the interactions relevant to the current input, and generate a personal LoRA for that user.</p>
+  <div class="dg" data-d="p2p" role="img" aria-label="P2P workflow: user history to summary plus retrieved interactions, frozen Qwen3 embedding model, MLP with module and depth embeddings, full A and B, base LLM, SFT loss on the user's future interactions."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li>Build a profile text: a summary of the user's history written by the LLM, plus the top-k past interactions retrieved for the current input.</li>
+      <li>Embed it with a frozen Qwen3-Embedding-4B.</li>
+      <li>A T2L-style MLP with module and depth embeddings writes the full A and B (r8, q/v).</li>
+      <li>Train with SFT on each user's <i>later</i> interactions.</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li>Beats per-user fine-tuning (OPPU) and multi-task LoRA in and out of distribution, 33× faster per user.</li>
+      <li><b>Useful controls.</b> Accuracy is .581 with the full profile, .570 with a random profile and .535 with a shuffled profile. Multi-task LoRA scores .536. Most of the gain survives a wrong profile.</li>
+      <li>The embedding model's size is not monotone: 4B beats 8B.</li>
+    </ul></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small">Architecturally it is T2L-L, so nothing to shrink. Its value is method: <b>its random and shuffled controls match our twin and swap controls</b>, and it reports the same pattern (a large shared gain, a small conditional one). The retrieval part suggests a conditioning variant: condition on retrieved similar past prompts, a soft version of W9.</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="2"><i></i><i></i><i></i><i></i></span>Retrieved-neighbour conditioning: medium</span><span class="small muted">nearest-neighbour lookup over stored summaries, then feed through set pooling</span></div>
+</article>
+
+<!-- ============ M6 GA ============ -->
+<article class="plate" id="ga">
+  <div class="plate-head">
+    <div class="eyebrow">M6 · Bilinear / fast weights · instance-level</div>
+    <div class="ptitle"><h2>Generative Adapter</h2><span class="cite">Chen et al., ICLR 2025 · <a href="https://arxiv.org/abs/2411.05877">arXiv 2411.05877</a> · <a href="https://github.com/chentong0/generative-adapter">code</a></span></div>
+    <div class="tags"><span class="tag k">outer-product generator</span><span class="tag k">fast weights</span><span class="tag k">SVD normalisation</span><span class="tag k">streaming</span><span class="tag k">reconstruct + complete</span><span class="tag">route C</span></div>
+  </div>
+  <p class="oneliner">The adapter is a running sum of outer products of the context's hidden states, squeezed through small learned projections and normalised.</p>
+  <div class="dg" data-d="ga" role="img" aria-label="Generative Adapter workflow: context tokens, frozen LM gives hidden states, running sum S of projected outer products, SVD normalisation, delta W equals A1 norm(S) B2 applied to the next block; trained with reconstruction and completion losses."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li>Run the frozen LM over the context. For layer l, take the hidden states h<sub>t</sub> of layer l−1.</li>
+      <li>Accumulate <b>S = Σ<sub>t</sub> A₂ h<sub>t</sub> h<sub>t</sub><sup>⊤</sup> B₁</b>, a small d<sub>r</sub>×d<sub>r</sub> matrix updated token by token (streaming, no history kept). This is the second moment of the context in a learned subspace.</li>
+      <li>Normalise: replace S by U V<sup>⊤</sup> from its SVD, setting all singular values to 1. Without this, raw outer-product sums blow up or vanish.</li>
+      <li>ΔW = A₁ · norm(S) · B₂, added to the attention output projection.</li>
+      <li>Pretrain on 1B web tokens to <b>reconstruct</b> the context and <b>complete</b> it from the adapter alone, then instruction-tune.</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li>StreamingQA F1 rises from 19.5 to 31.5 over supervised fine-tuning, on contexts up to 32K tokens. Personalisation uses 4× less compute than keeping the full history.</li>
+      <li>Ablation: reconstruction alone ruins completion (perplexity 34 vs 7.4). Frobenius normalisation instead of SVD is much worse on reconstruction (7.7 vs 1.75).</li>
+      <li>Generator ≈ 500M, adapter 32M.</li>
+    </ul>
+    <h4 style="margin-top:8px">Contribution</h4><p class="small">A generator whose structure comes from the input itself. It cannot ignore token content, because the matrix it emits <i>is</i> a statistic of the tokens.</p></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small"><b>W6, the bilinear prompt-covariance core</b>: M(x) = I + α · norm(P<sub>A</sub> · (1/T Σ h<sub>t</sub>h<sub>t</sub><sup>⊤</sup>) · P<sub>B</sub><sup>⊤</sup>), where P<sub>A</sub>, P<sub>B</sub> are 64×4096 per module type. That adds ≈ 2.1M to the static factors (≈ 11.5M total). It is the cheapest per-token reader to store: one precomputed second-moment matrix per prompt after a fixed projection, instead of every token.</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="3"><i></i><i></i><i></i><i></i></span>W6: medium–high</span><span class="small muted">store change (per-prompt projected second moment), new core path, SVD in the training loop (<code>torch.svd_lowrank</code>)</span></div>
+</article>
+
+<!-- ============ M7 SHINE ============ -->
+<article class="plate" id="shine">
+  <div class="plate-head">
+    <div class="eyebrow">M7 · Transformer generator · instance-level</div>
+    <div class="ptitle"><h2>SHINE</h2><span class="cite">Liu et al., 2026 · <a href="https://arxiv.org/abs/2602.06358">arXiv 2602.06358</a></span></div>
+    <div class="tags"><span class="tag k">memory tokens</span><span class="tag k">LLM as encoder</span><span class="tag k">axial attention</span><span class="tag k">large-scale pretraining</span><span class="tag">route C</span></div>
+  </div>
+  <p class="oneliner">Append learnable "memory" tokens to the context, let the LLM itself fill them, and turn their states into LoRA weights with a small transformer.</p>
+  <div class="dg" data-d="shine" role="img" aria-label="SHINE workflow: context plus memory tokens through frozen LLM with a trainable meta LoRA, memory states across layers, M2P transformer alternating attention across layers and slots, sliced into A and B; trained by reconstruct/complete pretraining then QA tuning."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li>Append M learnable memory embeddings to the context and run the LLM, frozen except for a trainable "meta LoRA".</li>
+      <li>Read the memory tokens' states at every layer: a tensor [layers × slots × hidden].</li>
+      <li>A 4-layer "memory-to-parameter" transformer alternates attention <i>across layers</i> and <i>across slots</i> (axial attention, about 90% fewer FLOPs than full attention).</li>
+      <li>Slice the output tensor into A and B for each layer (rank 8).</li>
+      <li>Pretrain on 6B tokens to reconstruct and complete the context, then tune on QA.</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li>MS-MARCO multi-turn QA: F1 55.6, against 33.0 for SFT and 69.4 in-context, at 0.3 s amortised.</li>
+      <li>Beats Generative Adapter on 7 of 9 QA sets.</li>
+      <li>Weakens with long contexts (SQuAD 53 → 38 from 512 to 2K tokens).</li>
+      <li>More meta-LoRA rank lowers perplexity the most (1.88 → 1.32).</li>
+    </ul>
+    <h4 style="margin-top:8px">Contribution</h4><p class="small">Reuses the LLM as the encoder, so the only new parameters are memory tokens, a meta LoRA and a small transformer, and shows that hypernetworks keep improving with pretraining scale.</p></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small">We cannot touch the verifier (vLLM), but we own the <b>drafter</b>. W8 appends 8 memory tokens to the prompt <i>in the drafter</i>, reads their final states and feeds them to the core heads. That removes the 10.5M encoder layer and uses a representation that is already aligned with drafting.</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="3"><i></i><i></i><i></i><i></i></span>W8: high</span><span class="small muted">an extra drafter forward over the prompt inside the training step; the store must hold prompt-token features the drafter consumes</span></div>
+</article>
+
+<!-- ============ M8 MoEGen ============ -->
+<article class="plate" id="moegen">
+  <div class="plate-head">
+    <div class="eyebrow">M8 · Expert-code hypernetwork · instance-level</div>
+    <div class="ptitle"><h2>MoEGen</h2><span class="cite">2026 · <a href="https://arxiv.org/abs/2608.03275">arXiv 2608.03275</a></span></div>
+    <div class="tags"><span class="tag k">expert codes</span><span class="tag k">top-k routing</span><span class="tag k">row-wise generation</span><span class="tag k">one generated factor</span><span class="tag k">load balancing</span><span class="tag">route A + B</span></div>
+  </div>
+  <p class="oneliner">A router picks 2 of 8 learned "expert codes" per input, and a tiny shared network writes each row of A from that code and the row's learned coordinate. B stays static.</p>
+  <div class="dg" data-d="moegen" role="img" aria-label="MoEGen workflow: input, frozen embedding model, router choosing top-2 of 8 expert codes; learned row coordinates; tiny hypernetwork maps coordinate and code to one row of A; static B; delta W equals B A transposed."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li>Embed the input with a frozen Qwen3-Embedding-0.6B.</li>
+      <li>For each target module, a router turns [input embedding, component embedding] into top-2 weights over 8 learned 32-d expert codes.</li>
+      <li>Each row j of A has a learned coordinate p<sub>j</sub>. A <b>≈ 4K-parameter</b> network maps [p<sub>j</sub>, code] to the row, and the rows are mixed by the router weights.</li>
+      <li>B is a static trained matrix, zero-initialised. ΔW = B A<sup>⊤</sup>.</li>
+      <li>Train with LM loss plus Switch-style load balancing.</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li>Beats LoRA, DoRA and MoE-LoRA variants on common-sense tasks (LLaMA-3-8B 87.9) with 0.47–0.75% trainable parameters.</li>
+      <li>Removing routing (one hypernetwork) drops 61.5 → 59.8. Using the backbone's last token instead of the external encoder drops only 0.7.</li>
+      <li>8 experts was best of 2/4/8/16.</li>
+    </ul>
+    <h4 style="margin-top:8px">Contribution</h4><p class="small">Instance-level generation at the cost of a static adapter: almost all parameters are static or positional, and the input-dependent part is a handful of codes.</p></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small"><b>W5</b> is the closest published analogue of an "instance-level router". Total ≈ 5.2M: row coordinates ≈ 1.05M, static B ≈ 3.3M, trunk ≈ 0.9M. It generates only input-side directions, which tests our earlier G4 ("one generated factor").</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="2"><i></i><i></i><i></i><i></i></span>W5: medium</span><span class="small muted">new parameterisation (row coordinates, codes, router) and balance loss, ≈ 2–3 days</span></div>
+</article>
+
+<!-- ============ M9 LoRA-Gen ============ -->
+<article class="plate" id="loragen">
+  <div class="plate-head">
+    <div class="eyebrow">M9 · Mixture of LoRA experts · task-level</div>
+    <div class="ptitle"><h2>LoRA-Gen</h2><span class="cite">Xiao et al., ICML 2025 · <a href="https://arxiv.org/abs/2506.11638">arXiv 2506.11638</a></span></div>
+    <div class="tags"><span class="tag k">meta tokens</span><span class="tag k">mixture of LoRA experts</span><span class="tag k">reparameterisation / merging</span><span class="tag k">CV² balance loss</span><span class="tag">route A</span></div>
+  </div>
+  <p class="oneliner">A large cloud model reads the system prompt and, through one meta token per layer of a small edge model, picks how to mix 8 LoRA experts. The mix is merged into the edge model.</p>
+  <div class="dg" data-d="loragen" role="img" aria-label="LoRA-Gen workflow: system prompt plus one meta token per edge layer, cloud LLM, meta token states, per-layer router choosing top-2 of 8 LoRA experts, weighted sum merged into the edge layer; trained with LM loss and coefficient-of-variation balance loss."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li>Append L meta tokens, one per edge-model layer, to the system prompt and run the cloud LLM once.</li>
+      <li>Each meta token's state goes through a router (MLP + BatchNorm) that gives top-2 weights over 8 LoRA experts.</li>
+      <li>Layer i's adapter = Σ g<sub>j</sub> E<sub>j</sub>. It is merged into the edge weights, so serving costs nothing extra.</li>
+      <li>Loss: LM loss plus α·CV², the squared coefficient of variation of expert loads (α = 0.01).</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li>Matches or beats LoRA with 2.1× lower latency, since no long system prompt is processed at inference. 10.1× compression on agent tasks.</li>
+      <li>Meta-token generation generalises much better to unseen tasks than direct weight generation (72.1 vs 61.0).</li>
+      <li>Removing the balance loss costs 1.2. Without it, routers pick a fixed small set of experts.</li>
+    </ul>
+    <h4 style="margin-top:8px">Contribution</h4><p class="small">Makes the output a handful of mixture weights per layer and shows this is enough for task specialisation.</p></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small"><b>W3, a mixture at static parity</b>: 8 experts × r8 = exactly the 8.52M of static r64, with 20 × 8 gate values per prompt (≈ 9.5M total). This is the fairest dynamic-vs-static comparison possible: the same adapter budget, used either as one fixed LoRA or as a routed mixture. Initialise the experts from per-domain statics, add the CV² loss, and use an Arrow-style router with no parameters as the zero-cost control.</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="1"><i></i><i></i><i></i><i></i></span>W3: low–medium</span><span class="small muted">expert bank and gate head, balance loss, ≈ 1–2 days</span></div>
+</article>
+
+<!-- ============ M10 Diffusion ============ -->
+<article class="plate" id="diff">
+  <div class="plate-head">
+    <div class="eyebrow">M10 · Convolutional · diffusion over weights · task-level</div>
+    <div class="ptitle"><h2>Parameter diffusion: ORAL, RPG, Cond P-Diff</h2><span class="cite"><a href="https://arxiv.org/abs/2503.24354">ORAL 2503.24354</a> · <a href="https://arxiv.org/abs/2408.01415">Cond P-Diff 2408.01415</a> · <a href="https://arxiv.org/abs/2402.13144">p-diff 2402.13144</a></span></div>
+    <div class="tags"><span class="tag k">neural network diffusion</span><span class="tag k">weight tokenisation</span><span class="tag k">Mamba prototypes</span><span class="tag k">1D-conv denoiser</span><span class="tag">route: none</span></div>
+  </div>
+  <p class="oneliner">Treat trained LoRAs as data, cut them into tokens, and learn to denoise Gaussian noise into new LoRAs conditioned on a task description.</p>
+  <div class="dg" data-d="diff" role="img" aria-label="Parameter diffusion workflow: collected LoRA checkpoints, flattened and tokenised, recurrent prototypes, 1D-convolution denoiser conditioned on task text and architecture, producing weight tokens from noise."></div>
+  <div class="cols">
+    <div><h4>How it works</h4><ol>
+      <li>Train many LoRAs and save them. ORAL's experiment 4 uses 18.</li>
+      <li>Flatten each layer's weights, normalise, cut into fixed-size tokens and tag their positions.</li>
+      <li>A recurrent model (Mamba) turns the token sequence into per-token "prototypes".</li>
+      <li>A <b>1D-convolution denoiser</b> turns noise into each weight token, conditioned on its prototype and on text and architecture embeddings (CLIP/BERT).</li>
+      <li>Loss: standard noise-prediction MSE.</li>
+    </ol></div>
+    <div><h4>What it achieves</h4><ul>
+      <li>Generated LoRAs match trained ones: Mistral-7B BoolQ 90.7 vs 91.0, GSM8K 34.7 vs 32.0. Scales to billion-parameter base models.</li>
+      <li>Random text conditions hurt, so the condition is used.</li>
+      <li>Works per task, with one pipeline per task family. Never per instance.</li>
+    </ul>
+    <h4 style="margin-top:8px">Contribution</h4><p class="small">Establishes weight-space generative modelling: sampling diverse, valid weights, and handling evolving base models.</p></div>
+    <div class="forus full"><h4>Value for us</h4><p class="small">Low. It needs a library of trained LoRAs per condition, its generators are hundreds of millions of parameters, and it at best matches plain LoRA. We need a deterministic map per prompt, not samples. Keep only the vocabulary (weight tokenisation, prototypes) for the taxonomy.</p></div>
+  </div>
+  <div class="costbar"><span class="cost"><span class="pips" data-l="4"><i></i><i></i><i></i><i></i></span>Very high, not recommended</span></div>
+</article>
+
+<!-- ============ M11 more ============ -->
+<section id="more">
+  <div class="eyebrow">M11 · Related ideas in brief</div>
+  <h2>Related ideas worth knowing</h2>
+  <p class="prose small muted">Cited from memory; not re-read for this study.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Work</th><th>Idea in one line</th><th>Paradigm</th><th>Use for us</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://arxiv.org/abs/1609.09106">HyperNetworks</a> (Ha et al. 2016)</td><td>One network writes another's weights</td><td>hypernetwork</td><td>origin of the field</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2307.06949">HyperDreamBooth</a></td><td>Predicts a rank-1 adapter inside a frozen random subspace (~30K numbers), then a short fine-tune</td><td>subspace + init</td><td>generator as an initialiser, not the final answer</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2203.08304">Hyperdecoders</a></td><td>Per-instance adapters generated from the encoder's reading of the input</td><td>instance-level hypernetwork</td><td>scored 67.3 vs T2L-L 67.7: per-instance can compete</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2110.11309">MEND</a></td><td>Edits use the rank-1 structure of gradients (u ⊗ δ); small MLPs transform each factor</td><td>learned optimiser</td><td>W10: learned one-step update from the drafter's gradient on the prompt</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2310.11454">VeRA</a></td><td>Frozen random A, B; train only scaling vectors</td><td>subspace</td><td>generate the vectors only (≤ 4,160 numbers per module)</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2405.17604">LoRA-XS</a></td><td>Frozen SVD bases, trained r×r core</td><td>subspace</td><td>our C-full plan (core on a static r512 SVD basis)</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2402.07148">X-LoRA</a> · <a href="https://arxiv.org/abs/2402.11455">LoRA-Flow</a></td><td>Per-token, per-layer gates over LoRA experts, computed from hidden states</td><td>routing</td><td>block-level routing (G6): gates refreshed per DFlash block</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2405.11157">Arrow</a></td><td>Route by projecting hidden states onto each expert's top singular vector; no trained router</td><td>routing</td><td>zero-parameter control for W3</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2102.11174">Fast weight programmers</a></td><td>Linear attention = writing outer products into a weight matrix</td><td>fast weights</td><td>the theory behind W6</td></tr>
+      <tr><td><a href="https://arxiv.org/abs/2505.08600">Task-routed LoRA drafters</a></td><td>Speculative decoding: one LoRA drafter per task, picked by a prompt classifier</td><td>hard routing</td><td>closest speculative-decoding work found; our domain-routing result is its soft version</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============ §4 INSIGHTS ============ -->
+<section id="insights">
+  <div class="eyebrow">§4 · Synthesis</div>
+  <h2>What the field agrees on</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>Work</th><th>Best static / multi-task</th><th>Generator</th><th>Premium</th><th>Wrong-condition control</th></tr></thead>
+    <tbody>
+      <tr><td>T2L (10 tasks)</td><td class="num">66.3</td><td class="num">67.7 (L) · 65.9 (S)</td><td class="num">+1.4 · −0.4</td><td>random strings 68.2 (recon. setting)</td></tr>
+      <tr><td>Zhyper (10 tasks)</td><td class="num">65.4</td><td class="num">65.9</td><td class="num">+0.5</td><td>—</td></tr>
+      <tr><td>MoEGen (4 tasks)</td><td class="num">59.8 (no routing)</td><td class="num">61.5</td><td class="num">+1.7</td><td>—</td></tr>
+      <tr><td>P2P (classification acc.)</td><td class="num">.536</td><td class="num">.581</td><td class="num">+.045</td><td>random profile .570 · shuffled .535</td></tr>
+      <tr><td>LoRA-Gen (TinyLLaMA, HAR)</td><td class="num">48.5</td><td class="num">49.8</td><td class="num">+1.3</td><td>—</td></tr>
+      <tr class="hl"><td>Ours, NEWMIX 102K (Δτ)</td><td class="num">+0.278</td><td class="num">+0.359 (A·M·B) · +0.413 (big)</td><td class="num">+0.081 · +0.135</td><td>domain-mean ΔW −0.005; cross-domain swap −0.105 / −0.181</td></tr>
+    </tbody>
+  </table></div>
+  <ul class="insights">
+    <li><span class="k">01</span><div><b>The conditional gain is small everywhere.</b> Most of a generator's improvement is a good shared adapter. Ours is not unusual; if anything our premium is relatively larger, but it is explained by domain routing.</div></li>
+    <li><span class="k">02</span><div><b>Small factorised generators match big ones.</b> Zhyper at 4.2M is within 0.5 of T2L at 110M, and MoEGen's generator network is 4K parameters. Only "full factors through a narrow head" (T2L-S) lost a little. Spend parameters on the static basis and on how the input is read, not on heads.</div></li>
+    <li><span class="k">03</span><div><b>Instance-level success comes from per-token reading.</b> D2L, SHINE and Generative Adapter all read every token of the base model. Task-level methods use one pooled vector, as our last-token summary does.</div></li>
+    <li><span class="k">04</span><div><b>The objective matters more than the architecture.</b> End to end beats reconstruction (T2L +4.5), KL beats next-token loss (D2L), and reconstruction alone overfits (GA). Regression onto checkpoints is a warm start only.</div></li>
+    <li><span class="k">05</span><div><b>A better encoder will not unlock reading.</b> Encoder swaps change results by under 1 point (T2L, MoEGen, P2P).</div></li>
+    <li><span class="k">06</span><div><b>Collapse is rarely measured.</b> Mixtures add balance losses and outer products need normalisation, but no paper reports twins, swaps or the effective rank of ΔW. Our reading controls are stricter than the field's.</div></li>
+  </ul>
+</section>
+
+<!-- ============ §5 DESIGNS ============ -->
+<section id="designs">
+  <div class="eyebrow">§5 · Proposals (untested)</div>
+  <h2>Small generator designs W1–W10</h2>
+  <p class="prose">Unless noted, each design uses a <b>slim encoder</b>: one Linear(4096 → 128) shared by the 5 verifier layers, concatenated to 640, then 640 → 256 → 32. That is ≈ 0.6M instead of 10.5M. Every design is judged with the existing controls: the no-input twin, the domain-mean ΔW, the cross-domain swap, and the parameter-matched static.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>ID</th><th>Design</th><th>From</th><th>Route</th><th>Params</th><th>Numbers / prompt</th><th>Cost</th><th>Question it answers</th></tr></thead>
+    <tbody>
+      <tr><td><b>W1</b></td><td>A·M·B with slim encoder</td><td>—</td><td>A</td><td class="num">13.6M</td><td class="num">81,920</td><td>Low</td><td>Is the 10.5M encoder layer needed?</td></tr>
+      <tr><td><b>W2</b></td><td>Diagonal core: B·diag(1+s(x))·A, A, B joint</td><td><a href="#zhyper">Zhyper</a></td><td>A</td><td class="num">9.8M</td><td class="num">1,280</td><td>Low</td><td>Do 64 numbers per module carry the routing?</td></tr>
+      <tr><td><b>W3</b></td><td>8 × r8 experts + per-layer gates + CV² loss</td><td><a href="#loragen">LoRA-Gen</a></td><td>A</td><td class="num">9.5M</td><td class="num">160</td><td>Low–Med</td><td>Dynamic vs static at an identical adapter budget</td></tr>
+      <tr><td><b>W4</b></td><td>Rank-row heads write full A, B</td><td><a href="#t2l">T2L-S</a></td><td>B</td><td class="num">7.7M</td><td class="num">8.52M</td><td>Low–Med</td><td>Is the big generator's lead about free A, B or about size?</td></tr>
+      <tr><td><b>W5</b></td><td>Expert codes + row coordinates write A; B static</td><td><a href="#moegen">MoEGen</a></td><td>A+B</td><td class="num">5.2M</td><td class="num">4.26M</td><td>Medium</td><td>Is generating one factor enough?</td></tr>
+      <tr><td><b>W6</b></td><td>Core from the prompt's projected second moment, SVD-normalised</td><td><a href="#ga">Gen. Adapter</a></td><td>C</td><td class="num">11.5M</td><td class="num">81,920</td><td>Med–High</td><td>Does a reader that cannot ignore tokens beat routing?</td></tr>
+      <tr><td><b>W7</b></td><td>64 latents per layer cross-attend over prompt tokens → rows of M</td><td><a href="#d2l">D2L</a></td><td>B+C</td><td class="num">10–12M</td><td class="num">81,920</td><td>High</td><td>Does per-token attention add reading?</td></tr>
+      <tr><td><b>W8</b></td><td>8 memory tokens through the drafter → core heads</td><td><a href="#shine">SHINE</a></td><td>C</td><td class="num">9–13M</td><td class="num">1,280–81,920</td><td>High</td><td>Can the drafter be its own encoder?</td></tr>
+      <tr><td><b>W9</b></td><td>Generate once from a set of 16–64 recent prompts; merge; serve</td><td><a href="#dnd">DnD</a></td><td>—</td><td class="num">as host</td><td class="num">once per session</td><td>Low</td><td>Serving-friendly domain adaptation</td></tr>
+      <tr><td><b>W10</b></td><td>Learned preconditioner on the drafter's gradient over the prompt</td><td><a href="#more">MEND</a></td><td>C</td><td class="num">≈ 8.6M</td><td class="num">r or r²</td><td>High</td><td>Can a one-step update supply instance information?</td></tr>
+    </tbody>
+  </table></div>
+  <div class="callout">
+    <h4>Suggested order</h4>
+    <p class="small">First batch at 24K (≈ 1 GPU-day): W1 to check the encoder size, W2 and W3 at static parity, and W4 to ask whether the big generator is needed. Take the finalists to 102K. Start a reading mechanism (W6 or W7) only if W1–W4 confirm that routing saturates. Of those two, W6 is cheaper to store.</p>
+  </div>
+</section>
+
+<!-- ============ §6 ADD-ONS ============ -->
+<section id="addons">
+  <div class="eyebrow">§6 · Training add-ons</div>
+  <h2>Add-ons that work with any design</h2>
+  <article class="plate">
+    <div class="ptitle"><h3>O1 · Checkpoint-cloud warm start</h3><span class="cite">from <a href="#dnd">DnD</a> + <a href="#t2l">T2L</a> reconstruction</span></div>
+    <div class="dg" data-d="o1" role="img" aria-label="O1 workflow: cluster prompts, fine-tune static LoRA per cluster saving checkpoints, pretrain generator by MSE to those checkpoints, then train end to end with KL; per-cluster checkpoints also give the routing ceiling."></div>
+    <p class="small">Cluster the 102K prompts (k = 32–64) on their verifier summaries. Continue the static r64 briefly on each cluster, saving every N steps, to get a checkpoint cloud per cluster. Pretrain the generator by MSE onto those factors or cores, then switch to the usual end-to-end KL. <b>Extra value:</b> the per-cluster checkpoints are the routing ceiling. If they do not beat static, no generator will. <span class="muted">Cost: medium (≈ 64 short fine-tunes, a few GPU-h at 24K).</span></p>
+  </article>
+  <div class="routes">
+    <div class="route"><span class="rn">O2</span><h3>Balance loss</h3><p class="small">For mixtures (W3, W5): LoRA-Gen's α·CV² of expert loads (α = 0.01) or Switch-style balancing. Without it, routers settle on a fixed few experts, which is collapse in mixture form. <span class="muted">Cost: low.</span></p></div>
+    <div class="route"><span class="rn">O3</span><h3>Self-supervised prompt pretraining</h3><p class="small">From GA and SHINE: before the response loss, train the generator so its adapter helps the drafter <i>reconstruct and continue the prompt itself</i>. The target exists for every stored prompt and forces token-level reading. <span class="muted">Cost: medium.</span></p></div>
+    <div class="route"><span class="rn">O4</span><h3>Swap-margin and condition dropout</h3><p class="small">Already planned. A hinge that makes the own-prompt loss beat the same-domain swap by a margin, and dropping the condition with guidance ΔW(∅) + w·(ΔW(x) − ΔW(∅)). Both target "reading", which no paper above does explicitly. <span class="muted">Cost: low.</span></p></div>
+  </div>
+</section>
+
+<!-- ============ §7 REFS ============ -->
+<footer id="refs">
+  <h3 style="color:var(--fg)">References</h3>
+  <ol class="refs">
+    <li>Drag-and-Drop LLMs: Zero-Shot Prompt-to-Weights. <a href="https://arxiv.org/abs/2506.16406">2506.16406</a></li>
+    <li>Text-to-LoRA: Instant Transformer Adaption. <a href="https://arxiv.org/abs/2506.06105">2506.06105</a></li>
+    <li>Doc-to-LoRA: Learning to Instantly Internalize Contexts. <a href="https://arxiv.org/abs/2602.15902">2602.15902</a></li>
+    <li>Zhyper: Factorized Hypernetworks for Conditioned LLM Fine-Tuning. <a href="https://arxiv.org/abs/2510.19733">2510.19733</a></li>
+    <li>Instant Personalized LLM Adaptation via Hypernetwork (P2P). <a href="https://arxiv.org/abs/2510.16282">2510.16282</a></li>
+    <li>Generative Adapter. <a href="https://arxiv.org/abs/2411.05877">2411.05877</a></li>
+    <li>SHINE: A Scalable In-Context Hypernetwork. <a href="https://arxiv.org/abs/2602.06358">2602.06358</a></li>
+    <li>MoEGen: Mixture-of-Experts for Instance-Adaptive LoRA Generation. <a href="https://arxiv.org/abs/2608.03275">2608.03275</a></li>
+    <li>LoRA-Gen: Specializing LLM via Online LoRA Generation. <a href="https://arxiv.org/abs/2506.11638">2506.11638</a></li>
+    <li>ORAL: Prompting Your Large-Scale LoRAs via Conditional Recurrent Diffusion. <a href="https://arxiv.org/abs/2503.24354">2503.24354</a></li>
+    <li>Conditional LoRA Parameter Generation. <a href="https://arxiv.org/abs/2408.01415">2408.01415</a></li>
+    <li>Neural Network Diffusion (p-diff). <a href="https://arxiv.org/abs/2402.13144">2402.13144</a></li>
+    <li>Automatic Task Detection and Heterogeneous LLM Speculative Decoding. <a href="https://arxiv.org/abs/2505.08600">2505.08600</a></li>
+    <li>Related ideas: see the M11 table for links.</li>
+  </ol>
+  <p>Paper numbers were read from the arXiv HTML versions. Appendix figures were partly read through summaries, and some papers report conflicting numbers internally. The project-side numbers come from <code>reporting/dflash/AMB.md</code>, <code>ABL24K.md</code> and <code>GENDIAG.md</code>, and the full write-up is <code>reporting/dflash/WEIGHTGEN_LIT.md</code>.</p>
+</footer>
+
+</div>
+
+<script>
+(function(){
+  const NS="http://www.w3.org/2000/svg";
+  // node: [id,x,y,w,h,kind,label,sub]; edge: [from,to,sides,label,dashed]
+  const D={
+    ours:{w:760,h:270,n:[
+      ["p",10,20,90,56,"in","Prompt",""],
+      ["v",118,20,140,56,"fr","Verifier Qwen3-8B","5 layers · last token"],
+      ["e",276,20,160,56,"tr","Encoder","20,481→512→128 · 10.5M"],
+      ["z",454,20,140,56,"tr","Set pool → z (32)","+ module, layer emb"],
+      ["d",612,20,138,56,"tr","Decoder 96→256","2 residual blocks"],
+      ["hb",440,124,310,52,"ge","Big: heads write all of A and B","256 × 64 × 26,624 × 4 types = 436M"],
+      ["hm",440,192,310,52,"ge","A·M·B: heads write M (64×64)","256 × 4,096 × 4 types = 4.2M; A, B static"],
+      ["dr",222,158,180,56,"fr","Drafter + ΔW","20 modules, 5 layers"],
+      ["kl",10,158,180,56,"lo","KL to verifier","per draft position"]],
+      e:[["p","v"],["v","e"],["e","z"],["z","d"],["d","hb","bt"],["hb","dr","lr"],["hm","dr","lr"],["dr","kl","lr"]]},
+    dnd:{w:760,h:230,n:[
+      ["a",10,24,128,56,"in","Batch of N prompts","16–128, unlabeled"],
+      ["b",156,24,130,56,"fr","Sentence-BERT","MiniLM, frozen"],
+      ["c",304,24,130,56,"in","Embedding tensor","[N, L, C]"],
+      ["d",452,24,160,56,"ge","Hyper-conv decoder","ConvW · ConvH · ConvL × k"],
+      ["f",630,24,120,56,"ge","LoRA, all layers","weight tokens"],
+      ["g",304,150,180,56,"fr","Checkpoint cloud","1 save / step, per dataset"],
+      ["h",520,150,120,56,"lo","MSE loss",""]],
+      e:[["a","b"],["b","c"],["c","d"],["d","f"],["f","h","bt"],["g","h"]]},
+    t2l:{w:760,h:270,n:[
+      ["a",10,30,120,56,"in","Task description","natural language"],
+      ["b",146,30,120,56,"fr","gte-large","frozen, 1024-d"],
+      ["c",282,30,132,56,"tr","Linear → 64","+ module, layer emb"],
+      ["d",430,30,140,56,"tr","MLP + 3 res. blocks","128 → 512 → 128"],
+      ["l",596,0,154,40,"ge","L: A and B · 55M",""],
+      ["m",596,48,154,40,"ge","M: A or B · 34M",""],
+      ["s",596,96,154,40,"ge","S: one rank row · 4.9M",""],
+      ["f",400,186,170,56,"fr","Mistral-7B + LoRA","frozen base · q, v · r8"],
+      ["g",596,186,154,56,"lo","SFT loss","or L1 recon. to LoRAs"]],
+      e:[["a","b"],["b","c"],["c","d"],["d","l"],["d","m"],["d","s"],["s","f","bt"],["f","g"]]},
+    d2l:{w:760,h:260,n:[
+      ["a",10,24,116,56,"in","Document","split into chunks"],
+      ["b",142,24,140,56,"fr","Frozen LLM pass","per-token, per-layer Z"],
+      ["c",298,24,150,56,"tr","Perceiver per layer","r = 8 latent queries"],
+      ["d",464,24,140,56,"ge","Latent i → row i of A","and column i of B"],
+      ["e",620,24,130,56,"ge","Concat chunks","on rank → r·K"],
+      ["f",298,170,150,56,"fr","Student: LLM + LoRA","query, no document"],
+      ["g",464,170,140,56,"lo","KL loss","teacher top-16 logits"],
+      ["h",620,170,130,56,"fr","Teacher: LLM","document in context"]],
+      e:[["a","b"],["b","c"],["c","d"],["d","e"],["e","f","bt"],["f","g"],["h","g","lr"]]},
+    zhyper:{w:760,h:230,n:[
+      ["a",10,24,130,56,"in","Condition text","task / culture"],
+      ["b",158,24,130,56,"fr","gte-large","frozen"],
+      ["c",306,24,160,56,"tr","MLP","+ type, layer emb"],
+      ["z",486,24,120,56,"ge","z ∈ ℝʳ","r numbers / module"],
+      ["A",380,140,100,70,"tr","A","d_in × r, shared"],
+      ["Z",496,140,100,70,"ge","diag(z)","r × r"],
+      ["B",612,140,100,70,"tr","B","r × d_out, shared"]],
+      e:[["a","b"],["b","c"],["c","z"],["z","Z","bt"]],
+      t:[[370,180,"ΔW =","end"],[488,180,"·","middle"],[604,180,"·","middle"]]},
+    p2p:{w:760,h:210,n:[
+      ["a",10,24,120,56,"in","User history",""],
+      ["b",146,24,150,56,"in","Summary + top-k","retrieved interactions"],
+      ["c",312,24,140,56,"fr","Qwen3-Emb-4B","frozen"],
+      ["d",468,24,140,56,"tr","MLP","+ module, depth emb"],
+      ["e",624,24,126,56,"ge","Full A, B","r8 · q, v"],
+      ["f",468,134,140,56,"fr","LLM + LoRA",""],
+      ["g",624,134,126,56,"lo","SFT loss","user's later turns"]],
+      e:[["a","b"],["b","c"],["c","d"],["d","e"],["e","f","bt"],["f","g"]]},
+    ga:{w:760,h:230,n:[
+      ["a",10,24,116,56,"in","Context tokens","chunks of 1,024"],
+      ["b",142,24,150,56,"fr","Frozen LM","hidden states h_t, layer l−1"],
+      ["c",308,24,160,56,"ge","S += A₂ hₜhₜᵀ B₁","d_r × d_r, streaming"],
+      ["d",484,24,120,56,"ge","SVD normalise","σᵢ → 1"],
+      ["e",620,24,130,56,"ge","ΔW = A₁ norm(S) B₂","into layer l (o_proj)"],
+      ["f",400,150,200,56,"lo","Reconstruct + complete","NTP, 1B tokens; then IT"]],
+      e:[["a","b"],["b","c"],["c","d"],["d","e"],["e","f","bt"]]},
+    shine:{w:760,h:240,n:[
+      ["a",10,24,140,56,"in","Context + memory","M learnable tokens"],
+      ["b",166,24,150,56,"fr","LLM + meta LoRA","base frozen, meta r128"],
+      ["c",332,24,120,56,"in","Memory states","layers × M × H"],
+      ["d",468,24,150,56,"tr","M2P transformer × 4","layer-axis ↔ slot-axis"],
+      ["e",634,24,116,56,"ge","Slice → A, B","per layer, r8"],
+      ["f",200,154,240,50,"lo","Stage 1: reconstruct / complete, 6B tok",""],
+      ["g",470,154,220,50,"lo","Stage 2: QA instruction tuning",""]],
+      e:[["a","b"],["b","c"],["c","d"],["d","e"],["f","g","rl",null,true]]},
+    moegen:{w:760,h:250,n:[
+      ["a",10,24,100,56,"in","Input",""],
+      ["b",126,24,130,56,"fr","Qwen3-Emb-0.6B","frozen"],
+      ["c",272,24,160,56,"tr","Router per module","top-2 of 8 codes (32-d)"],
+      ["p",272,150,160,56,"tr","Row coordinates pⱼ","learned, per module"],
+      ["h",458,86,130,56,"tr","Tiny hypernet","≈ 4K params"],
+      ["r",608,86,142,56,"ge","Row aⱼ of A","Σ wᵢ H(pⱼ, codeᵢ)"],
+      ["s",608,176,142,56,"tr","Static B","zero init; ΔW = B Aᵀ"]],
+      e:[["a","b"],["b","c"],["c","h"],["p","h"],["h","r"]]},
+    loragen:{w:760,h:230,n:[
+      ["a",10,24,150,56,"in","System prompt","+ L meta tokens"],
+      ["b",176,24,120,56,"fr","Cloud LLM","one causal pass"],
+      ["c",312,24,130,56,"in","Meta token i","one per edge layer"],
+      ["d",458,24,120,56,"tr","Router i","MLP + BN, top-2"],
+      ["e",594,24,156,56,"ge","Σ gⱼ Eⱼ","8 LoRA experts (trained)"],
+      ["f",594,150,156,56,"ge","Merge into edge layer i","no serving overhead"],
+      ["g",340,150,210,56,"lo","LM loss + α·CV²","load balance, α = 0.01"]],
+      e:[["a","b"],["b","c"],["c","d"],["d","e"],["e","f","bt"],["f","g","lr",null,true]]},
+    diff:{w:760,h:240,n:[
+      ["a",10,24,130,56,"fr","Collected LoRAs","training checkpoints"],
+      ["b",156,24,160,56,"fr","Flatten · normalise","tokenise + positions"],
+      ["c",334,24,150,56,"tr","Recurrent prototypes","Mamba over tokens"],
+      ["t",334,156,150,56,"in","Condition","task text + architecture"],
+      ["d",510,90,130,56,"tr","1D-conv denoiser","noise → weights"],
+      ["n",510,176,130,48,"in","Gaussian noise",""],
+      ["e",660,90,90,56,"ge","LoRA","weight tokens"]],
+      e:[["a","b"],["b","c"],["c","d"],["t","d"],["n","d","tb"],["d","e"]]},
+    o1:{w:760,h:180,n:[
+      ["a",10,24,120,56,"in","102K prompts","verifier summaries"],
+      ["b",146,24,120,56,"tr","k-means","k = 32–64"],
+      ["c",282,24,160,56,"fr","Per-cluster fine-tune","from static r64, save / N steps"],
+      ["d",458,24,140,56,"lo","MSE warm start","generator → cluster ckpts"],
+      ["e",614,24,136,56,"lo","End-to-end KL","usual training"],
+      ["f",282,112,160,52,"fr","Routing ceiling","cluster ckpts vs static"]],
+      e:[["a","b"],["b","c"],["c","d"],["d","e"],["c","f","bt",null,true]]}
+  };
+  function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+  function port(n,s){const[x,y,w,h]=[n[1],n[2],n[3],n[4]];return{l:[x,y+h/2],r:[x+w,y+h/2],t:[x+w/2,y],b:[x+w/2,y+h]}[s]}
+  function draw(host,spec){
+    const svg=el("svg",{viewBox:`0 0 ${spec.w} ${spec.h}`,width:spec.w,height:spec.h});
+    const map={};spec.n.forEach(n=>map[n[0]]=n);
+    const eg=el("g",{},svg);
+    spec.e.forEach(([f,t,sides,lab,dash])=>{
+      const s=sides||"rl";const a=port(map[f],s[0]==="l"?"l":s[0]==="r"?"r":s[0]==="t"?"t":"b");
+      const b=port(map[t],s[1]==="l"?"l":s[1]==="r"?"r":s[1]==="t"?"t":"b");
+      let d;
+      if(s==="rl"||s==="lr"){const mx=(a[0]+b[0])/2;d=`M${a[0]},${a[1]} H${mx} V${b[1]} H${b[0]}`}
+      else if(s==="bt"||s==="tb"){const my=(a[1]+b[1])/2;d=`M${a[0]},${a[1]} V${my} H${b[0]} V${b[1]}`}
+      else d=`M${a[0]},${a[1]} L${b[0]},${b[1]}`;
+      el("path",{d,class:"ed"+(dash?" d":""),"marker-end":"url(#ah)"},eg);
+    });
+    spec.n.forEach(([id,x,y,w,h,k,lab,sub])=>{
+      const g=el("g",{class:"b "+k},svg);
+      el("rect",{x,y,width:w,height:h,rx:8},g);
+      const cy=y+h/2;
+      const t=el("text",{x:x+w/2,y:sub?cy-4:cy+4,"text-anchor":"middle",class:"lb"},g);t.textContent=lab;
+      if(sub){const s=el("text",{x:x+w/2,y:cy+13,"text-anchor":"middle",class:"sb"},g);s.textContent=sub}
+    });
+    (spec.t||[]).forEach(([x,y,txt,anc])=>{const t=el("text",{x,y,"text-anchor":anc,class:"lb"},svg);t.textContent=txt});
+    host.appendChild(svg);
+  }
+  document.querySelectorAll(".dg[data-d]").forEach(h=>{const s=D[h.dataset.d];if(s)draw(h,s)});
+
+  // size chart (log10 scale 1e6 .. 2e9)
+  const host=document.querySelector('[data-c="sizes"]');
+  if(host){
+    const rows=[["Zhyper (r8)",4.2e6,"tr"],["T2L-S",4.9e6,"tr"],["Static LoRA r64 (ours)",8.52e6,"fr"],["W-designs (5–13M)",9.8e6,"in"],["A·M·B r64 (ours)",23.6e6,"ge"],["MoEGen (incl. static B)",50.3e6,"tr"],["T2L-L",55e6,"tr"],["Doc-to-LoRA",309e6,"tr"],["Big generator r64 (ours)",448.8e6,"ge"],["Generative Adapter",500e6,"tr"],["Per-module generator r32 (ours)",1.11e9,"ge"]];
+    const W=720,L=210,R=60,top=26,rh=26,H=top+rows.length*rh+10,pw=W-L-R;
+    const x=v=>L+(Math.log10(v)-6)/(Math.log10(2e9)-6)*pw;
+    const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:W,height:H});
+    [[1e6,"1M"],[1e7,"10M"],[1e8,"100M"],[1e9,"1B"]].forEach(([v,l])=>{el("line",{x1:x(v),x2:x(v),y1:top-6,y2:H-6,class:"grid"},svg);const t=el("text",{x:x(v),y:14,"text-anchor":"middle",class:"ax"},svg);t.textContent=l});
+    rows.forEach(([n,v,k],i)=>{const y=top+i*rh;
+      const t=el("text",{x:L-10,y:y+15,"text-anchor":"end",class:"sb"},svg);t.textContent=n;
+      el("rect",{x:L,y:y+4,width:Math.max(2,x(v)-L),height:15,rx:3,class:"bar "+k},svg);
+      const lv=el("text",{x:x(v)+6,y:y+15,class:"ax"},svg);lv.textContent=v>=1e9?(v/1e9).toFixed(2)+"B":(v>=1e8?Math.round(v/1e6)+"M":(v/1e6).toFixed(1)+"M")});
+    host.appendChild(svg);
+  }
+})();
+</script>
