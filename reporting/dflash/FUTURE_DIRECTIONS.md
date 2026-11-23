@@ -40,6 +40,8 @@ Nothing here is scheduled. The user decides what runs next (see `dflash_port/EXP
 
 ## 2. Generator architecture
 
+Literature review and small-generator designs W1–W10 (Zhyper-diag, Mix-K at static parity, T2L-S, MoEGen one-factor, bilinear prompt-covariance core, Perceiver core, drafter memory tokens, session generator, learned TTT step): [WEIGHTGEN_LIT.md](WEIGHTGEN_LIT.md).
+
 | ID | Idea | Status | Source |
 |---|---|---|---|
 | G2 / C-joint | Dynamic core ΔW = B·M(x)·A, A and B trained jointly | **done** (A·M·B r64, [AMB.md](AMB.md)): 5 % of the big generator's parameters, about 60 % of its lead over static | future_suggestions §7, core-matrix doc |
