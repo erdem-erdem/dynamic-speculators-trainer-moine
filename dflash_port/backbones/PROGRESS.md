@@ -97,3 +97,8 @@
   zero-variance set are now 0), pure routing → η² = 1, grouping by type/layer, knockout dense pairs exact, probe helpers.
 - Note: editing `analysis_queue.sh` while a copy ran made that copy fail at its last line (bash reads scripts lazily);
   all its steps had finished. Running scripts are not edited from now on.
+
+### Training queue launched (2026-11-26 15:40 UTC, commit 6b413f2; user's go 2026-11-26)
+`nohup scripts/dflash_port/backbones/queue_24k.sh > /workspace/yusuf/runs/backbones/queue.log 2>&1 &`
+Lanes: GPU 0 mlp → contr0p1 → attn_cross → conv1d → denoise; GPU 1 attn_self → contr0p05 → attn_crossonly → conv2d →
+hyperconv. W&B project dyn-spec-dflash-v1 (prefix dflash-), HF private repos `erdem-erdem/dyn-spec-dflash-<name>`.
