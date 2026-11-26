@@ -279,8 +279,9 @@ LoRAs of different prompts apart.
 | Weight-space variance or covariance floor (VICReg on generated ΔW) or cosine diversity of LoRAs | Cheap, but it rewards *any* difference, including directions the drafter does not care about. Weight differences do not imply function differences (T2L Appendix D). Kept as a later variant (S3 in the survey). |
 | Stop-gradient on the negative | Removes the push-apart term, so it no longer creates variance. Rejected. |
 
-**Negatives**: a uniform derangement mixes same-domain and cross-domain pairs (about 1 in 6 same-domain with 6 balanced
-domains). Cross-domain pairs are easy, since the generator already routes by domain. Same-domain pairs are what force
+**Negatives**: a uniform derangement mixes same-domain and cross-domain pairs. With 18 prompts drawn uniformly from 6
+balanced domains (≈ 3 per domain), a prompt has ≈ 2 same-domain partners among the other 17, so ≈ 12 % of pairs are
+same-domain; the exact share depends on how the episode sampler draws prompts (check and log it). Cross-domain pairs are easy, since the generator already routes by domain. Same-domain pairs are what force
 finer reading. Log the gap separately for same-domain and cross-domain pairs. A later variant samples same-domain negatives
 only, which needs an episode sampler that groups domains.
 
