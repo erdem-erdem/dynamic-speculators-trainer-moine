@@ -1,0 +1,8 @@
+# BACKBONES arm CT1 (newmix24k-generator-attn-r64-3ep-kl-pt256-contr0p1): train + validation eval + test + OOD v4 (PLAN §5, §7.1).
+# Run only on the user's go (scripts/dflash_port/backbones/queue_24k.sh).
+tier: newmix24k
+runs:
+  - {recipe: examples/dflash-lora/backbones/contr0p1.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/contr0p1.yaml, mode: eval}
+  - {recipe: examples/dflash-lora/backbones/contr0p1.yaml, mode: test}
+  - {recipe: examples/dflash-lora/backbones/contr0p1.yaml, mode: ood, ood_set: output/dflash-lora/ood-v4}

@@ -1,6 +1,6 @@
 # BACKBONES: which operation makes the better prompt-to-LoRA generator? (plan, 2026-11-26)
 
-> **Status: planned, nothing implemented or run.** Train only on the user's go.
+> **Status (2026-11-26): implemented and tested; smoke and recipes in `PROGRESS.md`. Train only on the user's go.** Deviations from this spec: §10.
 >
 > Living files: this `PLAN.md` (design, what to build, in order), `PROGRESS.md` (what happened, with evidence),
 > `TODO.md` (open items). Report after the runs: `reporting/dflash/BACKBONES.md`. Visual proposal page: Generator
@@ -256,7 +256,7 @@ In each update the 18 episodes are 18 different prompts `x_i`, each with its own
 rows `R_i`. The usual loss is the KL of the drafter with `θ_i` on `R_i`: `L_own(i) = L(R_i ; θ_i)`.
 
 **Cross-apply**: also evaluate prompt i's rows with another prompt's LoRA, `L_cross(i) = L(R_i ; θ_{π(i)})`, where π is a
-random derangement of the episodes in the update (π(i) ≠ i, seeded by update and episode). The loss rewards the own LoRA
+partner drawn uniformly from the other episodes of the update (π(i) ≠ i, seeded; **changed 2026-11-26 from a derangement, §10 I-1**). The loss rewards the own LoRA
 for being better on its own rows than another prompt's LoRA, by at least a margin:
 
 ```
@@ -279,7 +279,7 @@ LoRAs of different prompts apart.
 | Weight-space variance or covariance floor (VICReg on generated ΔW) or cosine diversity of LoRAs | Cheap, but it rewards *any* difference, including directions the drafter does not care about. Weight differences do not imply function differences (T2L Appendix D). Kept as a later variant (S3 in the survey). |
 | Stop-gradient on the negative | Removes the push-apart term, so it no longer creates variance. Rejected. |
 
-**Negatives**: a uniform derangement mixes same-domain and cross-domain pairs. With 18 prompts drawn uniformly from 6
+**Negatives**: a uniform partner mixes same-domain and cross-domain pairs. With 18 prompts drawn uniformly from 6
 balanced domains (≈ 3 per domain), a prompt has ≈ 2 same-domain partners among the other 17, so ≈ 12 % of pairs are
 same-domain; the exact share depends on how the episode sampler draws prompts (check and log it). Cross-domain pairs are easy, since the generator already routes by domain. Same-domain pairs are what force
 finer reading. Log the gap separately for same-domain and cross-domain pairs. A later variant samples same-domain negatives
@@ -377,7 +377,7 @@ commit`, message ending with the Co-Authored-By line). Keep `PROGRESS.md` and `T
      allocate on CPU for this check: compute it analytically or on the meta device);
    - legacy path unchanged: a `LoRAGenerator` config dump and output are identical to before (run identity unchanged);
    - contrastive: λ = 0 gives exactly the old loss and gradients; with a toy drafter, the hinge is zero when the gap ≥ the
-     margin; the gradient reaches both θ_i and θ_π(i); the derangement has no fixed points and is reproducible per seed.
+     margin; the gradient reaches both θ_i and θ_π(i); the partner choice has no fixed points and is reproducible per seed (§10 I-1).
    - Run the existing generator test suite too (`pytest tests/unit/generator -q`).
 7. **Smoke** (GPU, only when GPUs are free; do not touch the user's vLLM processes): for each of the 8 backbones and the
    contrastive generator, a 40-update training on the 24K store with tiny validation (copy
@@ -487,3 +487,27 @@ Parameters per part, training seconds, seconds per update, peak memory, and gene
 
 D1/D2 (target bank), variants of each arm, twins, 102K runs, rank scaling (phase 2), the survey's other anti-collapse
 ideas (MIP input normalisation, VICReg floor, canonical SVD output, least-squares readout, per-block cores), serving.
+
+## 10. Implementation decisions and deviations (2026-11-26, during implementation)
+
+Where the spec above was wrong, ambiguous or silent, this is what was built and why. Code:
+`src/speculators/generator/backbones.py`, `config.py` (`Architecture.backbone` …, `Optimization.contrastive_*`),
+`campaign_train.py` (`Contrastive`, `contrastive_partners`).
+
+| # | Topic | Decision | Reason |
+|---|---|---|---|
+| I-1 | Contrastive partner | **User change (2026-11-26):** the partner of episode i is drawn **uniformly from the other E − 1 episodes** of the update (never i itself), seeded by `seed + update · 100003 + 7919`. Not a derangement: two episodes may share a partner. Replaces the derangement in §4.2. | User instruction. |
+| I-2 | D3 depth | **17 blocks** (321M backbone), not 20. | §3 arithmetic: 12.6M + 6.3M adaLN = 18.9M per block, so 20 blocks = 378M, above the ±10 % band of §2.5. §2.5 rule: adjust depth, not width. |
+| I-3 | C3 depth | **41** hyper-conv blocks at 1,024 channels (7d² ≈ 7.3M each) + ramp d/8 → d/4 → d/2 → d (= 6 → 128 → 256 → 512 → 1,024 at d = 1,024): 301M + 2.8M. | "Count it" in §3. The ramp is written relative to d so tiny test models stay tiny; identical at d = 1,024. |
+| I-4 | Budget check | All 8 arms: the whole backbone module (including its reader slices) is within 330M ± 10 %: M 319.1M, A1 302.4M, A2 336.2M, A3 302.4M, D3 321.3M, C1 304.4M, C2 303.3M, C3 303.9M (meta-device count, `test_default_depths_land_in_the_plan_budget`). | §2.5. |
+| I-5 | D3 evaluation noise | One fixed noise sample per row, seeded by a CRC32 of the row's conditioning tensors (summary + length) plus `backbone.noise_seed` (default 0), instead of `hash(row_id)`. | The generator interface (`forward_cohorts(contexts)`) has no row id; the content key identifies the row identically, is independent of batching and order (tested), and Python's `hash` is salted per process. `noise_seed` = 1, 2 gives the extra seeds of §7.6; `backbone.eval_steps` gives K = 1, 2 without retraining. Training draws noise from the global RNG (checkpointed). |
+| I-6 | Several examples (`max_examples > 1`, unused in these runs) | A1, A2, A3, D3, C1, C2 take all 6·n condition tokens. **M** averages each of its 6 slots over the examples (its concat input has a fixed width); **C3** averages the examples' images. Contexts with different example counts are run in groups of equal count (cohorts never interact). | Fixed-width inputs. Tested (`test_several_examples_per_context`). |
+| I-7 | Factor dtype | Generated factors are **float32** (static float32 masters + bf16 delta), as in the AMB core generator, not the generator dtype. | The static path must stay a float32 master (§2.4); every consumer already accepts float32 (core generator). |
+| I-8 | Extra config fields | `Architecture.condition_layers` (default 5: verifier layers in the summary) and `Architecture.checkpointing` (default false: recompute backbone blocks in backward; changes no number, tested). Both dumped only for non-legacy backbones. | Tiny test drafters have other summary widths; checkpointing is the memory fallback if an arm does not fit. |
+| I-9 | Reader group (`diagnostic_groups`) | `reader` = condition projection, its LayerNorm, condition-layer and length embeddings, plus: M's condition half of the input linear (`cond_in`), A2/A3's condition LayerNorm and cross-attention K/V projections, C1/C2's FiLM linears, C3's channel ramp (C3 has no condition projection: it reads the raw summary). `backbone` = the rest of the backbone and the position tables; `unembed` = U and its LayerNorm; `static` = A0, B0. | §2.6 ("plus any condition-specific blocks"). M's input linear on the concat is split into `cond_in` (no bias) + `tok_in`, which is the same linear map. |
+| I-10 | Contrastive pass | The first `contrastive_microbatches` microbatches of episode i are kept from the own pass (same rows, same training noise); `L_own_mb` and `L_cross_mb` are both recomputed on them with **one RNG seed** (same random anchors). The backward is skipped when the hinge is 0 (zero gradient anyway). Timings `train/contrastive_{forward,backward}_seconds` and all `train/contrastive_*` keys appear only when λ > 0, so λ = 0 runs log exactly the old keys. Extra logged key: `train/contrastive_same_share` (share of same-domain pairs in the update). | §4.3 options; matched pairs; λ = 0 byte-identical (tested). |
+| I-11 | GENDIAG for token generators | Groups from `diagnostic_groups()`; the per-context condition-token gradient replaces the z gradient (`zgrad`, absent for C3); the probe records spread statistics of summary, condition tokens, backbone output, A, B, the static-vs-delta split (`deltaA`, `deltaB`) and the ΔW geometry. | §2.6. |
+| I-12 | Serving | `serving/bundle.load_generator` refuses token backbones with a clear error. | §6 step 3 (serving out of scope). |
+| I-13 | HF visibility | The queue pushes **private** repos (`run_lane.sh` takes `VISIBILITY`, default public as before). | §5 ("private until the user decides"). |
+| I-14 | **Readout multiplier (all 8 backbone arms)** | `architecture.unembed_multiplier: 0.03125` (= 1/√d): ΔA, ΔB = (1/32) · U(LN(h)). lr stays 1e-4 (recipe), warmup 100. **The §5 lr rule was applied and did not work**, so this replaces it for the backbone arms. Evidence (smoke round 1, `/workspace/yusuf/runs/backbones/smoke/v1/`): with multiplier 1 every arm (M, A1, A2, A3, C1, C2, C3) had the gradient clipped on 95–97 % of updates, gradient norms rising to 10²–10³, and validation τ falling from 5.987 to 1.1–5.9 within 40 updates, already during warmup (lr ≈ 5e-6 at update 5). M probe, 200 updates: lr 5e-5 + 200 warmup (the §5 fallback) still clipped on 99 % of updates, τ 5.987 → 5.847 at update 100; multiplier 1/32 at lr 1e-4: 6 % clipped, grad norm 0.3–0.8 (as the legacy generator), τ 5.987 → 6.100 → 6.106. | Cause: Adam moves every weight of the zero-initialised U by ≈ lr per step, the LayerNormed state has norm ≈ √d = 32 and all 1,280 tokens move coherently, so ΔA/ΔB grow ~d × lr per step, far faster than a static LoRA (or the legacy heads on a 256-wide, un-normalised decoder). Scaling the readout by 1/√d (muP-style) restores a static-LoRA-like step. Field default 1.0, dumped only for token backbones; identity at init unchanged (U = 0). |
+| I-15 | D3 memory | `architecture.checkpointing: true` for D3 (K = 4 steps × 17 blocks OOMs at 80 GB without it, smoke round 1). Other arms fit without it (peak 26–55 GiB). | I-8 fallback. |

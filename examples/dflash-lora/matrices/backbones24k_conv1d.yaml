@@ -1,0 +1,8 @@
+# BACKBONES arm C1 (newmix24k-bb-conv1d-r64-3ep-kl): train + validation eval + test + OOD v4 (PLAN §5, §7.1).
+# Run only on the user's go (scripts/dflash_port/backbones/queue_24k.sh).
+tier: newmix24k
+runs:
+  - {recipe: examples/dflash-lora/backbones/conv1d.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/conv1d.yaml, mode: eval}
+  - {recipe: examples/dflash-lora/backbones/conv1d.yaml, mode: test}
+  - {recipe: examples/dflash-lora/backbones/conv1d.yaml, mode: ood, ood_set: output/dflash-lora/ood-v4}

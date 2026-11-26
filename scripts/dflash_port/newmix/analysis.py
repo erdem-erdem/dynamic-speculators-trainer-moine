@@ -42,6 +42,27 @@ NEWMIX = {  # label: (run dir, eval name)
     "24K full FT": (RUNS / "newmix24k/newmix24k-full-ft-3ep-kl", "newmix24k"),
     "102K full FT": (RUNS / "newmix100k/newmix100k-full-ft-3ep-kl", "newmix100k"),
 }
+# 2026-11-26: BACKBONES (dflash_port/backbones/PLAN.md §5): 8 token-backbone arms + 2 contrastive runs, 24K.
+BACKBONES = {
+    "24K bb M": "newmix24k-bb-mlp-r64-3ep-kl",
+    "24K bb A1": "newmix24k-bb-attn-self-r64-3ep-kl",
+    "24K bb A2": "newmix24k-bb-attn-cross-r64-3ep-kl",
+    "24K bb A3": "newmix24k-bb-attn-crossonly-r64-3ep-kl",
+    "24K bb D3": "newmix24k-bb-denoise-k4-r64-3ep-kl",
+    "24K bb C1": "newmix24k-bb-conv1d-r64-3ep-kl",
+    "24K bb C2": "newmix24k-bb-conv2d-r64-3ep-kl",
+    "24K bb C3": "newmix24k-bb-hyperconv-r64-3ep-kl",
+    "24K contr 0.1": "newmix24k-generator-attn-r64-3ep-kl-pt256-contr0p1",
+    "24K contr 0.05": "newmix24k-generator-attn-r64-3ep-kl-pt256-contr0p05",
+}
+NEWMIX.update({label: (RUNS / "newmix24k" / name, "newmix24k") for label, name in BACKBONES.items()})
+# PLAN §7.1: every arm vs static, big generator and AMB, plus the "Compared with" column of §5.
+BACKBONE_PAIRS = [
+    *[(arm, ref) for arm in BACKBONES for ref in ("24K static r64", "24K generator r64", "24K AMB r64")],
+    ("24K bb A1", "24K bb M"), ("24K bb A2", "24K bb A1"), ("24K bb A3", "24K bb A2"), ("24K bb A3", "24K bb M"),
+    ("24K bb D3", "24K bb A1"), ("24K bb C1", "24K bb A1"), ("24K bb C2", "24K bb C1"), ("24K bb C3", "24K bb M"),
+    ("24K contr 0.05", "24K contr 0.1"),
+]
 XEVAL = {
     "Nemotron MIX24K static r32": "mix24k-static-lora-attn-r32-3ep-kl",
     "Nemotron MIX24K generator r32": "mix24k-generator-attn-r32-3ep-kl",
@@ -255,6 +276,8 @@ def main():
                          ("full FT", "generator r64"), ("full FT", "AMB r64")):
                 add(f"newmix/{split}/{size} {a.split()[0] if a != 'full FT' else 'full FT'} − {b.split()[0]}",
                     (f"{size} {a}", split), (f"{size} {b}", split), rows)
+        for a, b in BACKBONE_PAIRS:
+            add(f"newmix/{split}/{a} − {b}", (a, split), (b, split), rows)
         add(f"newmix/{split}/102K AMB − 24K AMB", ("102K AMB r64", split), ("24K AMB r64", split), rows)
         add(f"newmix/{split}/102K full FT − 24K full FT", ("102K full FT", split), ("24K full FT", split), rows)
         for label in NEMOTRON:

@@ -424,3 +424,18 @@ def test_training_diagnostics_support_token_generators(tmp_path, monkeypatch):
     probe = step["probe"]["val"]
     assert {"summary", "cond", "hidden", "A", "B", "deltaA", "deltaB", "dW"} <= set(probe)
     assert "zgrad" in step
+
+
+@pytest.mark.parametrize("backbone", ["mlp", "attn_self"])
+def test_unembed_multiplier_scales_only_the_generated_delta(backbone):
+    plain = randomise(make(backbone)).eval()
+    scaled = randomise(make(backbone, unembed_multiplier=0.25)).eval()
+    ctx = contexts(2)
+    a, b = plain.forward_cohorts(ctx), scaled.forward_cohorts(ctx)
+    for key in a:
+        for i in (0, 1):
+            torch.testing.assert_close(
+                b[key][1][i] - scaled.static_b[key], 0.25 * (a[key][1][i] - plain.static_b[key]), atol=1e-6, rtol=1e-4
+            )
+    assert Architecture(backbone="mlp").model_dump()["unembed_multiplier"] == 1.0
+    assert "unembed_multiplier" not in Architecture().model_dump()

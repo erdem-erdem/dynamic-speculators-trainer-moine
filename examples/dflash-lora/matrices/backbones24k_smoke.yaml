@@ -1,0 +1,12 @@
+# BACKBONES smoke (PLAN §6 step 7): 40 updates per configuration; --no-wandb --no-hub.
+tier: smoke-backbones
+runs:
+  - {recipe: examples/dflash-lora/backbones/smoke_mlp.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/smoke_attn_self.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/smoke_attn_cross.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/smoke_attn_crossonly.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/smoke_denoise.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/smoke_conv1d.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/smoke_conv2d.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/smoke_hyperconv.yaml, mode: train}
+  - {recipe: examples/dflash-lora/backbones/smoke_contr0p1.yaml, mode: train}

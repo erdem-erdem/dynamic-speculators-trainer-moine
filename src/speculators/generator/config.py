@@ -66,6 +66,10 @@ class Architecture(Settings):
     # Verifier layers concatenated in the summary (5 x 4096 for Qwen3-8B); the
     # summary is split into this many condition tokens.
     condition_layers: int = Field(default=5, ge=1)
+    # Readout multiplier on the unembedding output (dA, dB = m * U(LN(h))). With Adam,
+    # the per-step change of the generated factors scales with m; 1/sqrt(width) keeps it
+    # of the order of a static LoRA's (PLAN §10 I-14).
+    unembed_multiplier: float = Field(default=1.0, gt=0)
 
     @model_serializer(mode="wrap")
     def _omit_default_input_mode(self, handler):
@@ -101,7 +105,7 @@ class Architecture(Settings):
 
 BACKBONE_FIELDS = (
     "backbone", "width", "depth", "heads", "denoise_steps", "denoise_sigma", "checkpointing",
-    "condition_layers",
+    "condition_layers", "unembed_multiplier",
 )
 CONTRASTIVE_DEFAULTS = {
     "contrastive_weight": 0.0,

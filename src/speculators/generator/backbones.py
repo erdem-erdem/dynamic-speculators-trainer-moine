@@ -465,6 +465,7 @@ class TokenLoRAGenerator(nn.Module):
             )
         self.backbone.checkpointing = cfg.checkpointing
         # Unembedding per module type, zero-initialised (PLAN §2.3–2.4).
+        self.unembed_multiplier = cfg.unembed_multiplier
         self.out_norm = _ln(d)
         self.unembed = nn.ModuleDict()
         for module_type, (in_f, out_f) in type_shapes.items():
@@ -625,6 +626,8 @@ class TokenLoRAGenerator(nn.Module):
                 if self.layout[k][0] == module_type
             ]
             values = lin(per_key[:, idx])  # [E, layers, r, in + out]
+            if self.unembed_multiplier != 1.0:
+                values = values * self.unembed_multiplier
             in_f = self.shapes[self.token_keys[idx[0]]][0]
             for pos, i in enumerate(idx):
                 key = self.token_keys[i]

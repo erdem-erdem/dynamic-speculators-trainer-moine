@@ -10,8 +10,8 @@
 #   Triton cache race on the shared BeeGFS compiler cache (OSError EBUSY,
 #   2026-11-09). A second failure stops the lane (nothing after it runs).
 # - After each matrix, its completed training runs are published in the
-#   background (`push_matrix.py --visibility public`), so uploads never hold
-#   the GPU; push logs go to LOG_DIR/push_<matrix>.log.
+#   background (`push_matrix.py --visibility $VISIBILITY`, default public), so
+#   uploads never hold the GPU; push logs go to LOG_DIR/push_<matrix>.log.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
@@ -33,6 +33,6 @@ for matrix in "$@"; do
   fi
   echo "[$(date -u +%H:%M:%S)] lane gpu=$gpu: matrix $matrix done; publishing in the background"
   nohup nice -n 10 .venv/bin/python scripts/dflash_port/push_matrix.py "$matrix" \
-    --visibility public > "$logs/push_${name}.log" 2>&1 &
+    --visibility "${VISIBILITY:-public}" > "$logs/push_${name}.log" 2>&1 &
 done
 echo "[$(date -u +%H:%M:%S)] lane gpu=$gpu: all matrices done"
