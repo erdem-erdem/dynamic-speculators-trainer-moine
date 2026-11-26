@@ -39,10 +39,12 @@ def gram_stats(g, labels, spectrum=0):
     mean_sq = float(g.sum()) / n**2  # ‖mean‖²
     total = float(dev_sq.mean())
     eig = torch.linalg.eigvalsh(centred).flip(0).clamp_min(0)
+    # Variance at round-off level relative to the mean (a static LoRA) counts as none.
+    dynamic = float(eig.sum()) > 1e-12 * max(mean_sq * n, float(g.diagonal().sum()), 1e-300)
     p = eig / eig.sum().clamp_min(1e-300)
     nz = p[p > 0]
-    erank = float(torch.exp(-(nz * nz.log()).sum())) if len(nz) else 0.0
-    k90 = int((torch.cumsum(p, 0) < 0.9).sum()) + 1 if eig.sum() > 0 else 0
+    erank = float(torch.exp(-(nz * nz.log()).sum())) if dynamic and len(nz) else 0.0
+    k90 = int((torch.cumsum(p, 0) < 0.9).sum()) + 1 if dynamic else 0
     between = 0.0
     for c in sorted(set(labels)):
         idx = torch.tensor([i for i, x in enumerate(labels) if x == c], device=g.device)
