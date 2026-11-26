@@ -511,3 +511,35 @@ Where the spec above was wrong, ambiguous or silent, this is what was built and 
 | I-13 | HF visibility | The queue pushes **private** repos (`run_lane.sh` takes `VISIBILITY`, default public as before). | §5 ("private until the user decides"). |
 | I-14 | **Readout multiplier (all 8 backbone arms)** | `architecture.unembed_multiplier: 0.03125` (= 1/√d): ΔA, ΔB = (1/32) · U(LN(h)). lr stays 1e-4 (recipe), warmup 100. **The §5 lr rule was applied and did not work**, so this replaces it for the backbone arms. Evidence (smoke round 1, `/workspace/yusuf/runs/backbones/smoke/v1/`): with multiplier 1 every arm (M, A1, A2, A3, C1, C2, C3) had the gradient clipped on 95–97 % of updates, gradient norms rising to 10²–10³, and validation τ falling from 5.987 to 1.1–5.9 within 40 updates, already during warmup (lr ≈ 5e-6 at update 5). M probe, 200 updates: lr 5e-5 + 200 warmup (the §5 fallback) still clipped on 99 % of updates, τ 5.987 → 5.847 at update 100; multiplier 1/32 at lr 1e-4: 6 % clipped, grad norm 0.3–0.8 (as the legacy generator), τ 5.987 → 6.100 → 6.106. | Cause: Adam moves every weight of the zero-initialised U by ≈ lr per step, the LayerNormed state has norm ≈ √d = 32 and all 1,280 tokens move coherently, so ΔA/ΔB grow ~d × lr per step, far faster than a static LoRA (or the legacy heads on a 256-wide, un-normalised decoder). Scaling the readout by 1/√d (muP-style) restores a static-LoRA-like step. Field default 1.0, dumped only for token backbones; identity at init unchanged (U = 0). |
 | I-15 | D3 memory | `architecture.checkpointing: true` for D3 (K = 4 steps × 17 blocks OOMs at 80 GB without it, smoke round 1). Other arms fit without it (peak 26–55 GiB). | I-8 fallback. |
+
+## 11. How to launch and analyse
+
+**Launch (only on the user's go).** Both GPUs, two lanes in the §8 order, each matrix = train → eval → test → OOD v4,
+W&B on (`dflash-` prefix), trained runs pushed to HF as private repos, waits for free GPUs:
+
+```bash
+mkdir -p /workspace/yusuf/runs/backbones
+nohup scripts/dflash_port/backbones/queue_24k.sh > /workspace/yusuf/runs/backbones/queue.log 2>&1 &
+```
+
+Lanes: GPU 0 `mlp → contr0p1 → attn_cross → conv1d → denoise`, GPU 1 `attn_self → contr0p05 → attn_crossonly → conv2d
+→ hyperconv`. Logs: `/workspace/yusuf/runs/backbones/{queue,lane0,lane1}.log`, per-matrix `push_*.log`; run dirs
+`/workspace/yusuf/runs/dflash/newmix24k/<name>/`. Rerunning the queue resumes (completed entries are skipped). Expected:
+≈ 21 h per lane of training plus evaluation (PROGRESS).
+
+**Analyse (after training).**
+
+1. Performance (§7.1): `python scripts/dflash_port/newmix/analysis.py --resamples 5000` (the 10 arms and the required pairs
+   are in `BACKBONES` / `BACKBONE_PAIRS`; missing runs are listed and skipped).
+2. Reading, dynamism, mechanism (§7.2, §7.3, §7.6), one GPU each, waits for completed training:
+   `nohup scripts/dflash_port/backbones/analysis_queue.sh 0 mlp attn_self attn_cross attn_crossonly denoise > /workspace/yusuf/runs/backbones/analysis_0.log 2>&1 &`
+   and `... analysis_queue.sh 1 conv1d conv2d hyperconv contr0p1 contr0p05 > .../analysis_1.log`. Outputs:
+   `output/dflash-lora/backbones/{controls,dynamism,probes}/`. Individual tools:
+   - `scripts/dflash_port/gendiag/controls.py RECIPE --tier newmix24k --split val --per-category 100 --out …`
+   - `scripts/dflash_port/backbones/dynamism.py RECIPE --tier newmix24k --out …` (ρ, dynamic share, η², effective rank,
+     k90, PCA spectrum; per module, type, layer, pooled; generation ms per prompt; parameter counts per part)
+   - `scripts/dflash_port/backbones/probes.py RECIPE --tier newmix24k {attention|denoise|film|hyperconv|mlp} --out …`
+3. Loss attribution (§7.5): rerun a snapshot with `GENDIAG_DIR=… GENDIAG_INTERVAL=… GENDIAG_SNAPSHOTS=…` (token groups
+   reader / backbone / unembed / static); static share from controls `bias_only` vs `own` vs `base`.
+4. Cost (§7.7): `smoke_table.py` (per-update cost) and the run records / W&B.
+5. Not yet written: module knockouts (§7.4; model on `scripts/dflash_port/analysis/knockouts.py`).

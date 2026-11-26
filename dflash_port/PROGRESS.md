@@ -184,6 +184,11 @@
 - [ ] P3 main matched comparison · P4 ablations · P5 serving
 - [ ] Deliverable 4: exact configs/commands (after P1)
 
+- [x] 2026-11-26 **BACKBONES** (8 token-backbone generators + 2 contrastive runs, NEWMIX 24K): implemented, tested
+  (967 passed; 6 pre-existing failures), smoked on GPU (all 9 configurations pass after a readout-multiplier fix),
+  10 recipes + matrices dry-run clean, queue ready (`scripts/dflash_port/backbones/queue_24k.sh`), **not launched**.
+  Start at `dflash_port/backbones/PROGRESS.md`; decisions `dflash_port/backbones/PLAN.md` §10, launch/analyse §11.
+
 ## Doc map
 | File | Purpose |
 |---|---|

@@ -21,7 +21,10 @@ def main():
           "grad norm median | s/update (steady) | gen fwd+bwd ms | peak GPU GiB | val τ u0 → u40 |")
     print("|---|---|---|---|---|---|---|---|---|---|")
     for arm in ARMS:
-        path = SMOKE / f"metrics_{arm}.jsonl"
+        smoke, runs = SMOKE, RUNS
+        if not (smoke / f"metrics_{arm}.jsonl").exists():  # round 1 archive (contrastive: legacy path unchanged)
+            smoke, runs = SMOKE / "v1", RUNS.with_name(RUNS.name + "-v1")
+        path = smoke / f"metrics_{arm}.jsonl"
         if not path.exists():
             print(f"| {arm} | pending |")
             continue
@@ -32,7 +35,7 @@ def main():
         sec = mean([r.get("train/gpu_compute_seconds", 0) + r.get("train/data_wait_seconds", 0) for r in steady])
         gen = mean([r.get("train/generator_forward_seconds", 0) + r.get("train/generator_backward_seconds", 0) for r in steady]) * 1000
         peak = max(r.get("train/gpu_peak_allocated_bytes", 0) for r in rows) / 2**30
-        log = (SMOKE / f"train_{arm}.log").read_text() if (SMOKE / f"train_{arm}.log").exists() else ""
+        log = (smoke / f"train_{arm}.log").read_text() if (smoke / f"train_{arm}.log").exists() else ""
         m = re.search(r"parameters per part=(\{[^}]*\})", log)
         if m:
             c = eval(m.group(1))  # noqa: S307 -- our own log line
@@ -41,7 +44,7 @@ def main():
             m = re.search(r"Generator parameters=([\d,]+)", log)
             params = f"{int(m.group(1).replace(',', '')) / 1e6:.1f} (legacy)" if m else "?"
         name = f"smoke-bb-{arm.replace('_', '-')}"
-        val = RUNS / name / "pretraining" / name / "metrics.json"
+        val = runs / name / "pretraining" / name / "metrics.json"
         tau = "?"
         if val.exists():
             hist = json.loads(val.read_text())
