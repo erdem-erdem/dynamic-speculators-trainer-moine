@@ -78,3 +78,22 @@
 - **Dry-run: all 40 entries** (`run_arm.py --dry-run`, 10 runs × train/eval/test/ood) **rc 0, nothing unresolved**;
   `run_matrix.py --dry-run` on the 10 matrices rc 0.
 - Queue: `scripts/dflash_port/backbones/queue_24k.sh` (not launched).
+
+### Analysis tooling verified on smoke checkpoints (2026-11-26, 14:06–15:35; outputs `output/dflash-lora/backbones/smoke/`)
+- Eval-mode reload (`run_arm --mode eval`, A1 smoke): score 0.448556 vs 0.448594 at end of training (batched-kernel
+  noise, as AMB), status completed.
+- `controls.py` on 6 token checkpoints (A1, M, D3, C1, C2, C3): 600 rows, all variants except zbar/dbar (skipped, logged);
+  after 40 updates every Δ vs own is ≈ 0, as expected.
+- `dynamism.py` on 6 checkpoints (≈ 40 ms generation per prompt for D3). D3 smoke: ρ 0.62, erank 598, η² 0.008 = the
+  per-row denoising noise, not reading (probe below confirms); C2: ρ 0.015, erank 1.3, η² 0.66.
+- `probes.py`: attention (A1: uniform ≈ 1/1286 to each condition token, own-key share 0.049 vs uniform 0.050, i.e.
+  untrained), denoise (seed spread 0.74 > across-prompt 0.61; τ seeds 0–2 and K 1/2/4 within 5.814–5.820 on 60 rows),
+  film (C1, C2: γ/β spread per block, kernel spectra), hyperconv (all 6 channels zeroed, Δτ ≤ +0.003; activation RMS
+  per stage), mlp (per-token variance across prompts).
+- `knockouts.py` (new, §7.4): token (A1 smoke, 60 rows) and **legacy** (the trained NEWMIX 24K big generator, 60 rows:
+  mean:o_proj −0.027, static:o_proj −0.093, mean:all −0.031); run dir untouched.
+- New unit tests `tests/unit/scripts/test_backbones_analysis.py` (6, pass): dynamism statistics = dense definitions
+  (ρ, dynamic share, η², erank, k90, spectrum), static LoRA → zero dynamism (fixed a round-off edge case: k90/erank of a
+  zero-variance set are now 0), pure routing → η² = 1, grouping by type/layer, knockout dense pairs exact, probe helpers.
+- Note: editing `analysis_queue.sh` while a copy ran made that copy fail at its last line (bash reads scripts lazily);
+  all its steps had finished. Running scripts are not edited from now on.
