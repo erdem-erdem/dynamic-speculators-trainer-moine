@@ -94,6 +94,7 @@ svg .ed{fill:none;stroke:var(--muted);stroke-width:1.4}svg .ed.d{stroke-dasharra
   <a href="#conv"><b>C</b>Convolution: C1 hyper-conv (DnD) · C2 weight-as-image decoder · C3 sequence-conv reader</a>
   <a href="#protocol"><b>P</b>Analysis protocol for every arm</a>
   <a href="#plan"><b>R</b>Run plan, budget and phase 2 (rank scaling)</a>
+  <a href="#survey"><b>S</b>Addendum: wide survey, anti-collapse ideas S1–S9</a>
 </nav>
 
 <!-- ===== 0 ===== -->
@@ -409,6 +410,36 @@ svg .ed{fill:none;stroke:var(--muted);stroke-width:1.4}svg .ed.d{stroke-dasharra
       <tr><td>C3</td><td>convolution</td><td>TCN · long conv · depth conv</td><td>0.5–1.5M</td><td>(store for a/b)</td><td>medium</td><td>cheap full-prompt reading</td></tr>
     </tbody>
   </table></div>
+</section>
+
+<!-- ===== SURVEY ADDENDUM ===== -->
+<section id="survey">
+  <div class="eyebrow">Addendum · Wide survey of weight generators (2026-11-26)</div>
+  <h2>What else has been tried, and where it fits</h2>
+  <p class="prose">A research agent surveyed about 36 works across LLMs, vision, implicit neural representations, RL, editing, meta-learning and weight-space learning. As architectures, it found little that beats the nine ideas above. Its strongest findings target the actual failure, the generator collapsing to the domain average. <span class="muted small">Note: only some arXiv IDs were checked by search (MIP, NFT, UNF, Graph Metanetworks, TC-LoRA, LoRA.rar). The rest are from the agent's memory; check them before citing.</span></p>
+  <div class="callout warn">
+    <h4>Same failure, seen before: dynamic convolution</h4>
+    <p class="small">CondConv and dynamic convolution generate an input-dependent softmax mixture of K kernels. The follow-up DCD (dynamic channel fusion) reports that this attention over kernels <b>collapses to near-static output</b>. Their fixes were a dense dynamic low-rank core W₀ + P·Φ(x)·Qᵀ (essentially our A·M·B) and <b>temperature annealing</b> of the softmax (τ ≈ 30 → 1). Our A·M·B still routes by domain, so the core alone is not enough. Temperature annealing applies directly to A3 and to mixtures.</p>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>Idea</th><th>Source</th><th>Where it fits</th><th>Why it might beat what we have</th><th>Cost</th></tr></thead>
+    <tbody>
+      <tr><td>S1</td><td><b>Cross-apply contrastive loss</b>: within a batch, prompt i's own LoRA must give lower drafter loss on prompt i than prompt j's LoRA (InfoNCE over the batch)</td><td>ProbeGen (function-space comparison of networks), our swap-margin idea</td><td>Objective, any arm; add before Wave 1</td><td>Directly penalises ignoring the prompt. A stronger form of the planned swap-margin loss.</td><td>medium (≈ 2× forwards)</td></tr>
+      <tr><td>S2</td><td><b>Magnitude-invariant parametrisation</b>: unit-norm (cos/sin) generator input; output = learned base + residual</td><td><a href="https://arxiv.org/abs/2304.07645">MIP 2304.07645</a></td><td>Trunk tweak, every arm</td><td>Output scale otherwise tracks input scale and stalls training. Faster, more stable hypernetwork training in all their ablations.</td><td>low (&lt; 1 day)</td></tr>
+      <tr><td>S3</td><td><b>Variance floor on generated cores</b>: VICReg-style variance and covariance terms across the batch</td><td>VICReg (self-supervised learning)</td><td>Regulariser, every arm</td><td>Stops ΔW from shrinking to 2–3 directions. Measurable directly by the effective-rank diagnostic.</td><td>low</td></tr>
+      <tr><td>S4</td><td><b>Canonical (gauge-fixed) output</b>: generate singular values s(x) and small rotations exp(skew(x)) in the static LoRA's SVD frame</td><td>DWSNets / NFN symmetry work; LoRAGen (ICLR'26 submission)</td><td>Output format; extends C-diag / W2</td><td>Many (A, B) pairs give the same ΔW (A→GA, B→BG⁻¹). Regressing across them pulls the output toward their average. A canonical form removes that freedom.</td><td>low</td></tr>
+      <tr><td>S5</td><td><b>Closed-form least-squares readout</b>: the generator emits keys K and values V from prompt tokens; ΔW = argmin ‖ΔW·K − V‖² + λ‖ΔW‖² per prompt</td><td>MALMEN / MEMIT editors</td><td>New backbone family (next to A1–C3)</td><td>The encoder gets a direct gradient path, and ΔW is not capped by an MLP head's few directions.</td><td>medium</td></tr>
+      <tr><td>S6</td><td><b>Per-draft-block core</b>: M(x, h_block) conditioned on the drafter's own hidden state, refreshed each 16-token block</td><td><a href="https://arxiv.org/abs/2510.09561">TC-LoRA</a>, DCD</td><td>Strengthens A3-c and G6</td><td>Variation across prompts may be low-rank by nature; variation across tokens is not.</td><td>medium</td></tr>
+      <tr><td>S7</td><td><b>Discrete shard codebook, fine-grained routing</b>: per module or per head, Gumbel straight-through, plus a balance or entropy loss</td><td>MoS (mixture of shards), Polytropon / MHR, SMEAR</td><td>Variant of A3 and mixtures</td><td>Hard choices cannot blur into a soft average. MHR found that finer routing granularity is needed to beat mean routing.</td><td>low–medium</td></tr>
+      <tr><td>S8</td><td><b>Learned optimiser on the prompt gradient</b>: a small network turns the drafter's gradient on the prompt tokens into the update</td><td>VeLO, <a href="https://arxiv.org/abs/2402.05232">UNF</a>, TTT layers</td><td>Precedents for W10</td><td>The gradient is a rich, prompt-specific signal that an MLP cannot shortcut.</td><td>medium–high</td></tr>
+      <tr><td>S9</td><td><b>Equivariant generator over rank-rows</b>, plus a LoRA autoencoder pretrained contrastively on fitted cluster LoRAs</td><td><a href="https://arxiv.org/abs/2305.13546">NFT</a>, Hyper-Representations, SANE</td><td>Alternative to D1's VAE</td><td>The rank axis is permutation-symmetric; equivariant attention respects it. Pretraining gives a target space with real diversity.</td><td>high (needs a LoRA bank)</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid3">
+    <div class="card"><h4>Collapse checklist</h4><ul class="small" style="margin:0;padding-left:1.1em"><li>Hyperfan initialisation: generated ΔW variance at init matched to a static LoRA</li><li>Zero head init stalls one factor: use small variance on both</li><li>Router or encoder learning rate above the head's</li><li>Shared base trained first, then frozen or stop-gradient</li></ul></div>
+    <div class="card"><h4>New diagnostic for every arm</h4><p class="small">Effective rank of the Jacobian ∂ΔW/∂x over the data, alongside Var_x[ΔW] / ‖E_x ΔW‖ during training. About 3 with a weak encoder means the reading side is the bottleneck. A rich encoder with a low-rank ΔW means the head or the loss is.</p></div>
+    <div class="card"><h4>Plan change</h4><p class="small"><b>Wave 0, before Wave 1:</b> an anti-collapse pack on the current A·M·B: S2 + S3, then S1. 2–3 runs at 24K (≈ 8 GPU-h). If the collapse comes from the objective, it shows up here and tells us which backbones are worth running. S4 and S5 join the backbone list.</p></div>
+  </div>
 </section>
 
 <footer>
