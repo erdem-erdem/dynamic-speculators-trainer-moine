@@ -40,6 +40,13 @@ Nothing here is scheduled. The user decides what runs next (see `dflash_port/EXP
 
 ## 2. Generator architecture
 
+**Backbone comparison (2026-11-26, planned):** 8 backbone arms (MLP, 3 attention, end-to-end denoiser, 3 convolution) plus 2 cross-apply contrastive runs on the big generator: [dflash_port/backbones/PLAN.md](../../dflash_port/backbones/PLAN.md).
+
+| ID | Idea | Status | Source |
+|---|---|---|---|
+| BB-D1 | Weight-space diffusion: DiT on the 1,280 rank-row tokens, DDPM x₀, DDIM sampling | **postponed: needs a target bank** (how to generate the per-prompt LoRA bank is undecided: big-generator outputs, per-cluster fine-tunes, or per-prompt TTT) | user 2026-11-26, backbones PLAN §3.1 |
+| BB-D2 | Wide VAE (latent ≥ 1,024 per token) + latent DiT (D2NWG recipe) | **postponed: needs a target bank** | same |
+
 Literature review and small-generator designs W1–W10 (Zhyper-diag, Mix-K at static parity, T2L-S, MoEGen one-factor, bilinear prompt-covariance core, Perceiver core, drafter memory tokens, session generator, learned TTT step): [WEIGHTGEN_LIT.md](WEIGHTGEN_LIT.md).
 
 | ID | Idea | Status | Source |

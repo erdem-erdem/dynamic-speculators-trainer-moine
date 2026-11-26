@@ -222,3 +222,8 @@ Again one setting changed per arm (checked mechanically against `m0/*.yaml`).
 | 4 Architecture | (+ D14 cost) decoder width 256/512★/1024, then encoder/condition/residual only if width matters | 2–8 |
 | 5 Scale | M9 pool 4K/8K/16K · 24K store, M10 (2K/4K/6K) · then the best configuration on 100K (M11) | ≈ 5 + 100K |
 | 6 Evals | final eval suite, D6 draft length; P5 serving tok/s (coefficients, rank cost, concurrency) | 0 |
+
+
+## BACKBONES (planned 2026-11-26)
+
+10 NEWMIX 24K runs: backbone arms M, A1, A2, A3, D3, C1, C2, C3 and the big generator with cross-apply contrastive loss λ 0.1 / 0.05. Plan: `dflash_port/backbones/PLAN.md`. Status: not started.
