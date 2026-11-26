@@ -102,3 +102,13 @@
 `nohup scripts/dflash_port/backbones/queue_24k.sh > /workspace/yusuf/runs/backbones/queue.log 2>&1 &`
 Lanes: GPU 0 mlp → contr0p1 → attn_cross → conv1d → denoise; GPU 1 attn_self → contr0p05 → attn_crossonly → conv2d →
 hyperconv. W&B project dyn-spec-dflash-v1 (prefix dflash-), HF private repos `erdem-erdem/dyn-spec-dflash-<name>`.
+
+### Training progress
+- 19:27 / 19:31 UTC: **M and A1 complete** (train, eval, test, OOD all `completed`). Validation τ every 250 updates:
+  M 5.987 → 6.119 (250) → 6.136 (500) → … → 6.234 (4,000); A1 → 6.230 (4,000). (A·M·B reference at 250 / 500: 6.142 /
+  6.162.) Training ≈ 3.5–3.9 h each with two runs sharing the host. HF push (private) started by run_lane.
+- Then GPU 0: contr0p1, GPU 1: contr0p05 (≈ 6 h each).
+- 19:32: analyses (controls, dynamism, knockouts, probe) for M, A1 and the generator references (big generator, A·M·B)
+  started on GPU 0 next to the training (`SHARE=1`, analysis capped at 45 % of GPU memory; log
+  `/workspace/yusuf/runs/backbones/analysis_a.log`). The references are re-analysed with the same tools so every arm
+  has identical analyses.

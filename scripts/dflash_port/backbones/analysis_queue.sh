@@ -11,7 +11,9 @@
 #   dynamism.py (600 rows)                                                                   -> dynamism/dynamism_<arm>.json
 #   knockouts.py (600 rows, per module type: mean / static replacement) -> knockouts/knockouts_<arm>.json
 #   probes.py <probe> for the arm's mechanism                                                -> probes/<probe>_<arm>.json
-# Existing outputs are skipped, so a rerun resumes. Waits for a free GPU (no compute process, < WAIT_MIB MiB).
+# Existing outputs are skipped, so a rerun resumes. Waits for a free GPU (no compute process, < WAIT_MIB MiB), unless
+# SHARE=1: then it runs next to a training on the same GPU, capped at GENDIAG_MEM_FRACTION (default 0.45) of its memory
+# so that this process, never the training, fails if memory runs short.
 set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
@@ -37,6 +39,7 @@ recipe_of() { case "$1" in *.yaml) echo "$1" ;; *) echo "examples/dflash-lora/ba
 key_of() { case "$1" in *.yaml) basename "$1" .yaml ;; *) echo "$1" ;; esac; }
 run_name() { sed -n 's/^name: //p' "$(recipe_of "$1")"; }
 gpu_free() {
+  [ "${SHARE:-0}" = 1 ] && return 0
   local used procs
   used=$(nvidia-smi -i "$gpu" --query-gpu=memory.used --format=csv,noheader,nounits | tr -d ' ')
   procs=$(nvidia-smi -i "$gpu" --query-compute-apps=pid --format=csv,noheader | grep -c . || true)
@@ -47,7 +50,8 @@ step() {  # step OUTFILE CMD...
   if [ -s "$out" ]; then echo "[$(date -u +%T)] skip (exists) $out"; return 0; fi
   until gpu_free; do echo "[$(date -u +%T)] waiting for GPU $gpu"; sleep 300; done
   echo "[$(date -u +%T)] gpu=$gpu: $*"
-  CUDA_VISIBLE_DEVICES="$gpu" "$@" || echo "[$(date -u +%T)] FAILED: $*"
+  GENDIAG_MEM_FRACTION="${GENDIAG_MEM_FRACTION:-$([ "${SHARE:-0}" = 1 ] && echo 0.45)}" \
+    CUDA_VISIBLE_DEVICES="$gpu" "$@" || echo "[$(date -u +%T)] FAILED: $*"
 }
 for item in "${arms[@]}"; do
   recipe=$(recipe_of "$item")
