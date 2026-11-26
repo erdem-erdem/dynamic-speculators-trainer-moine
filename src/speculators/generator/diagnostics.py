@@ -114,7 +114,12 @@ class GeneratorDiagnostics:
         (self.dir / "snapshots").mkdir(parents=True, exist_ok=True)
         self.interval, self.snapshots = interval, set(snapshots)
         self.names = [n for n, _ in generator.named_parameters()]
-        self.groups = {n: group_of(n) for n in self.names}
+        # Token backbones (BACKBONES 2026-11-26) name their own groups:
+        # reader, backbone, unembed, static.
+        self.token = hasattr(generator, "diagnostic_groups")
+        self.groups = (
+            generator.diagnostic_groups() if self.token else {n: group_of(n) for n in self.names}
+        )
         self.params = dict(generator.named_parameters())
         self.init = {n: p.detach().clone() for n, p in self.params.items()}
         self.active = False
@@ -136,6 +141,7 @@ class GeneratorDiagnostics:
                 for g in dict.fromkeys(self.groups.values())
             },
             "head_sharing": generator.head_sharing,
+            "backbone": getattr(generator, "backbone_name", "legacy"),
             "constant_input": generator.constant_input,
             "dtype": str(next(generator.parameters()).dtype),
         }
@@ -184,7 +190,16 @@ class GeneratorDiagnostics:
             if self.active and output.requires_grad:
                 output.register_hook(lambda g: self.zgrads.append(g.detach().float()))
 
-        gen.condition.register_forward_hook(keep_z_grad)
+        if not self.token:
+            gen.condition.register_forward_hook(keep_z_grad)
+            return
+
+        def keep_cond_grad(_module, _inputs, output):  # [examples, layers, d] of one context
+            if self.active and output.requires_grad:
+                output.register_hook(lambda g: self.zgrads.append(g.detach().float().reshape(g.shape[0], -1)))
+
+        if hasattr(gen, "cond_norm"):  # hyperconv reads the raw summary: no token gradient
+            gen.cond_norm.register_forward_hook(keep_cond_grad)
 
     # ------------------------------------------------------------- schedule
     def due(self, update: int) -> bool:
@@ -323,6 +338,54 @@ class GeneratorDiagnostics:
         return stages
 
     @torch.no_grad()
+    def capture_tokens(self, rows):
+        """Token-backbone stages: summary, condition tokens, backbone output, factors."""
+        gen, corpus, device = self.generator, self.runtime.corpus, self.runtime.device
+        was_training = gen.training
+        gen.eval()
+        contexts = [corpus.context([r], "last", device) for r in rows]
+        checked = [gen._check(*c) for c in contexts]
+        stages = {"summary": torch.stack([c[0][0] for c in contexts]).float()}
+        if gen.backbone_name != "hyperconv":
+            stages["cond"] = torch.stack([gen.condition_tokens(*c).reshape(-1) for c in checked]).float()
+        hidden = torch.cat([gen._backbone([c], [r]) for c, r in zip(checked, contexts, strict=True)])
+        stages["hidden"] = hidden.reshape(len(rows), -1).float()
+        stages["factors"] = gen.unembed_states(hidden)
+        if was_training:
+            gen.train()
+        return stages
+
+    def _token_probe(self, rows, labels, scales):
+        from speculators.generator.offline_eval import geometry, gram  # noqa: PLC0415
+
+        st = self.capture_tokens(rows)
+        res = {k: spread_stats(st[k], labels) for k in ("summary", "cond", "hidden") if k in st}
+        facs = {k: (a.float(), b.float()) for k, (a, b) in st["factors"].items()}
+        static = self.generator.prompt_free_factors()
+        n = len(rows)
+        a_all = torch.cat([a.reshape(n, -1) for a, _ in facs.values()], 1)
+        b_all = torch.cat([b.reshape(n, -1) for _, b in facs.values()], 1)
+        res["A"], res["B"] = spread_stats(a_all, labels), spread_stats(b_all, labels)
+        for part, index in (("A", 0), ("B", 1)):  # static path vs generated delta
+            st_sq = sum(float(static[k][index].float().pow(2).sum()) for k in facs)
+            dyn_sq = sum(float((facs[k][index] - static[k][index].float()).pow(2).sum()) / n for k in facs)
+            res[f"delta{part}"] = {
+                "static_norm": st_sq**0.5,
+                "delta_rms": dyn_sq**0.5,
+                "delta_over_static": (dyn_sq / max(st_sq, 1e-300)) ** 0.5,
+            }
+        per_row = [{k: (v[0][i], v[1][i]) for k, v in facs.items()} for i in range(n)]
+        total = sum(gram([f[k] for f in per_row], scales[k]) for k in facs)
+        geo = geometry(total, labels)
+        res["dW"] = {
+            k: _f(v)
+            for k, v in geo.items()
+            if isinstance(v, (int, float)) or torch.is_tensor(v) and v.numel() == 1
+        }
+        res["dW"]["mean_norm"] = _f(total.diagonal().mean().sqrt())
+        return res, facs
+
+    @torch.no_grad()
     def probe_metrics(self):
         from speculators.generator.offline_eval import geometry, gram  # noqa: PLC0415
 
@@ -330,6 +393,9 @@ class GeneratorDiagnostics:
         result, factors_by_split = {}, {}
         for split, rows in self.probe.items():
             labels = self.probe_labels[split]
+            if self.token:
+                result[split], factors_by_split[split] = self._token_probe(rows, labels, scales)
+                continue
             st = self.capture(rows)
             res = {}
             for key in ("summary", "enc_hidden", "encoder", "cond_hidden", "z"):

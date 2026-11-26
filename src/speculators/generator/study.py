@@ -11,6 +11,7 @@ from filelock import FileLock
 
 from speculators.bank.artifacts import digest, file_digest, write_json
 from speculators.bank.progress import report
+from speculators.generator.backbones import build_generator
 from speculators.generator.campaign import job_config
 from speculators.generator.campaign_train import synchronize, train_update
 from speculators.generator.data import atomic_torch_save
@@ -21,7 +22,7 @@ from speculators.generator.engine import (
     set_learning_rate,
 )
 from speculators.generator.local_campaign import load_local_inputs
-from speculators.generator.model import LoRAGenerator, factor_parameters
+from speculators.generator.model import factor_parameters
 from speculators.generator.online_activations import (
     ActivationRAM,
     OnlineActivations,
@@ -400,7 +401,7 @@ def _train_runtime(study, runtime, cfg, job, split, *, resume):  # noqa: C901 --
         runtime.initialize_direct()
         params = [p for p in runtime.drafter.parameters() if p.requires_grad]
     else:
-        generator = LoRAGenerator(
+        generator = build_generator(
             runtime.drafter.fc.weight.shape[1],
             runtime.shapes,
             runtime.bank.lora.rank,

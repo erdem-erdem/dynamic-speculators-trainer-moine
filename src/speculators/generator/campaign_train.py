@@ -73,7 +73,9 @@ class UpdateTimings:
         self.events = {name: [] for name in self.COMPONENTS}
 
     def measure(self, name):
-        return compute_timer(self.runtime, self.events[name])
+        # Extra components (e.g. the contrastive passes) appear only when used,
+        # so the logged keys of earlier configurations are unchanged.
+        return compute_timer(self.runtime, self.events.setdefault(name, []))
 
     def seconds(self):
         return {
@@ -267,6 +269,95 @@ def generator_batch(
     )
 
 
+def contrastive_partners(count, seed):
+    """Partner of each episode: uniform over the other episodes (never itself), seeded."""
+    if count < 2:  # noqa: PLR2004
+        raise ValueError("The contrastive loss needs at least 2 episodes per update")
+    gen = torch.Generator().manual_seed(seed)
+    draws = torch.randint(count - 1, (count,), generator=gen).tolist()
+    return [j + (j >= i) for i, j in enumerate(draws)]
+
+
+class Contrastive:
+    """Cross-apply hinge (BACKBONES PLAN §4): per episode i with partner j = pi(i),
+    on the first `contrastive_microbatches` microbatches of i's rows,
+    gap = L(R_i; theta_j) - L(R_i; theta_i) and
+    term = relu(margin * L(R_i; theta_i).detach() - gap); lambda * term / E is
+    backpropagated into both leaves (theta_i and theta_j), which
+    `backward_factors` routes into the generator as usual. The own and cross
+    forwards use one RNG seed, so they see the same anchors."""
+
+    def __init__(self, cfg, episodes, update):
+        opt = cfg.optimization
+        self.weight, self.margin = opt.contrastive_weight, opt.contrastive_margin
+        self.microbatches = opt.contrastive_microbatches
+        self.seed = cfg.seed + update * 100003
+        self.partners = contrastive_partners(len(episodes), self.seed + 7919)
+        self.domains = [str(item.get("subset", "")).rsplit("-", 1)[0] for item in episodes]
+        self.count = len(episodes)
+        self.batches, self.terms, self.gaps, self.same = [], [], [], []
+
+    @classmethod
+    def create(cls, cfg, episodes, update, *, batched):
+        if cfg.optimization.contrastive_weight <= 0:
+            return None
+        if not batched:
+            raise ValueError(
+                "The contrastive loss (optimization.contrastive_weight > 0) needs a "
+                "generator with generator_batching: true (the serial path is not supported)"
+            )
+        return cls(cfg, episodes, update)
+
+    def keep(self, batch):
+        if len(self.batches) < self.microbatches:
+            self.batches.append(batch)
+
+    def _loss(self, runtime, leaves, seed):
+        total = sum(b["loss_mask"].sum().item() for b in self.batches)
+        value = 0
+        for k, batch in enumerate(self.batches):
+            torch.manual_seed(seed + k)
+            _, loss, _ = runtime.forward(batch, leaves)
+            value = value + loss * (batch["loss_mask"].sum().item() / total)
+        return value
+
+    def episode(self, runtime, i, leaves_batch, timers):
+        j = self.partners[i]
+        own = {n: tuple(v[i] for v in pair) for n, pair in leaves_batch.items()}
+        cross = {n: tuple(v[j] for v in pair) for n, pair in leaves_batch.items()}
+        seed = self.seed + i * 1009 + 524287
+        with timers.measure("contrastive_forward"):
+            l_own = self._loss(runtime, own, seed)
+            l_cross = self._loss(runtime, cross, seed)
+        if not (torch.isfinite(l_own) and torch.isfinite(l_cross)):
+            raise ValueError("Non-finite contrastive loss")
+        gap = l_cross - l_own
+        term = torch.relu(self.margin * l_own.detach() - gap)
+        if term.item() > 0:
+            with timers.measure("contrastive_backward"):
+                (self.weight * term / self.count).backward()
+        self.terms.append(term.item())
+        self.gaps.append(gap.item())
+        self.same.append(self.domains[i] == self.domains[j])
+        self.batches = []
+
+    def metrics(self):
+        mean = lambda xs: sum(xs) / len(xs)  # noqa: E731
+        out = {
+            "train/contrastive_loss": mean(self.terms),
+            "train/contrastive_gap": mean(self.gaps),
+            "train/contrastive_active_frac": mean([t > 0 for t in self.terms]),
+            "train/contrastive_same_share": mean(self.same),
+        }
+        same = [g for g, s in zip(self.gaps, self.same, strict=True) if s]
+        cross = [g for g, s in zip(self.gaps, self.same, strict=True) if not s]
+        if same:
+            out["train/contrastive_gap_same"] = mean(same)
+        if cross:
+            out["train/contrastive_gap_cross"] = mean(cross)
+        return out
+
+
 def train_update(  # noqa: C901 -- shared serial/batched update API
     runtime,
     generator,
@@ -295,6 +386,7 @@ def train_update(  # noqa: C901 -- shared serial/batched update API
     examples = 0
     conditioning_count = 0
     batched = generator is not None and cfg.generator_batching
+    contrastive = Contrastive.create(cfg, episodes, update, batched=batched)
     if batched:
         generated_batch, leaves_batch, data_seconds, conditioning_count = (
             generator_batch(
@@ -366,6 +458,10 @@ def train_update(  # noqa: C901 -- shared serial/batched update API
             with timers.measure("drafter_backward"):
                 (loss * weight / len(episodes)).backward()
             loss_value += loss.detach().item() * weight
+            if contrastive is not None:
+                contrastive.keep(batch)
+        if contrastive is not None:
+            contrastive.episode(runtime, episode, leaves_batch, timers)
         if factors is not None:
             with timers.measure("generator_backward"):
                 backward_factors(factors, leaves)
@@ -410,6 +506,7 @@ def train_update(  # noqa: C901 -- shared serial/batched update API
         "train/generator_forward_calls": generator_calls,
         "train/generator_backward_calls": generator_calls,
         "train/lr": optimizer.param_groups[0]["lr"],
+        **(contrastive.metrics() if contrastive is not None else {}),
         **gradients,
     }
 

@@ -17,11 +17,11 @@ from torch.func import functional_call
 from speculators.bank.artifacts import digest, write_json
 from speculators.bank.config import BankConfig
 from speculators.bank.progress import report, stage_progress
+from speculators.generator.backbones import build_generator
 from speculators.generator.config import ExperimentConfig
 from speculators.generator.data import Corpus, FactorCache, atomic_torch_save, groups
 from speculators.generator.drafters import drafter_family
 from speculators.generator.model import (
-    LoRAGenerator,
     backward_factors,
     detached_factors,
     factor_loss,
@@ -217,7 +217,7 @@ class Runtime:
     def new_generator(self, condition):
         torch.manual_seed(self.cfg.seed)
         width = self.corpus.summaries[condition].shape[-1]
-        generator = LoRAGenerator(
+        generator = build_generator(
             width,
             self.shapes,
             self.bank.lora.rank,
@@ -226,6 +226,10 @@ class Runtime:
             layout=self.family.generator_layout(list(self.shapes)),
             head_sharing=self.family.head_sharing,
         ).to(device=self.device, dtype=getattr(torch, self.cfg.generator_dtype))
+        if hasattr(generator, "parameter_counts"):
+            report(f"Generator backbone={generator.backbone_name}; depth={generator.depth}; "
+                   f"parameters per part={generator.parameter_counts()}; "
+                   f"head_sharing={generator.head_sharing!r} ignored (per-type unembedding)")
         report(
             f"Generator parameters={sum(p.numel() for p in generator.parameters()):,}; "
             f"condition={condition}; dtype={self.cfg.generator_dtype}; "

@@ -45,10 +45,34 @@ class Architecture(Settings):
     # generates A and B per prompt. Omitted from the dump at the default so
     # earlier run identities are unchanged.
     parameterization: Literal["factors", "core"] = "factors"
+    # BACKBONES 2026-11-26 (dflash_port/backbones/PLAN.md): "legacy" is
+    # LoRAGenerator; any other value builds TokenLoRAGenerator
+    # (speculators.generator.backbones) with that backbone over 1 output token
+    # per (layer, module type, rank index). The fields below configure it and
+    # are all omitted from the dump when backbone == "legacy", so earlier run
+    # identities are unchanged. depth None = the arm's default (PLAN §3).
+    backbone: Literal[
+        "legacy", "mlp", "attn_self", "attn_cross", "attn_crossonly",
+        "denoise", "conv1d", "conv2d", "hyperconv",
+    ] = "legacy"
+    width: int = Field(default=1024, ge=1)
+    depth: int | None = Field(default=None, ge=1)
+    heads: int = Field(default=16, ge=1)
+    denoise_steps: int = Field(default=4, ge=1)
+    denoise_sigma: float = Field(default=1.0, ge=0)
+    # Recompute each backbone block in the backward pass (memory for compute).
+    # Changes no number; part of the dump only for new backbones.
+    checkpointing: bool = False
+    # Verifier layers concatenated in the summary (5 x 4096 for Qwen3-8B); the
+    # summary is split into this many condition tokens.
+    condition_layers: int = Field(default=5, ge=1)
 
     @model_serializer(mode="wrap")
     def _omit_default_input_mode(self, handler):
         data = handler(self)
+        if data.get("backbone") == "legacy":
+            for key in BACKBONE_FIELDS:
+                data.pop(key, None)
         if data.get("input_mode") == "prompt":
             data.pop("input_mode")
         if data.get("head_centering") is False:
@@ -62,6 +86,28 @@ class Architecture(Settings):
         if self.parameterization == "core" and self.head_centering:
             raise ValueError("parameterization='core' does not support head_centering")
         return self
+
+    @model_validator(mode="after")
+    def backbone_requirements(self):
+        if self.backbone != "legacy":
+            if self.parameterization != "factors":
+                raise ValueError("New backbones require parameterization='factors'")
+            if self.head_centering:
+                raise ValueError("New backbones do not support head_centering")
+            if self.width % self.heads:
+                raise ValueError("Backbone width must be divisible by heads")
+        return self
+
+
+BACKBONE_FIELDS = (
+    "backbone", "width", "depth", "heads", "denoise_steps", "denoise_sigma", "checkpointing",
+    "condition_layers",
+)
+CONTRASTIVE_DEFAULTS = {
+    "contrastive_weight": 0.0,
+    "contrastive_margin": 0.05,
+    "contrastive_microbatches": 1,
+}
 
 
 class Optimization(Settings):
@@ -78,6 +124,23 @@ class Optimization(Settings):
     checkpoint_interval: int = Field(default=100, ge=1)
     log_interval: int = Field(default=10, ge=1)
     token_budget: int = Field(default=8192, ge=2)
+    # BACKBONES 2026-11-26 (PLAN §4): cross-apply contrastive hinge. Each
+    # episode's rows are also scored with a partner episode's LoRA (partner
+    # drawn uniformly from the other episodes of the update, seeded);
+    # L_contr = mean relu(margin * L_own.detach() - (L_cross - L_own)), added
+    # with this weight. Omitted from the dump at the defaults, so earlier run
+    # identities are unchanged.
+    contrastive_weight: float = Field(default=0.0, ge=0)
+    contrastive_margin: float = Field(default=0.05, ge=0)
+    contrastive_microbatches: int = Field(default=1, ge=1)
+
+    @model_serializer(mode="wrap")
+    def _omit_default_contrastive(self, handler):
+        data = handler(self)
+        for key, default in CONTRASTIVE_DEFAULTS.items():
+            if key in data and data[key] == default:
+                data.pop(key)
+        return data
 
 
 class Context(Settings):

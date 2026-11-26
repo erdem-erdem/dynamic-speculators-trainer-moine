@@ -1,5 +1,6 @@
 """Per-experiment W&B runs with durable IDs and small reproducibility artifacts."""
 
+import os
 import importlib
 import json
 
@@ -174,6 +175,12 @@ class ExperimentTracker:
             self.run.log(values)
 
     def training(self, step, values, final=False):
+        # Observation only (BACKBONES smoke, 2026-11-26): with TRAIN_METRICS_JSONL set,
+        # every update's training metrics are appended locally (no W&B needed).
+        local = os.environ.get("TRAIN_METRICS_JSONL")
+        if local:
+            with open(local, "a") as handle:
+                handle.write(json.dumps({"optimizer_step": step, **values}, default=float) + "\n")
         if step == 1 or step % self.cfg.wandb.log_interval == 0 or final:
             self.log({"optimizer_step": step, **values})
 

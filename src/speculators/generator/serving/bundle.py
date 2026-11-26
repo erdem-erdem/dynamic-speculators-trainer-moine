@@ -59,6 +59,11 @@ def read_bundle(path):
 
 def load_generator(metadata, state, *, validate_only=False):
     # Export checks keys/shapes without allocating a second full generator.
+    if metadata["architecture"].get("backbone", "legacy") != "legacy":
+        raise ValueError(
+            "Serving supports only the legacy LoRAGenerator; token backbones "
+            "(BACKBONES 2026-11-26) are training/offline-evaluation only"
+        )
     with torch.device("meta" if validate_only else "cpu"):
         generator = LoRAGenerator(
             metadata["input_dim"],

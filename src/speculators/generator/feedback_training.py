@@ -13,11 +13,11 @@ from speculators.bank.progress import report, stage_progress
 from speculators.benchmark.config import Model
 from speculators.benchmark.prepare import resolve_model
 from speculators.generator import study as common
+from speculators.generator.backbones import build_generator
 from speculators.generator.config import Architecture
 from speculators.generator.engine import run_identity
 from speculators.generator.feedback_execution import original_execution_settings
 from speculators.generator.local_campaign import load_local_inputs
-from speculators.generator.model import LoRAGenerator
 from speculators.generator.serving.bundle import archive_source, bundle_state
 from speculators.generator.study_config import campaign_settings
 from speculators.generator.study_inputs import membership
@@ -64,7 +64,7 @@ def initialize_generator(runtime, study, metadata, state):
             raise ValueError(
                 f"Parent {role} revision differs from the local training inputs"
             )
-    model = LoRAGenerator(
+    model = build_generator(
         metadata["input_dim"],
         runtime.shapes,
         metadata["rank"],
@@ -231,7 +231,9 @@ def run_training(  # noqa: PLR0917, C901 -- durable saved-response continuation 
         if runtime.device.type == "cuda":
             torch.cuda.set_rng_state_all(saved["cuda_rng"])
     elif study.inherit_parent_optimizer:
-        from speculators.generator.continuation_state import restore_parent_optimizer  # noqa: PLC0415
+        from speculators.generator.continuation_state import (
+            restore_parent_optimizer,  # noqa: PLC0415
+        )
 
         with stage_progress(
             f"Restoring parent Adam/RNG at step {study.parent.optimizer_step}"
@@ -245,7 +247,9 @@ def run_training(  # noqa: PLR0917, C901 -- durable saved-response continuation 
         history = [row for row in previous if row["optimizer_step"] == 0][:1]
         if history:
             report("Reusing matching original-pipeline step-0 validation")
-    from speculators.generator.original_continuation import run_original_loop  # noqa: PLC0415
+    from speculators.generator.original_continuation import (
+        run_original_loop,  # noqa: PLC0415
+    )
 
     write_json(output / "execution.json", execution)
     write_json(provenance / "execution.json", execution)

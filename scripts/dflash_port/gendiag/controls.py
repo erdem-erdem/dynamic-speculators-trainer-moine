@@ -72,12 +72,16 @@ def generate(generator, runtime, rows):
     factors, zs = [], []
     for _, row in rows:
         ctx = runtime.corpus.context([row], "last", runtime.device)
+        if not hasattr(generator, "decoder"):  # token backbones (BACKBONES): no z / decoder
+            out = generator(*ctx)
+            factors.append({k: (a.cpu(), b.cpu()) for k, (a, b) in out.items()})
+            continue
         pooled = generator.pool_examples(generator.encode_examples(*ctx))
         z = generator.condition(pooled)
         zs.append(z.float())
         out = generator.decode_factors(z, None)
         factors.append({k: (a.cpu(), b.cpu()) for k, (a, b) in out.items()})
-    return factors, torch.stack(zs)
+    return factors, (torch.stack(zs) if zs else None)
 
 
 @torch.no_grad()
@@ -141,9 +145,14 @@ def analyse(runtime, job, output, generator, args):
     scale = C.scales(runtime)
     print(f"[controls] {len(rows)} rows ({args.split}); generating factors", flush=True)
     factors, zs = generate(generator, runtime, rows)
-    zbar = zs.mean(0)
-    z_factors, bias_factors = special_factors(generator, zbar)
-    dbar_factors = mean_decoder_factors(generator, runtime, rows)
+    legacy = hasattr(generator, "decoder")
+    if legacy:
+        z_factors, bias_factors = special_factors(generator, zs.mean(0))
+        dbar_factors = mean_decoder_factors(generator, runtime, rows)
+    else:  # BACKBONES: zbar/dbar need the legacy decoder; bias_only = the static path
+        print("[controls] token backbone: zbar and dbar skipped (no legacy decoder)", flush=True)
+        z_factors, dbar_factors = None, None
+        bias_factors = generator.prompt_free_factors()
     zero = {k: (a.detach().clone(), torch.zeros_like(b)) for k, (a, b) in runtime.adapter_state().items()}
     same, cross = donors(rows)
     labels = [C.category(s) for s, _ in rows]
@@ -185,6 +194,8 @@ def analyse(runtime, job, output, generator, args):
                 "own_dense", "mean", "centroid", *[f"coef_{c:g}" for c in COEFS], *[f"pca_{k}" for k in PCA_K]]
     if quick:
         variants = ["own", "swap_same", "swap_cross", "zbar", "bias_only", "own_dense", "mean", "coef_-1", "coef_2"]
+    if not legacy:
+        variants = [v for v in variants if v not in ("zbar", "dbar")]
     records = {name: [] for name in variants}
     for i, (subset, row) in enumerate(rows):
         own = factors[i]
@@ -193,7 +204,9 @@ def analyse(runtime, job, output, generator, args):
             "base": zero,
             "swap_same": factors[same[i]],
             "swap_cross": factors[cross[i]],
-            "zbar": {k: (a[0] if a.ndim == 3 else a, b[0] if b.ndim == 3 else b) for k, (a, b) in z_factors.items()},
+            "zbar": z_factors and {
+                k: (a[0] if a.ndim == 3 else a, b[0] if b.ndim == 3 else b) for k, (a, b) in z_factors.items()
+            },
             "dbar": dbar_factors,
             "bias_only": bias_factors,
         }
