@@ -81,124 +81,141 @@ svg .ed{fill:none;stroke:var(--muted);stroke-width:1.4}svg .ed.d{stroke-dasharra
 
 <div class="wrap">
 <header style="display:flex;flex-direction:column;gap:14px">
-  <div class="eyebrow">Generator architecture · proposal v2 · 2026-11-26</div>
+  <div class="eyebrow">Generator architecture · proposal v3 · 2026-11-26</div>
   <h1>Generator Backbone Lab</h1>
-  <p class="lead">Does a different operation make a better prompt-to-LoRA generator than an MLP? Four arms of the same size (≈ 350–400M), with the same input, the same output (full A and B at r = 64 for the DFlash drafter) and no narrow layers. Only the backbone changes: <b>MLP</b>, <b style="color:var(--pa)">attention</b>, <b style="color:var(--pc)">convolution</b> and <b style="color:var(--pd)">diffusion</b>.</p>
+  <p class="lead">Which operation makes a better prompt-to-LoRA generator than an MLP? One shared skeleton (same input, same output: full A and B at r = 64 for the DFlash drafter, no narrow layers, ≈ 350–400M), an MLP baseline, and nine arms, three per operation: <b style="color:var(--pa)">attention</b>, <b style="color:var(--pd)">diffusion</b> and <b style="color:var(--pc)">convolution</b>.</p>
   <div class="legend"><span><i class="sw in"></i>condition / input</span><span><i class="sw fr"></i>frozen</span><span><i class="sw tr"></i>trained, shared</span><span><i class="sw ge"></i>generated per prompt</span><span><i class="sw lo"></i>training signal</span></div>
 </header>
 
 <nav class="toc">
   <a href="#contract"><b>0</b>Shared skeleton: 5 condition tokens → backbone → 1,280 rank-row tokens</a>
-  <a href="#arms"><b>1</b>Four arms: MLP · attention · convolution · diffusion</a>
+  <a href="#mlp"><b>M</b>MLP baseline, made fair</a>
+  <a href="#attn"><b>A</b>Attention: A1 self-attention · A2 cross-attention decoder · A3 cross-only</a>
+  <a href="#diff"><b>D</b>Diffusion: D1 weight-space DiT · D2 wide VAE + latent DiT · D3 end-to-end denoiser</a>
+  <a href="#conv"><b>C</b>Convolution: C1 1D over tokens · C2 2D grid · C3 DnD hyper-conv</a>
   <a href="#protocol"><b>P</b>Analysis protocol for every arm</a>
-  <a href="#plan"><b>R</b>Run plan, then phase 2 (rank scaling)</a>
+  <a href="#plan"><b>R</b>Run plan, budget and phase 2 (rank scaling)</a>
   <a href="#survey"><b>S</b>Addendum: wide survey, anti-collapse ideas S1–S9</a>
 </nav>
 
 <!-- ===== 0 ===== -->
 <section id="contract">
   <div class="eyebrow">Part 0 · Ground rules (revised)</div>
-  <h2>One skeleton, four operations</h2>
+  <h2>One skeleton, many operations</h2>
   <div class="prose">
-    <p>The question is narrow: <b>at the same size and the same input/output, which operation makes the better generator?</b> The arms differ in exactly one block, the backbone. Everything around it is shared and deliberately wide, so no arm is held back by a narrow layer.</p>
+    <p>The question is narrow: <b>at the same size and the same input/output, which operation makes the better generator?</b> The arms differ only in the backbone. Everything around it is shared and deliberately wide, so no arm is held back by a narrow layer. Sub-variants of each arm are listed but run later.</p>
   </div>
   <div class="dg" data-d="skeleton"></div>
   <div class="grid3">
     <div class="card"><span class="pill p1">Input · no flattening</span><h3>5 condition tokens</h3><p class="small">Each verifier layer's last-token state (4096) is projected to d = 1024 and kept as its own token, plus a log-length scalar. The old path was 20,481 → 512 → 128 → <b>32</b>; that 32-d code is gone.</p></div>
     <div class="card"><span class="pill p2">Output · full factors</span><h3>1,280 rank-row tokens</h3><p class="small">One token per (layer, module, rank): 5 × 4 × 64. A shared linear unembedding per module type turns each d = 1024 state into one row of A plus one column of B (in + out ≤ 8,192 numbers). This writes full, free A and B, the same output as the big generator, at r = 64.</p></div>
-    <div class="card"><span class="pill p3">Budget</span><h3>≈ 350–400M per arm</h3><p class="small">Shared parts ≈ 50M: input projection 21M and unembedding 27M. The backbone gets ≈ 300–350M. Width stays d = 1024 everywhere: no layer narrower than 1024 between input and output.</p></div>
+    <div class="card"><span class="pill p3">Budget</span><h3>≈ 350–400M per arm</h3><p class="small">Shared parts ≈ 50M: input projection 21M and unembedding 27M. The backbone gets ≈ 300–350M. Width stays ≥ 1024 everywhere; the diffusion VAE keeps its latent as wide as the token width.</p></div>
   </div>
   <div class="callout">
     <h4>Why this format</h4>
-    <p class="small">The big generator spent 436M on heads that map one 256-d vector to 8.5M numbers. Here the budget moves into the backbone, and the output becomes a set of tokens that every operation can process naturally. An MLP treats them independently, attention lets them interact, convolution relates neighbours, and diffusion denoises them. That is what makes the comparison about the operation. Same training for all: NEWMIX 24K, 3 epochs, KL to the verifier, static-LoRA-like initialisation (zero unembedding weights plus a bias), learning rate tuned once per arm.</p>
+    <p class="small">The big generator spent 436M on heads that map one 256-d vector to 8.5M numbers. Here the budget moves into the backbone, and the output becomes a set of tokens that every operation can process naturally: an MLP treats them independently, attention lets them interact, convolution relates neighbours, diffusion denoises them. Same training for all: NEWMIX 24K, 3 epochs, KL to the verifier, static-LoRA-like initialisation (zero unembedding weights plus a bias), learning rate tuned once per arm. Reference arms from earlier runs: static r64, A·M·B and the old big generator (448.8M).</p>
   </div>
 </section>
 
-<!-- ===== ARMS ===== -->
-<section id="arms">
-  <div class="eyebrow">Part 1 · The four main arms</div>
-  <h2>What each operation does to the same tokens</h2>
-  <p class="prose small muted">Every arm starts from the same 1,280 output tokens, initialised as token embedding (layer + module + rank) plus the condition. Each one has a single main configuration to run now and 2–3 variants kept in reserve.</p>
-
+<!-- ===== MLP ===== -->
+<section id="mlp">
   <article class="plate">
     <div class="ptitle"><span class="id">M</span><h3>MLP: the baseline, made fair</h3><span class="small muted">tokens processed independently</span></div>
     <p class="oneliner">Each output token is computed from [condition, its own position embedding] by a deep residual MLP. No token sees any other token.</p>
     <div class="dg" data-d="mlp"></div>
-    <div class="cols">
-      <div><h4>Main configuration</h4><ul>
-        <li>Input per token: the 5 condition tokens concatenated (5 × 1024) + position embedding → 2048.</li>
-        <li>36 residual MLP blocks, width 2048 (≈ 300M), shared across tokens.</li>
-        <li>This is T2L-style generation, with no 32-d bottleneck.</li>
-      </ul></div>
-      <div><h4>Hypothesis and reference</h4><ul>
-        <li>It separates "MLP is weak" from "our MLP had a 32-d bottleneck and 436M of heads". The old big generator (448.8M) stays in the table as a second reference.</li>
-        <li>Variants (later): width vs depth (2048 × 36 vs 4096 × 9) · gated (SwiGLU) blocks · condition re-injected in every block.</li>
-      </ul></div>
-    </div>
-    <div class="meta"><span><strong>Params</strong> ≈ 350M</span><span><strong>Cost</strong> low (reuses trainer and heads)</span></div>
+    <p class="small"><b>Configuration:</b> per-token input = 5 condition tokens concatenated (5 × 1024) + position embedding → 2048; 36 residual MLP blocks, width 2048 (≈ 300M), shared across tokens. T2L-style generation with no 32-d bottleneck. <b>Why:</b> it separates "MLP is weak" from "our MLP had a 32-d bottleneck and 436M of heads". <b>Later variants:</b> width vs depth (2048 × 36 vs 4096 × 9) · SwiGLU blocks · condition re-injected in every block.</p>
+  </article>
+</section>
+
+<!-- ===== ATTENTION ===== -->
+<section id="attn" class="band">
+  <div class="eyebrow">Paradigm A · Attention</div>
+  <h2>Attention: does letting tokens talk help?</h2>
+  <p class="prose small muted">Precedents: <a href="https://arxiv.org/abs/2201.04182">HyperTransformer</a>, <a href="https://arxiv.org/abs/2312.08598">MotherNet</a>, <a href="https://arxiv.org/abs/2107.14795">Perceiver IO</a>, <a href="https://arxiv.org/abs/2602.06358">SHINE</a>. All three arms use pre-norm transformer blocks, d = 1,024, 16 heads, about 24 blocks (≈ 300M backbone).</p>
+
+  <article class="plate">
+    <div class="ptitle"><span class="id">A1</span><h3>Self-attention over [condition + weight tokens]</h3><span class="small muted">decoder-style</span></div>
+    <p class="oneliner">The 5 condition tokens are a prefix, and the 1,280 weight tokens follow. One self-attention stack lets everything attend to everything.</p>
+    <div class="dg" data-d="a1"></div>
+    <p class="small"><b>Hypothesis:</b> joint attention lets each rank direction read the condition <i>and</i> coordinate with the other directions and modules. That is the opposite of the MLP, which generates each token independently. <b>Later variants:</b> depth vs width · full vs blockwise attention · learned vs factorised (module, layer, rank) position embeddings.</p>
   </article>
 
   <article class="plate">
-    <div class="ptitle"><span class="id">A</span><h3>Attention: a transformer over the output tokens</h3><span class="small muted">every token can attend to every other</span></div>
-    <p class="oneliner">The 1,280 output tokens and the 5 condition tokens form one sequence, processed by a standard pre-norm transformer.</p>
-    <div class="dg" data-d="attn"></div>
-    <div class="cols">
-      <div><h4>Main configuration</h4><ul>
-        <li>Sequence = 5 condition tokens + 1,280 output tokens (1,285 long).</li>
-        <li>24 blocks, d = 1024, 16 heads, MLP 4d (≈ 300M). Full bidirectional self-attention.</li>
-        <li>Read out only the 1,280 output positions.</li>
-      </ul></div>
-      <div><h4>Hypothesis and reference</h4><ul>
-        <li>Tokens can coordinate: q with k, layer 1 with layer 5, rank i with rank j. Every output token reads the condition through attention, which gives the reader a per-token gradient path (the "reading starvation" finding).</li>
-        <li>Precedents: HyperTransformer, MotherNet, SHINE, NFT.</li>
-        <li>Variants (later): cross-attention to the condition instead of a prefix · axial attention over (layer·module) and rank axes · depth 12 vs 24.</li>
-      </ul></div>
-    </div>
-    <div class="meta"><span><strong>Params</strong> ≈ 350M</span><span><strong>Compute</strong> 1,285² attention per prompt; fine on H100</span><span><strong>Cost</strong> medium</span></div>
+    <div class="ptitle"><span class="id">A2</span><h3>Cross-attention decoder</h3><span class="small muted">encoder–decoder</span></div>
+    <p class="oneliner">Weight tokens self-attend among themselves and cross-attend to the condition tokens, which are kept separate.</p>
+    <div class="dg" data-d="a2"></div>
+    <p class="small"><b>Hypothesis:</b> a dedicated read path (cross-attention) gives the reading side a stronger gradient than mixing the condition into one stack. It targets the measured "reading starvation". <b>Later variants:</b> condition = 5 last-token layers vs per-token prompt states · cross-attention in every block vs every other block · a small condition encoder before it.</p>
   </article>
 
   <article class="plate">
-    <div class="ptitle"><span class="id">C</span><h3>Convolution: a residual conv net over the token grid</h3><span class="small muted">neighbours share local structure</span></div>
-    <p class="oneliner">Arrange the output tokens as a grid of 20 rows (layer × module) by 64 columns (rank), and process it with a ResNet of 2D convolutions conditioned by FiLM.</p>
-    <div class="dg" data-d="conv"></div>
-    <div class="cols">
-      <div><h4>Main configuration</h4><ul>
-        <li>Grid [20 × 64] with 1024 channels; initial state = position embedding + projected condition.</li>
-        <li>Residual blocks of two 3×3 convs (DnD-style mixing over both axes). FiLM (scale, shift) from the condition in every block. About 24 blocks ≈ 300M including FiLM.</li>
-        <li>No down- or upsampling, so full resolution is kept (no bottleneck).</li>
-      </ul></div>
-      <div><h4>Hypothesis and reference</h4><ul>
-        <li>Locality and weight sharing as a prior: neighbouring modules, layers and rank directions get related weights. If LoRA weights have that structure, conv should learn faster from 24K rows.</li>
-        <li>Precedents: DnD's hyper-convolutional decoder, conv denoisers in p-diff and RPG, CondConv.</li>
-        <li>Variants (later): 1D conv along the rank axis only · kernel 3 vs 7 (or dilated) · condition by FiLM vs concatenated channels.</li>
-      </ul></div>
-    </div>
-    <div class="meta"><span><strong>Params</strong> ≈ 350M</span><span><strong>Cost</strong> low–medium</span></div>
+    <div class="ptitle"><span class="id">A3</span><h3>Cross-attention only (no token–token attention)</h3><span class="small muted">Perceiver-IO decoder</span></div>
+    <p class="oneliner">Each weight token only cross-attends to the condition, then passes through an MLP. Tokens never see each other.</p>
+    <div class="dg" data-d="a3"></div>
+    <p class="small"><b>Hypothesis:</b> this isolates the value of <i>selective reading</i> from the value of <i>token coordination</i>. A3 vs M shows what attention-based reading adds; A2 vs A3 shows what token-to-token attention adds. <b>Later variants:</b> number of read layers · heads · reading 1 vs 5 verifier layers.</p>
+  </article>
+</section>
+
+<!-- ===== DIFFUSION ===== -->
+<section id="diff" class="band d">
+  <div class="eyebrow">Paradigm D · Diffusion</div>
+  <h2>Diffusion: does generating by denoising help?</h2>
+  <p class="prose small muted">Precedents: <a href="https://arxiv.org/abs/2402.13144">p-diff</a>, <a href="https://arxiv.org/abs/2402.18153">D2NWG</a> (VAE + latent diffusion, ICLR 2025), <a href="https://arxiv.org/abs/2209.12892">G.pt</a>, <a href="https://arxiv.org/abs/2212.09748">DiT</a>. All three use the same DiT denoiser (the attention backbone, d = 1,024, ≈ 24 blocks, plus adaLN timestep conditioning; prompt as prefix tokens) over the 1,280 rank-row tokens.</p>
+  <div class="callout warn">
+    <h4>Targets, kept simple</h4>
+    <p class="small">D1 and D2 learn from a <b>target bank</b>: the trained big generator's LoRA for every training prompt. That is one inference pass over the data, with no new training, a teacher that already beats static, and already exists at 24K and 102K. D3 needs no targets: it is trained end to end with the usual KL. No flow matching, no distillation stage, no guidance tricks.</p>
+  </div>
+
+  <article class="plate">
+    <div class="ptitle"><span class="id">D1</span><h3>Weight-space diffusion (no autoencoder)</h3><span class="small muted">p-diff / DiT directly on weights</span></div>
+    <p class="oneliner">Add noise to the target weight tokens and train a DiT to denoise them, conditioned on the prompt. Sample with DDIM.</p>
+    <div class="dg" data-d="d1"></div>
+    <p class="small"><b>Hypothesis:</b> a denoising objective learns the full distribution of adapters, where regression averages them. If prompts have several good adapters, this keeps more than 2–3 directions. <b>Later variants:</b> DDIM steps (10 / 50) · ε- vs x₀-prediction · noise schedule.</p>
   </article>
 
   <article class="plate">
-    <div class="ptitle"><span class="id">D</span><h3>Diffusion: a conditional denoiser over the same tokens</h3><span class="small muted">generation as iterative denoising</span></div>
-    <p class="oneliner">The generator becomes a denoiser. It starts from noise in the space of the 1,280 rank-row tokens and denoises them in T steps, conditioned on the prompt.</p>
-    <div class="dg" data-d="diff"></div>
-    <div class="cols">
-      <div><h4>Main configuration</h4><ul>
-        <li>Denoiser = the attention backbone above (a DiT): same 24 × 1024 transformer, plus timestep conditioning (adaLN), over noisy row tokens embedded to d = 1024.</li>
-        <li>Standard DDPM objective with x₀-prediction, 1,000 training steps, 50 DDIM sampling steps.</li>
-        <li><b>Targets:</b> diffusion needs example weights. The simplest source, available today, is the trained big generator's LoRA for each of the 24K prompts.</li>
-      </ul></div>
-      <div><h4>Hypothesis and reference</h4><ul>
-        <li>Iterative generation can represent a multi-modal set of good adapters, where one-shot regression averages them. That averaging is one candidate cause of the 2–3-direction collapse.</li>
-        <li>Precedents: p-diff, D2NWG, G.pt, RPG / ORAL, Cond P-Diff.</li>
-        <li><b>Honest limit:</b> trained on big-generator targets, it can at best imitate them. The τ test asks whether denoising reproduces them better than one-shot regression does. If it does, switch to richer targets (variant 2).</li>
-        <li>Variants (later): with a VAE kept wide (latent 1024 per token, ≤ 8× compression) vs none · targets from per-cluster fine-tuned LoRAs · denoiser = the MLP or conv backbone instead of the transformer (operation × diffusion).</li>
-      </ul></div>
-    </div>
-    <div class="meta"><span><strong>Params</strong> ≈ 360M</span><span><strong>Needs</strong> dump big-generator LoRAs (≈ 1 h)</span><span><strong>Cost</strong> medium</span></div>
+    <div class="ptitle"><span class="id">D2</span><h3>Latent diffusion with a wide autoencoder</h3><span class="small muted">D2NWG recipe, no compression bottleneck</span></div>
+    <p class="oneliner">A token-wise VAE maps each weight token (8,192 / 5,120 numbers) to a latent of width 1,024–2,048. Diffusion runs on the latents, and the decoder maps samples back to weights.</p>
+    <div class="dg" data-d="d2"></div>
+    <p class="small"><b>Hypothesis:</b> a learned, normalised latent space is easier to denoise than raw weights, whose scales vary across modules. D2 vs D1 is the "does the VAE help" question. The latent is deliberately as wide as the token width, so the VAE is a learned coordinate system, not a bottleneck. <b>Later variants:</b> latent width 1,024 / 2,048 · KL weight · VAE frozen vs fine-tuned with KL.</p>
   </article>
 
+  <article class="plate">
+    <div class="ptitle"><span class="id">D3</span><h3>Denoising generator trained end to end</h3><span class="small muted">no target bank</span></div>
+    <p class="oneliner">Start the weight tokens from noise and apply the same DiT block stack for K = 4 steps, each with a step embedding. Train only with the drafter's KL on the final weights.</p>
+    <div class="dg" data-d="d3"></div>
+    <p class="small"><b>Hypothesis:</b> this tests the <i>iterative-refinement operation</i> on our real objective, with no teacher. If D3 beats the same network run once (K = 1, effectively A1), iterative refinement itself helps. It is the cheapest diffusion arm to run. <b>Later variants:</b> K = 2 / 4 / 8 · noise vs zero start · weights shared vs not across steps.</p>
+  </article>
+</section>
+
+<!-- ===== CONV ===== -->
+<section id="conv" class="band c">
+  <div class="eyebrow">Paradigm C · Convolution</div>
+  <h2>Convolution: does a locality prior help?</h2>
+  <p class="prose small muted">Precedents: <a href="https://arxiv.org/abs/2506.16406">DnD</a> (hyper-convolutional decoder), the 1D-conv autoencoders of p-diff and RPG, <a href="https://arxiv.org/abs/1904.04971">CondConv</a>, ConvNeXt blocks, <a href="https://arxiv.org/abs/1709.07871">FiLM</a>. All three use ConvNeXt-style blocks (width 1,024, full resolution, no down- or upsampling) at about 300M, with the condition injected by adaLN/FiLM or as input channels.</p>
+
+  <article class="plate">
+    <div class="ptitle"><span class="id">C1</span><h3>1D convolution over the weight-token sequence</h3><span class="small muted">the conv twin of A1</span></div>
+    <p class="oneliner">The same 1,280 tokens, ordered layer → module → rank, processed by 1D ConvNeXt blocks. The condition enters through FiLM in every block.</p>
+    <div class="dg" data-d="c1"></div>
+    <p class="small"><b>Hypothesis:</b> neighbouring rank directions and modules benefit from shared local structure, and convolution captures this more cheaply than attention. C1 vs A1 is the cleanest attention-vs-convolution comparison. <b>Later variants:</b> kernel 3 / 7 / 15 · dilation · token ordering (rank-major vs module-major).</p>
+  </article>
+
+  <article class="plate">
+    <div class="ptitle"><span class="id">C2</span><h3>2D convolution over the (rank × module) grid</h3><span class="small muted">weights as a 2D map</span></div>
+    <p class="oneliner">Arrange the tokens as a 64 × 20 grid (rank × module-layer) and process them with 2D ConvNeXt blocks, so a kernel sees neighbouring ranks <i>and</i> neighbouring modules or layers.</p>
+    <div class="dg" data-d="c2"></div>
+    <p class="small"><b>Hypothesis:</b> structure lives on two axes (within a module across ranks, and across modules and layers). A 2D kernel shares both, where a 1D sequence breaks one of them. <b>Later variants:</b> grid layout (rank × 20 vs rank × layer × type as 3D) · kernel 3 vs 5 · stride/pyramid vs flat.</p>
+  </article>
+
+  <article class="plate">
+    <div class="ptitle"><span class="id">C3</span><h3>Hyper-convolutional decoder (DnD)</h3><span class="small muted">convolution from condition to weights</span></div>
+    <p class="oneliner">Stack the condition as a 2D map [5 verifier layers × 4,096] and let DnD's ConvW / ConvH / ConvL blocks reshape it, step by step, into the [1,280 × d] token tensor that the heads decode.</p>
+    <div class="dg" data-d="c3"></div>
+    <p class="small"><b>Hypothesis:</b> convolving the condition's own structure (layer axis × hidden axis), instead of flattening it, preserves information the MLP's first dense layer may discard. This is the DnD architecture with our KL loss in place of its MSE. <b>Later variants:</b> condition rows = 1 prompt vs a set of 16 prompts (DnD proper) · block count · channel schedule.</p>
+  </article>
   <div class="callout warn">
     <h4>Removed after review</h4>
-    <p class="small">Distilled flow matching with unrolled KL fine-tuning (old D2), residual diffusion with guidance (old D3) and the weight-as-image deconvolution decoder (old C2) went too far from the question and added moving parts. The Perceiver reader, the LoRA-bank attention, and narrow VAEs (64-d latents) are parked. Each would also add a narrow layer that could hide what the operation itself can do.</p>
+    <p class="small">Distilled flow matching with unrolled KL fine-tuning, residual diffusion with guidance and the weight-as-image deconvolution decoder went too far from the question and added moving parts. The Perceiver reader, the LoRA-bank attention, and narrow VAEs (64-d latents) are parked. Each would also add a narrow layer that could hide what the operation itself can do.</p>
   </div>
 </section>
 
@@ -214,7 +231,7 @@ svg .ed{fill:none;stroke:var(--muted);stroke-width:1.4}svg .ed.d{stroke-dasharra
       <tr><td>Dynamism</td><td>ρ per projection, effective rank of ΔW across prompts, between/within-domain variance (η²)</td><td>More than 2–3 directions?</td></tr>
       <tr><td>Components</td><td>Per module and layer: ΔW norm, variance across prompts, ablate-one-module Δτ</td><td>Where does the dynamism live (q/k/v/o, which layer)?</td></tr>
       <tr><td>Loss attribution</td><td>Static / writing / reading share of loss reduction; encoder-vs-head update ratio</td><td>Is reading starvation fixed?</td></tr>
-      <tr><td>Mechanism-specific</td><td>Attention maps between output tokens and condition tokens (A); FiLM γ/β spread across prompts and kernel spectra (C); sample diversity across seeds for the same prompt and τ vs sampling steps (D); per-token output variance (M)</td><td>How does it do it?</td></tr>
+      <tr><td>Mechanism-specific</td><td>Attention maps between output and condition tokens (A); sample diversity across seeds and τ vs sampling steps, VAE reconstruction error (D); FiLM γ/β spread and kernel spectra (C); per-token output variance (M)</td><td>How does it do it?</td></tr>
       <tr><td>Cost</td><td>Parameters, train time, generation ms per prompt</td><td>Is it worth it at serving?</td></tr>
     </tbody>
   </table></div>
@@ -223,21 +240,30 @@ svg .ed{fill:none;stroke:var(--muted);stroke-width:1.4}svg .ed.d{stroke-dasharra
 <!-- ===== PLAN ===== -->
 <section id="plan">
   <div class="eyebrow">Part R · Run plan</div>
-  <h2>Order and budget</h2>
+  <h2>Order, budget and phase 2</h2>
   <div class="tbl"><table>
-    <thead><tr><th>Arm</th><th>Operation</th><th>Main configuration</th><th>Params</th><th>Variants kept for later</th><th>Extra needs</th></tr></thead>
+    <thead><tr><th>Arm</th><th>Operation</th><th>Compared with</th><th>Question</th><th>Needs</th><th>Later variants (2–3)</th></tr></thead>
     <tbody>
-      <tr><td>M</td><td>MLP</td><td>36 × 2048 residual MLP, tokens independent</td><td>≈ 350M</td><td>width vs depth · SwiGLU · condition in every block</td><td>—</td></tr>
-      <tr><td>A</td><td>attention</td><td>24 × 1024 transformer, condition as prefix</td><td>≈ 350M</td><td>cross-attention · axial · depth 12</td><td>—</td></tr>
-      <tr><td>C</td><td>convolution</td><td>24 residual 3×3 conv blocks on the [20 × 64] grid, FiLM</td><td>≈ 350M</td><td>1D rank-axis · kernel 7 / dilated · concat conditioning</td><td>—</td></tr>
-      <tr><td>D</td><td>diffusion</td><td>DiT denoiser (= arm A + timestep), DDPM x₀, 50 steps</td><td>≈ 360M</td><td>wide VAE vs none · cluster-LoRA targets · MLP/conv denoiser</td><td>big-generator LoRA dump</td></tr>
-      <tr><td>ref</td><td>—</td><td>static r64 · A·M·B · old big generator (448.8M)</td><td>8.5M / 23.6M / 449M</td><td>existing runs</td><td>—</td></tr>
+      <tr><td>M</td><td>MLP per token (36 × 2048)</td><td>big generator</td><td>baseline in the new format</td><td>—</td><td>width · depth</td></tr>
+      <tr><td>A1</td><td>self-attention, condition as prefix</td><td>M</td><td>does joint attention help?</td><td>—</td><td>depth/width · blockwise attn · position emb</td></tr>
+      <tr><td>A2</td><td>self- + cross-attention</td><td>A1</td><td>does a separate read path help?</td><td>—</td><td>condition source · cross every block · condition encoder</td></tr>
+      <tr><td>A3</td><td>cross-attention only</td><td>A2, M</td><td>reading vs coordination</td><td>—</td><td>read layers · heads · 1 vs 5 layers</td></tr>
+      <tr><td>D1</td><td>DiT diffusion on weights</td><td>A1 (same net, regression)</td><td>does denoising help?</td><td>target bank</td><td>steps · ε vs x₀ · schedule</td></tr>
+      <tr><td>D2</td><td>wide VAE + latent DiT</td><td>D1</td><td>does a VAE help?</td><td>target bank</td><td>latent width · KL weight · VAE frozen/tuned</td></tr>
+      <tr><td>D3</td><td>K-step denoiser, end-to-end KL</td><td>A1 (K = 1)</td><td>does iterative refinement help?</td><td>—</td><td>K · start · weight sharing</td></tr>
+      <tr><td>C1</td><td>1D conv over tokens</td><td>A1</td><td>attention vs convolution</td><td>—</td><td>kernel · dilation · ordering</td></tr>
+      <tr><td>C2</td><td>2D conv over rank × module</td><td>C1</td><td>is structure 2D?</td><td>—</td><td>layout · kernel · pyramid</td></tr>
+      <tr><td>C3</td><td>DnD hyper-conv from condition</td><td>M</td><td>conv on the input structure</td><td>—</td><td>prompt set · blocks · channels</td></tr>
     </tbody>
   </table></div>
   <div class="grid3">
-    <div class="card"><span class="pill p1">Step 1</span><h3>M, A, C at 24K</h3><p class="small">Same data, epochs and evaluation. A larger generator trains slower than the old one, so expect ≈ 3–5 GPU-h each. These three need no new data.</p></div>
-    <div class="card"><span class="pill p2">Step 2</span><h3>D at 24K</h3><p class="small">Dump the big generator's LoRAs for the 24K prompts, train the DiT denoiser, then evaluate sampled LoRAs with the same τ pipeline.</p></div>
-    <div class="card"><span class="pill p3">Step 3</span><h3>Best two at 102K, then phase 2</h3><p class="small">Then run the 2–3 variants of the winning operation. Phase 2 sweeps rank r ∈ {32, 64, 128, 256} for static LoRA, A·M·B and the winner.</p></div>
+    <div class="card"><span class="pill p1">Wave 1 · 24K</span><h3>M, A1–A3, C1–C3, D3</h3><p class="small">8 arms with no new data. At ≈ 400M each, expect ≈ 3–5 GPU-h each at 24K, 3 epochs: ≈ 25–40 GPU-h in total.</p></div>
+    <div class="card"><span class="pill p2">Wave 2 · 24K</span><h3>D1, D2</h3><p class="small">Dump the big generator's LoRAs for the 24K prompts (≈ 1 h), train both diffusion arms on them, then evaluate the sampled LoRAs with the usual τ pipeline.</p></div>
+    <div class="card"><span class="pill p3">Then</span><h3>Winners → 102K, then variants</h3><p class="small">The best arm per paradigm goes to 102K with the full analysis protocol. Its 2–3 variants are run after that. Rank scaling (phase 2) comes last.</p></div>
+  </div>
+  <div class="callout">
+    <h4>Phase 2: rank scaling</h4>
+    <p class="small">Sweep r ∈ {32, 64, 128, 256} for static LoRA, A·M·B and the winner from each paradigm. With the token format, rank changes only the number of tokens (20 × r), not the head size, so every backbone scales without a larger head.</p>
   </div>
 </section>
 
@@ -245,7 +271,7 @@ svg .ed{fill:none;stroke:var(--muted);stroke-width:1.4}svg .ed.d{stroke-dasharra
 <section id="survey">
   <div class="eyebrow">Addendum · Wide survey of weight generators (2026-11-26)</div>
   <h2>What else has been tried, and where it fits</h2>
-  <p class="prose">A research agent surveyed about 36 works across LLMs, vision, implicit neural representations, RL, editing, meta-learning and weight-space learning. As architectures, it found little that beats the nine ideas above. Its strongest findings target the actual failure, the generator collapsing to the domain average. <span class="muted small">Note: only some arXiv IDs were checked by search (MIP, NFT, UNF, Graph Metanetworks, TC-LoRA, LoRA.rar). The rest are from the agent's memory; check them before citing.</span></p>
+  <p class="prose">A research agent surveyed about 36 works across LLMs, vision, implicit neural representations, RL, editing, meta-learning and weight-space learning. As architectures, it found little that beats the arms above. Its strongest findings target the actual failure, the generator collapsing to the domain average. <span class="muted small">Note: only some arXiv IDs were checked by search (MIP, NFT, UNF, Graph Metanetworks, TC-LoRA, LoRA.rar). The rest are from the agent's memory; check them before citing.</span></p>
   <div class="callout warn">
     <h4>Same failure, seen before: dynamic convolution</h4>
     <p class="small">CondConv and dynamic convolution generate an input-dependent softmax mixture of K kernels. The follow-up DCD (dynamic channel fusion) reports that this attention over kernels <b>collapses to near-static output</b>. Their fixes were a dense dynamic low-rank core W₀ + P·Φ(x)·Qᵀ (essentially our A·M·B) and <b>temperature annealing</b> of the softmax (τ ≈ 30 → 1). Our A·M·B still routes by domain, so the core alone is not enough. Temperature annealing applies directly to A3 and to mixtures.</p>
@@ -253,21 +279,21 @@ svg .ed{fill:none;stroke:var(--muted);stroke-width:1.4}svg .ed.d{stroke-dasharra
   <div class="tbl"><table>
     <thead><tr><th>#</th><th>Idea</th><th>Source</th><th>Where it fits</th><th>Why it might beat what we have</th><th>Cost</th></tr></thead>
     <tbody>
-      <tr><td>S1</td><td><b>Cross-apply contrastive loss</b>: within a batch, prompt i's own LoRA must give lower drafter loss on prompt i than prompt j's LoRA (InfoNCE over the batch)</td><td>ProbeGen (function-space comparison of networks), our swap-margin idea</td><td>Objective, any arm; add before Wave 1</td><td>Directly penalises ignoring the prompt. A stronger form of the planned swap-margin loss.</td><td>medium (≈ 2× forwards)</td></tr>
+      <tr><td>S1</td><td><b>Cross-apply contrastive loss</b>: within a batch, prompt i's own LoRA must give lower drafter loss on prompt i than prompt j's LoRA (InfoNCE over the batch)</td><td>ProbeGen (function-space comparison of networks), our swap-margin idea</td><td>Objective, any arm</td><td>Directly penalises ignoring the prompt. A stronger form of the planned swap-margin loss.</td><td>medium (≈ 2× forwards)</td></tr>
       <tr><td>S2</td><td><b>Magnitude-invariant parametrisation</b>: unit-norm (cos/sin) generator input; output = learned base + residual</td><td><a href="https://arxiv.org/abs/2304.07645">MIP 2304.07645</a></td><td>Trunk tweak, every arm</td><td>Output scale otherwise tracks input scale and stalls training. Faster, more stable hypernetwork training in all their ablations.</td><td>low (&lt; 1 day)</td></tr>
       <tr><td>S3</td><td><b>Variance floor on generated cores</b>: VICReg-style variance and covariance terms across the batch</td><td>VICReg (self-supervised learning)</td><td>Regulariser, every arm</td><td>Stops ΔW from shrinking to 2–3 directions. Measurable directly by the effective-rank diagnostic.</td><td>low</td></tr>
-      <tr><td>S4</td><td><b>Canonical (gauge-fixed) output</b>: generate singular values s(x) and small rotations exp(skew(x)) in the static LoRA's SVD frame</td><td>DWSNets / NFN symmetry work; LoRAGen (ICLR'26 submission)</td><td>Output format; extends C-diag / W2</td><td>Many (A, B) pairs give the same ΔW (A→GA, B→BG⁻¹). Regressing across them pulls the output toward their average. A canonical form removes that freedom.</td><td>low</td></tr>
-      <tr><td>S5</td><td><b>Closed-form least-squares readout</b>: the generator emits keys K and values V from prompt tokens; ΔW = argmin ‖ΔW·K − V‖² + λ‖ΔW‖² per prompt</td><td>MALMEN / MEMIT editors</td><td>New backbone family (next to A1–C3)</td><td>The encoder gets a direct gradient path, and ΔW is not capped by an MLP head's few directions.</td><td>medium</td></tr>
-      <tr><td>S6</td><td><b>Per-draft-block core</b>: M(x, h_block) conditioned on the drafter's own hidden state, refreshed each 16-token block</td><td><a href="https://arxiv.org/abs/2510.09561">TC-LoRA</a>, DCD</td><td>Strengthens A3-c and G6</td><td>Variation across prompts may be low-rank by nature; variation across tokens is not.</td><td>medium</td></tr>
-      <tr><td>S7</td><td><b>Discrete shard codebook, fine-grained routing</b>: per module or per head, Gumbel straight-through, plus a balance or entropy loss</td><td>MoS (mixture of shards), Polytropon / MHR, SMEAR</td><td>Variant of A3 and mixtures</td><td>Hard choices cannot blur into a soft average. MHR found that finer routing granularity is needed to beat mean routing.</td><td>low–medium</td></tr>
-      <tr><td>S8</td><td><b>Learned optimiser on the prompt gradient</b>: a small network turns the drafter's gradient on the prompt tokens into the update</td><td>VeLO, <a href="https://arxiv.org/abs/2402.05232">UNF</a>, TTT layers</td><td>Precedents for W10</td><td>The gradient is a rich, prompt-specific signal that an MLP cannot shortcut.</td><td>medium–high</td></tr>
-      <tr><td>S9</td><td><b>Equivariant generator over rank-rows</b>, plus a LoRA autoencoder pretrained contrastively on fitted cluster LoRAs</td><td><a href="https://arxiv.org/abs/2305.13546">NFT</a>, Hyper-Representations, SANE</td><td>Alternative to D1's VAE</td><td>The rank axis is permutation-symmetric; equivariant attention respects it. Pretraining gives a target space with real diversity.</td><td>high (needs a LoRA bank)</td></tr>
+      <tr><td>S4</td><td><b>Canonical (gauge-fixed) output</b>: generate singular values s(x) and small rotations exp(skew(x)) in the static LoRA's SVD frame</td><td>DWSNets / NFN symmetry work; LoRAGen (ICLR'26 submission)</td><td>Output format, any arm</td><td>Many (A, B) pairs give the same ΔW (A→GA, B→BG⁻¹). Regressing across them pulls the output toward their average. A canonical form removes that freedom.</td><td>low</td></tr>
+      <tr><td>S5</td><td><b>Closed-form least-squares readout</b>: the generator emits keys K and values V from prompt tokens; ΔW = argmin ‖ΔW·K − V‖² + λ‖ΔW‖² per prompt</td><td>MALMEN / MEMIT editors</td><td>Possible extra backbone</td><td>The encoder gets a direct gradient path, and ΔW is not capped by an MLP head's few directions.</td><td>medium</td></tr>
+      <tr><td>S6</td><td><b>Per-draft-block core</b>: M(x, h_block) conditioned on the drafter's own hidden state, refreshed each 16-token block</td><td><a href="https://arxiv.org/abs/2510.09561">TC-LoRA</a>, DCD</td><td>Strengthens G6 (block-level routing)</td><td>Variation across prompts may be low-rank by nature; variation across tokens is not.</td><td>medium</td></tr>
+      <tr><td>S7</td><td><b>Discrete shard codebook, fine-grained routing</b>: per module or per head, Gumbel straight-through, plus a balance or entropy loss</td><td>MoS (mixture of shards), Polytropon / MHR, SMEAR</td><td>Variant of mixture routing</td><td>Hard choices cannot blur into a soft average. MHR found that finer routing granularity is needed to beat mean routing.</td><td>low–medium</td></tr>
+      <tr><td>S8</td><td><b>Learned optimiser on the prompt gradient</b>: a small network turns the drafter's gradient on the prompt tokens into the update</td><td>VeLO, <a href="https://arxiv.org/abs/2402.05232">UNF</a>, TTT layers</td><td>Precedents for a learned-TTT generator</td><td>The gradient is a rich, prompt-specific signal that an MLP cannot shortcut.</td><td>medium–high</td></tr>
+      <tr><td>S9</td><td><b>Equivariant generator over rank-rows</b>, plus a LoRA autoencoder pretrained contrastively on fitted cluster LoRAs</td><td><a href="https://arxiv.org/abs/2305.13546">NFT</a>, Hyper-Representations, SANE</td><td>Alternative to D2's VAE</td><td>The rank axis is permutation-symmetric; equivariant attention respects it. Pretraining gives a target space with real diversity.</td><td>high (needs a LoRA bank)</td></tr>
     </tbody>
   </table></div>
   <div class="grid3">
     <div class="card"><h4>Collapse checklist</h4><ul class="small" style="margin:0;padding-left:1.1em"><li>Hyperfan initialisation: generated ΔW variance at init matched to a static LoRA</li><li>Zero head init stalls one factor: use small variance on both</li><li>Router or encoder learning rate above the head's</li><li>Shared base trained first, then frozen or stop-gradient</li></ul></div>
     <div class="card"><h4>New diagnostic for every arm</h4><p class="small">Effective rank of the Jacobian ∂ΔW/∂x over the data, alongside Var_x[ΔW] / ‖E_x ΔW‖ during training. About 3 with a weak encoder means the reading side is the bottleneck. A rich encoder with a low-rank ΔW means the head or the loss is.</p></div>
-    <div class="card"><h4>Plan change</h4><p class="small"><b>Wave 0, before Wave 1:</b> an anti-collapse pack on the current A·M·B: S2 + S3, then S1. 2–3 runs at 24K (≈ 8 GPU-h). If the collapse comes from the objective, it shows up here and tells us which backbones are worth running. S4 and S5 join the backbone list.</p></div>
+    <div class="card"><h4>Plan change</h4><p class="small">Optional, parallel to the backbone runs: an anti-collapse pack on the current A·M·B (S2 + S3, then S1), 2–3 runs at 24K (≈ 8 GPU-h). It separates collapse caused by the objective from collapse caused by the operation.</p></div>
   </div>
 </section>
 
@@ -316,106 +342,78 @@ svg .ed{fill:none;stroke:var(--muted);stroke-width:1.4}svg .ed.d{stroke-dasharra
       ["u",440,60,140,64,"tr","Unembed","row of A, col of B"],
       ["o",610,60,140,64,"ge","1,280 rank rows","no token interaction"]],
       e:[["c","m"],["p","m"],["m","u"],["u","o"]]},
-    attn:{w:760,h:180,n:[
-      ["c",10,30,140,60,"in","5 condition tokens","prefix"],
-      ["p",10,110,140,50,"tr","1,280 output tokens","position emb"],
-      ["t",190,60,220,64,"tr","Transformer × 24","d 1024, full self-attn"],
-      ["u",440,60,140,64,"tr","Unembed","output positions"],
-      ["o",610,60,140,64,"ge","1,280 rank rows","tokens coordinate"]],
-      e:[["c","t"],["p","t"],["t","u"],["u","o"]]},
-    conv:{w:760,h:180,n:[
-      ["g",10,60,150,64,"tr","Grid [20 × 64]","1024 channels"],
-      ["c",190,130,180,44,"in","Condition → FiLM","every block"],
-      ["r",190,40,180,64,"tr","Res. 3×3 conv × 24","full resolution"],
-      ["u",400,40,160,64,"tr","Unembed per cell",""],
-      ["o",590,40,160,64,"ge","1,280 rank rows","local structure"]],
-      e:[["g","r"],["c","r","tb"],["r","u"],["u","o"]]},
-    diff:{w:760,h:230,n:[
-      ["t",10,24,150,56,"fr","Target LoRAs","big generator, per prompt"],
-      ["x",180,24,130,56,"in","Noisy rows x_t","+ timestep t"],
-      ["dn",340,24,180,56,"tr","DiT denoiser × 24","adaLN(t), prompt prefix"],
-      ["l",550,24,200,56,"lo","DDPM loss","predict x₀"],
-      ["n",180,140,130,56,"in","Noise","inference"],
-      ["s",340,140,180,56,"tr","50 DDIM steps","same denoiser"],
-      ["o",550,140,200,56,"ge","Sampled A, B","→ drafter, τ eval"]],
-      e:[["t","x"],["x","dn"],["dn","l"],["n","s"],["s","o"]]},
-    contract:{w:760,h:150,n:[
-      ["c",10,40,130,60,"in","Condition","verifier · 5 layers"],
-      ["bb",170,30,250,80,"tr","Backbone (the variable)","MLP · attention · diffusion · conv"],
-      ["o",450,40,140,60,"ge","20 core tokens","64×64 each (format 1)"],
-      ["d",620,40,130,60,"fr","Drafter ΔW = B(I+M)A","KL to verifier"]],
-      e:[["c","bb"],["bb","o"],["o","d"]]},
-    a1:{w:760,h:230,n:[
-      ["q",10,24,150,56,"tr","20 slot queries","module + layer emb"],
-      ["c",360,140,140,56,"in","Condition tokens","5 verifier layers"],
-      ["s",190,24,140,56,"tr","Self-attn","slots ↔ slots"],
-      ["x",360,24,140,56,"tr","Cross-attn","slots → condition"],
-      ["m",530,24,90,56,"tr","MLP","× L blocks"],
-      ["h",640,24,110,56,"ge","Head → M","per slot, shared"],
-      ["l",530,140,220,56,"lo","KL through drafter",""]],
-      e:[["q","s"],["s","x"],["c","x","tb"],["x","m"],["m","h"],["h","l","bt"]]},
-    a2:{w:760,h:230,n:[
-      ["t",10,24,150,56,"in","Prompt token states","1 verifier layer, ≤256"],
-      ["p",180,24,130,56,"fr","Fixed projection","→ 256"],
-      ["lat",180,140,130,56,"tr","K latents","per drafter layer"],
-      ["x",340,80,150,56,"tr","Cross-attn + self","latents read tokens"],
-      ["r",520,80,110,56,"ge","Latent i → row i","of M"],
-      ["l",650,80,100,56,"lo","KL",""]],
-      e:[["t","p"],["p","x"],["lat","x"],["x","r"],["r","l"]]},
-    a3:{w:760,h:230,n:[
-      ["z",10,24,120,56,"in","Prompt code z","+ module, layer"],
-      ["q",150,24,110,56,"tr","Query q",""],
-      ["k",150,140,110,56,"tr","Keys kⱼ","K = 16–64"],
-      ["a",290,80,150,56,"tr","α = softmax(q·k)","or top-2"],
-      ["v",290,170,150,50,"tr","Value cores Vⱼ","64×64 bank"],
-      ["m",470,80,130,56,"ge","M = Σ αⱼ Vⱼ",""],
-      ["l",630,80,120,56,"lo","KL + balance",""]],
-      e:[["z","q"],["q","a"],["k","a"],["a","m"],["v","m"],["m","l"]]},
-    d1:{w:760,h:250,n:[
-      ["t",10,24,140,56,"fr","Target cores","cluster clouds / teacher"],
-      ["e",170,24,120,56,"tr","VAE encoder","4,096 → 64"],
-      ["zl",310,24,110,56,"ge","Latents","20 × 64"],
-      ["n",310,150,110,56,"in","Noise",""],
-      ["dn",450,80,140,56,"tr","DiT denoiser","adaLN(prompt)"],
-      ["c",450,180,140,50,"in","Prompt condition",""],
-      ["dd",620,80,130,56,"tr","VAE decoder","→ core M"]],
-      e:[["t","e"],["e","zl"],["zl","dn","rl",null,true],["n","dn"],["c","dn","tb"],["dn","dd"]]},
-    d2:{w:760,h:230,n:[
-      ["te",10,24,150,56,"fr","Teacher A·M·B","cores for 102K prompts"],
-      ["fm",190,24,150,56,"lo","Flow matching","noise → core | prompt"],
-      ["ds",370,24,150,56,"tr","Distil to 1–4 steps","consistency / rectified"],
-      ["kl",550,24,200,56,"lo","Unrolled KL fine-tune","through the drafter"],
-      ["g",370,140,150,56,"ge","Core M",""],
-      ["bn",550,140,200,56,"ge","Best-of-n at prefill","pick by prompt loss"]],
-      e:[["te","fm"],["fm","ds"],["ds","kl"],["ds","g","bt"],["g","bn"]]},
-    d3:{w:760,h:230,n:[
-      ["base",10,24,150,56,"tr","Base core M̄","static or domain mean"],
-      ["r",190,24,150,56,"fr","Residual targets","core − M̄"],
-      ["dn",370,24,160,56,"tr","Residual diffusion","condition dropout 15%"],
-      ["g",560,24,190,56,"ge","M̄ + ε(∅) + w(ε(x)−ε(∅))","guidance w"],
-      ["sw",560,140,190,56,"lo","τ vs w = 0,1,2,4","w = 0 = twin"]],
-      e:[["base","r"],["r","dn"],["dn","g"],["g","sw","bt"]]},
-    c1:{w:760,h:200,n:[
-      ["x",10,30,160,64,"in","Condition tensor","[N rows × 5 layers × C]"],
-      ["b1",200,30,130,64,"tr","ConvW · ConvH","· ConvL"],
-      ["b2",350,30,130,64,"tr","× k blocks","stride / pool"],
-      ["o",500,30,130,64,"ge","[20 × 64 × 64]","cores"],
-      ["l",650,30,100,64,"lo","KL",""]],
-      e:[["x","b1"],["b1","b2"],["b2","o"],["o","l"]]},
-    c2:{w:760,h:200,n:[
-      ["z",10,30,140,64,"in","z + module, layer",""],
-      ["s",170,30,110,64,"tr","Seed map","8×8×64"],
-      ["u",300,30,170,64,"tr","3 × ConvTranspose","×2 up, FiLM(z)"],
-      ["o",490,30,140,64,"ge","64×64 core","or 64×4096 factor"],
-      ["l",650,30,100,64,"lo","KL",""]],
-      e:[["z","s"],["s","u"],["u","o"],["o","l"]]},
-    c3:{w:760,h:200,n:[
-      ["t",10,30,150,64,"in","Prompt token states","projected 256"],
-      ["c",180,30,170,64,"tr","Dilated conv × 6","receptive field 256"],
-      ["p",370,30,120,64,"tr","Attention pool","→ z"],
-      ["h",510,30,120,64,"ge","Core head","→ M"],
-      ["l",650,30,100,64,"lo","KL",""]],
-      e:[["t","c"],["c","p"],["p","h"],["h","l"]]}
+    contract:{w:760,h:170,n:[
+      ["c",10,50,140,64,"in","5 condition tokens","verifier layers, 4,096 → d"],
+      ["t",10,130,140,34,"tr","1,280 weight tokens",""],
+      ["bb",180,40,240,84,"tr","Trunk ≈ 400M (the variable)","MLP · attention · diffusion · conv"],
+      ["h",450,50,140,64,"tr","Shared heads","row of A + column of B"],
+      ["d",620,50,130,64,"fr","Drafter + ΔW (r64)","KL to verifier"]],
+      e:[["c","bb"],["t","bb"],["bb","h"],["h","d"]]},
+    a1:{w:760,h:150,n:[
+      ["c",10,40,150,64,"in","[5 condition tokens","+ 1,280 weight tokens]"],
+      ["s",190,40,220,64,"tr","Self-attention + MLP","× 24 blocks, d = 1,024"],
+      ["h",440,40,150,64,"tr","Heads on weight tokens","→ A rows, B cols"],
+      ["l",620,40,130,64,"lo","KL through drafter",""]],
+      e:[["c","s"],["s","h"],["h","l"]]},
+    a2:{w:760,h:210,n:[
+      ["w",10,30,150,60,"tr","1,280 weight tokens","module·layer·rank emb"],
+      ["c",190,130,170,60,"in","5 condition tokens","kept separate"],
+      ["s",190,30,170,60,"tr","Self-attn","weight ↔ weight"],
+      ["x",390,30,150,60,"tr","Cross-attn + MLP","× 24 blocks"],
+      ["h",570,30,90,60,"tr","Heads",""],
+      ["l",680,30,70,60,"lo","KL",""]],
+      e:[["w","s"],["s","x"],["c","x","rl"],["x","h"],["h","l"]]},
+    a3:{w:760,h:210,n:[
+      ["w",10,30,150,60,"tr","1,280 weight tokens","no token–token attn"],
+      ["c",190,130,170,60,"in","5 condition tokens",""],
+      ["x",190,30,170,60,"tr","Cross-attn → MLP","× 24 blocks"],
+      ["h",390,30,150,60,"tr","Heads",""],
+      ["l",570,30,180,60,"lo","KL",""]],
+      e:[["w","x"],["c","x","tb"],["x","h"],["h","l"]]},
+    d1:{w:760,h:220,n:[
+      ["t",10,30,150,60,"fr","Target bank","big generator's LoRAs"],
+      ["n",190,30,150,60,"in","+ noise (t)","on weight tokens"],
+      ["dn",370,30,170,60,"tr","DiT denoiser","adaLN(prompt, t)"],
+      ["s",570,30,180,60,"ge","DDIM sample → LoRA",""],
+      ["c",370,140,170,56,"in","5 condition tokens",""]],
+      e:[["t","n"],["n","dn"],["c","dn","tb"],["dn","s"]]},
+    d2:{w:760,h:220,n:[
+      ["t",10,30,130,60,"fr","Target bank",""],
+      ["e",160,30,140,60,"tr","Token VAE encoder","→ latent 1–2K wide"],
+      ["dn",320,30,150,60,"tr","Latent DiT","adaLN(prompt, t)"],
+      ["dd",490,30,140,60,"tr","VAE decoder","→ weight tokens"],
+      ["s",650,30,100,60,"ge","LoRA",""],
+      ["c",320,140,150,56,"in","5 condition tokens",""]],
+      e:[["t","e"],["e","dn"],["c","dn","tb"],["dn","dd"],["dd","s"]]},
+    d3:{w:760,h:210,n:[
+      ["n",10,30,130,60,"in","Noise tokens","1,280"],
+      ["s1",160,30,120,60,"tr","DiT step 1",""],
+      ["s2",300,30,120,60,"tr","DiT step 2",""],
+      ["s4",440,30,120,60,"tr","… step K",""],
+      ["h",580,30,80,60,"tr","Heads",""],
+      ["l",680,30,70,60,"lo","KL",""],
+      ["c",300,140,120,56,"in","Condition","every step"]],
+      e:[["n","s1"],["s1","s2"],["s2","s4"],["s4","h"],["h","l"],["c","s2","tb"]]},
+    c1:{w:760,h:210,n:[
+      ["w",10,30,160,60,"tr","Token sequence","layer → module → rank"],
+      ["cv",200,30,200,60,"tr","1D ConvNeXt blocks","FiLM(condition) each"],
+      ["h",430,30,140,60,"tr","Heads",""],
+      ["l",600,30,150,60,"lo","KL",""],
+      ["c",200,140,200,56,"in","5 condition tokens","pooled for FiLM"]],
+      e:[["w","cv"],["c","cv","tb"],["cv","h"],["h","l"]]},
+    c2:{w:760,h:210,n:[
+      ["w",10,30,160,60,"tr","Grid 64 × 20","rank × module-layer"],
+      ["cv",200,30,200,60,"tr","2D ConvNeXt blocks","FiLM(condition)"],
+      ["h",430,30,140,60,"tr","Heads per cell",""],
+      ["l",600,30,150,60,"lo","KL",""],
+      ["c",200,140,200,56,"in","5 condition tokens",""]],
+      e:[["w","cv"],["c","cv","tb"],["cv","h"],["h","l"]]},
+    c3:{w:760,h:170,n:[
+      ["c",10,40,160,64,"in","Condition map","[5 layers × 4,096]"],
+      ["b",200,40,200,64,"tr","ConvW · ConvH · ConvL","× k blocks, reshape"],
+      ["t",430,40,140,64,"tr","[1,280 × d]","→ heads"],
+      ["l",600,40,150,64,"lo","KL",""]],
+      e:[["c","b"],["b","t"],["t","l"]]}
   };
   function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
   function port(n,s){const[x,y,w,h]=[n[1],n[2],n[3],n[4]];return{l:[x,y+h/2],r:[x+w,y+h/2],t:[x+w/2,y],b:[x+w/2,y+h]}[s]}
