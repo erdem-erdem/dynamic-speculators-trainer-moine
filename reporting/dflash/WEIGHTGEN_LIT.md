@@ -201,6 +201,43 @@ start (below).
   forces token-level reading before the response loss.
 - **O4.** The swap-margin loss and condition dropout from FUTURE_DIRECTIONS §3 apply unchanged.
 
+## 5b. New backbones beyond the MLP (brainstorm 2026-11-26, IDs X1–X12)
+
+**Framing.** Swapping the MLP for a transformer, a diffusion model or a convolution helps in only three ways:
+- **(i) Information access.** It lets the generator see more than the 32-d last-token code.
+- **(ii) Structural bias.** Layers coordinate with each other, and the GL(r) gauge freedom of LoRA is not
+  wasted.
+- **(iii) Output compactness.** Full-rank or high-rank ΔW comes from few numbers.
+
+A new backbone fed only the same z cannot add prompt information. GENDIAG showed that z carries roughly the
+domain.
+
+| ID | Backbone | Literature example | Axis | Size | Cost | Note |
+|---|---|---|---|---|---|---|
+| X1 | **Weight-slot transformer.** 20 module tokens (5 layers × q/k/v/o, layer and type embeddings as positions) self-attend, cross-attend to prompt features, and each emits its diag or core rows | HyperTransformer (2201.04182): weight-slice tokens with positional "weight embeddings"; IGPG (2504.02012): inter-layer coherence | ii (+i with per-token cross-attention) | ≈ 3–4M + static 8.5M | Medium (High if per-token) | The direct MLP → attention replacement. Today each module decodes independently from a shared z |
+| X2 | **Perceiver reader over verifier per-token states** (or the verifier's prefill KV) | D2L (2602.15902) | i | 1.5–3M | High | = W7. The KV is computed anyway at serving; for training, recompute the verifier prefill or store a projection |
+| X3 | **SSM / long-conv reader** (Mamba / Hyena style) over prompt tokens → z or slot queries | RPG/ORAL use Mamba over weight tokens | i | ≈ 1–2M | High (same store as X2) | A cheaper linear-time alternative to X2 |
+| X4 | **Iterative refinement generator (diffusion-like, deterministic).** M₀ = static; for k = 1..K, M_k = M_{k−1} + f(M_{k−1}, prompt, feedback_k), shared f, unrolled, end-to-end KL, noise injected during training | Iterative amortised inference; learned optimisers; the existing `feedback_dim` hook | i + ii | ≈ 1–2M | Medium | The feedback can be the drafter's error on the prompt tail (see X10) |
+| X5 | **Conditional diffusion / flow prior over compact ΔW** (diag 1,280 or core 81,920 numbers per prompt) with classifier-free guidance on the prompt | G.pt (2209.12892), Tina (2405.14132), p-diff, ORAL, D2NWG | ii (+sampling) | small DiT ≈ 3–6M | Very high (needs a target library: O1 per-cluster checkpoints) | Only worth it with a selection rule that exploits sampling (X10) |
+| X6 | **VQ codebook + autoregressive code picker.** A codebook of core "atoms"; a small transformer picks one code per module slot in order | IGPG (2504.02012): VQ-VAE + GPT-2 prior over weight tokens | ii | ≈ 2M | Medium–High | Discrete routing that generalises Mix-K (W3); a natural fit for a domain-router finding |
+| X7 | **Spectral generator.** Generate n FourierFT/DCT coefficients per module at fixed random frequencies; ΔW = IDFT (full rank) | FourierFT (2405.03003), sDCTFT (2410.09103) | iii | head ≈ 1M (n = 1,000) | Medium | First check that a *static* FourierFT drafter matches static LoRA |
+| X8 | **Kronecker / tensor generator.** ΔW = Σ_k G_k(x) ⊗ S_k with small generated G_k and static S_k (LoKr / Compacter / tensor-train style) | KronA, Compacter, LoRETTA | iii | < 1M head | Medium | Full-rank structure from ~64·K numbers |
+| X9 | **Implicit (coordinate) generator.** Row or entry = f(Fourier(layer, module, row), z); rank is free | NeRN (2212.13554), MoEGen row coordinates | iii | 0.2–1M | Medium | Per-entry evaluation is compute heavy; per-row ≈ T2L-S (W4) |
+| X10 | **Verifier-in-the-loop selection.** At prefill, score K candidate ΔW (generator samples, Mix-K top-k, X5 samples) by *prompt-replay acceptance*: the drafter predicts the prompt's last tokens from verifier features that are already computed. Pick or blend the best | MEND / TTT ideas; best-of-N | i | 0 extra | Medium | The prompt is a free per-request self-supervised signal at serving. Caveat: prompt text ≠ response text |
+| X11 | **GL(r)-aware output.** Generate only basis-invariant quantities (core or diag in a canonical SVD basis) or canonicalise A, B | Learning on LoRAs (2410.04207) | ii | — | Low | Explains why A·M·B and Zhyper are parameter-efficient: full A, B heads spend capacity on gauge freedom |
+| X12 | **Mixture-of-generators trunk.** Top-k expert MLPs or decoders in the trunk, routed by z | MoEGen, MoE | ii | ≈ +1–2M | Low | Cheap; tests whether a single trunk is the bottleneck (unlikely given GENDIAG) |
+
+**Recommended exploration order.**
+1. X11 needs no new runs. Adopt it as a design rule.
+2. **X1 on z only**, to isolate the backbone change: does attention among module slots help when the
+   information is unchanged?
+3. **X4 + X10 together.** Prompt-replay feedback is the cheapest new information source and needs no store
+   change. It needs only the last-K prompt tokens' verifier features, which are already among the
+   per-token features we would store for M8.
+4. One per-token reader: **X2, or X3 as its cheaper form**.
+5. X5 and X6 only once O1's per-cluster library exists and shows a routing ceiling above static.
+6. X7 and X8: a static pilot first.
+
 ## 5. Practical notes
 
 - **Per-token features (W6, W7).**
@@ -231,5 +268,6 @@ start (below).
 - LoRA-Gen: https://arxiv.org/abs/2506.11638
 - ORAL: https://arxiv.org/abs/2503.24354
 - Cond P-Diff: https://arxiv.org/abs/2408.01415
+- HyperTransformer: https://arxiv.org/abs/2201.04182 · IGPG: https://arxiv.org/abs/2504.02012 · G.pt: https://arxiv.org/abs/2209.12892 · Tina: https://arxiv.org/abs/2405.14132 · Learning on LoRAs: https://arxiv.org/abs/2410.04207 · FourierFT: https://arxiv.org/abs/2405.03003 · sDCTFT: https://arxiv.org/abs/2410.09103 · NeRN: https://arxiv.org/abs/2212.13554
 - Task-routed LoRA drafters for speculative decoding (closest speculative-decoding work found; hard prompt
   classifier, no generator): https://arxiv.org/abs/2505.08600
