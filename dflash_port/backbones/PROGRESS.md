@@ -112,3 +112,19 @@ hyperconv. W&B project dyn-spec-dflash-v1 (prefix dflash-), HF private repos `er
   started on GPU 0 next to the training (`SHARE=1`, analysis capped at 45 % of GPU memory; log
   `/workspace/yusuf/runs/backbones/analysis_a.log`). The references are re-analysed with the same tools so every arm
   has identical analyses.
+
+### Interim results (2026-11-27 04:00 UTC; 6 of 10 runs; `output/dflash-lora/backbones/report/analysis_partial.json`)
+- Test τ (1,200 rows): static r64 6.102, A·M·B 6.131, big generator 6.163; **M 6.106, A1 6.105, A2 6.109, A3 6.106**;
+  contrastive λ 0.1 6.158, λ 0.05 6.165. M − big generator −0.057 [−0.072, −0.042]; contrastive − big generator
+  within noise (λ 0.05 +0.002 [−0.006, +0.011]).
+- Reading controls / dynamism (600 validation rows): M and A1 are effectively static (swap_same, mean ≈ 0; dynamic
+  share 0.05 / 0.002; effective rank ≈ 1). A2 builds some prompt dependence (ρ 0.51, swap_cross −0.026, erank 4.0),
+  still below the big generator (ρ 0.56, swap_cross −0.074, erank 4.3). Contrastive λ 0.05 raises dynamism (ρ 0.67,
+  swap_same −0.023 vs −0.015, erank 4.7) at equal τ.
+- The big generator's **mean** LoRA (6.253 validation) already beats static r64 (6.228) and every backbone arm (own
+  6.230–6.237): its prompt-independent part, trained through the heads, ends better than a directly trained static
+  LoRA. The backbone arms' static path is trained exactly like a static LoRA.
+- **Comparability (decision, PLAN §10 I-16):** the 8 backbone arms share skeleton, multiplier, lr and data, so they stay
+  unchanged (internally comparable). Versus the big generator two confounds remain: the static-part training and the
+  1/32 readout scale. Planned extra ablation after the 10 runs: M with `unembed_multiplier` 1/8 (smoke first), to test
+  whether the readout scale limits the dynamic part.

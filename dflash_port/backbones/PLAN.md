@@ -543,3 +543,4 @@ Lanes: GPU 0 `mlp → contr0p1 → attn_cross → conv1d → denoise`, GPU 1 `at
    reader / backbone / unembed / static); static share from controls `bias_only` vs `own` vs `base`.
 4. Cost (§7.7): `smoke_table.py` (per-update cost) and the run records / W&B.
 5. Not yet written: module knockouts (§7.4; model on `scripts/dflash_port/analysis/knockouts.py`).
+| I-16 | Comparability after the first results (2026-11-27) | The 8 backbone arms keep identical settings (multiplier 1/32, lr 1e-4) so they compare cleanly with each other. Against the big generator they differ also in (a) how the static part is trained (A0/B0 as a plain static LoRA vs head biases + heads) and (b) the readout scale. Extra ablation run 11 after the 10 runs: M with `unembed_multiplier: 0.125` (smoke first; recipe `backbones/mlp_um8.yaml`), to measure (b). Reported as an ablation, not one of the 10. | First results: M, A1 ≈ static (dynamic share ≤ 0.05), PROGRESS 2026-11-27. |
