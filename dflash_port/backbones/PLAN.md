@@ -1,6 +1,7 @@
 # BACKBONES: which operation makes the better prompt-to-LoRA generator? (plan, 2026-11-26)
 
-> **Status (2026-11-26): implemented and tested; smoke and recipes in `PROGRESS.md`. Train only on the user's go.** Deviations from this spec: §10.
+> **Status (2026-11-27): done.** All 10 runs trained, evaluated and analysed; report `reporting/dflash/BACKBONES.md`, page
+> https://claude.ai/artifact/QAQ517RYbo36kNWMPdhstj. Deviations from this spec: §10.
 >
 > Living files: this `PLAN.md` (design, what to build, in order), `PROGRESS.md` (what happened, with evidence),
 > `TODO.md` (open items). Report after the runs: `reporting/dflash/BACKBONES.md`. Visual proposal page: Generator

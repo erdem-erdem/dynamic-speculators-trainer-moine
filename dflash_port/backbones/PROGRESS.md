@@ -128,3 +128,29 @@ hyperconv. W&B project dyn-spec-dflash-v1 (prefix dflash-), HF private repos `er
   unchanged (internally comparable). Versus the big generator two confounds remain: the static-part training and the
   1/32 readout scale. Proposed ablation M with `unembed_multiplier` 1/8 is prepared (recipe, smoke, matrix) but **not run**:
   starting an 11th training was blocked by the session's permission check; left for the user.
+
+### All 10 runs complete (2026-11-27)
+| Run | Matrix done (UTC) | Train h | Test τ | HF (private) |
+|---|---|---|---|---|
+| M | 11-26 19:27 | 3.45 | 6.106 | erdem-erdem/dyn-spec-dflash-newmix24k-bb-mlp-r64-3ep-kl |
+| A1 | 11-26 19:31 | 3.49 | 6.105 | …-newmix24k-bb-attn-self-r64-3ep-kl |
+| CT 0.05 | 11-27 00:30 | 4.69 | 6.164 | …-newmix24k-generator-attn-r64-3ep-kl-pt256-contr0p05 |
+| CT 0.1 | 11-27 00:31 | 4.78 | 6.158 | …-newmix24k-generator-attn-r64-3ep-kl-pt256-contr0p1 |
+| A2 | 11-27 03:53 | 2.95 | 6.109 | …-newmix24k-bb-attn-cross-r64-3ep-kl |
+| A3 | 11-27 03:54 | 3.00 | 6.106 | …-newmix24k-bb-attn-crossonly-r64-3ep-kl |
+| C2 | 11-27 07:31 | 3.30 | 6.109 | …-newmix24k-bb-conv2d-r64-3ep-kl |
+| C1 | 11-27 07:38 | 3.41 | 6.107 | …-newmix24k-bb-conv1d-r64-3ep-kl |
+| C3 | 11-27 11:47 | 3.79 | 6.105 | …-newmix24k-bb-hyperconv-r64-3ep-kl |
+| D3 | 11-27 12:06 | 4.01 | 6.108 | …-newmix24k-bb-denoise-k4-r64-3ep-kl |
+
+- Queue finished with status 0 (12:06). Every run: `run_record_{train,eval,test,ood}.json` status completed; W&B runs
+  `dflash-<run>-gseed42` in `dyn-spec-dflash-v1`; HF pushes all confirmed (`"private": true` in each push log).
+- Analyses (identical tools for the 10 runs and the two generator references, big generator and A·M·B): controls,
+  dynamism, knockouts for all 12; mechanism probes for the 8 token arms. Two controls runs (C1, D3) first failed with
+  OOM while sharing a GPU with an evaluation (the 45 % cap protected the evaluation) and were rerun on a free GPU.
+- Final numbers: `output/dflash-lora/backbones/report/{analysis,report}.json`; tables
+  `scripts/dflash_port/backbones/report_tables.py`; report `reporting/dflash/BACKBONES.md`.
+- **Results page:** https://claude.ai/artifact/QAQ517RYbo36kNWMPdhstj (source `reporting/dflash/pages/backbones/`).
+- Not done (and why): the readout-scale ablation (M with multiplier 1/8) is prepared but not run: an 11th training was
+  outside the 10 requested and the session's permission check blocked it. Push to GitHub: the provided token was refused
+  (403), so all commits are local on `main`.

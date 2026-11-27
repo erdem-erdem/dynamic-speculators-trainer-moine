@@ -6,7 +6,10 @@
   2 runs of the big MLP generator with a cross-apply contrastive loss (λ 0.1, 0.05); all NEWMIX 24K, 3 epochs, same data,
   schedule, loss and evaluation as the existing NEWMIX 24K arms; full analysis protocol (PLAN §7); a comparison with the
   existing 24K arms, in particular the A·M·B (MLP) generator.
-- **Working record:** `dflash_port/backbones/` (PLAN with decisions §10, PROGRESS, TODO). Artifact: see the end.
+- **Results page (artifact):** https://claude.ai/artifact/QAQ517RYbo36kNWMPdhstj (private until shared). Source
+  `reporting/dflash/pages/backbones/` (`template.html` + `data.json` → `index.html`, built by
+  `scripts/dflash_port/backbones/build_page.py`).
+- **Working record:** `dflash_port/backbones/` (PLAN with decisions §10, PROGRESS, TODO).
 - **Numbers:** `output/dflash-lora/backbones/report/report.json` (`scripts/dflash_port/backbones/export_report.py`) built
   from `report/analysis.json` (`scripts/dflash_port/newmix/analysis.py --resamples 5000`, paired bootstrap stratified by
   domain) and the analysis outputs `output/dflash-lora/backbones/{controls,dynamism,knockouts,probes}/`. Tables below are
@@ -15,6 +18,8 @@
   domains (OOD: over the benchmarks). Intervals are 95 %. "*" = interval excludes 0.
 - **Evidence limits:** one seed per arm (seed noise ≈ 0.02 τ in earlier NEWMIX runs); no twins; no serving numbers; the
   analyses use the 600 validation rows (the test set is used only for the final τ).
+  The GENDIAG per-group update ratios of PLAN §7.5 were not recorded during these runs; the static vs dynamic share
+  (§2.6) comes from the reading controls instead. The readout-scale ablation is prepared but not run (§4).
 
 ## TL;DR
 

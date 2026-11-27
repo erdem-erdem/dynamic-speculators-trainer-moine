@@ -40,7 +40,16 @@ Nothing here is scheduled. The user decides what runs next (see `dflash_port/EXP
 
 ## 2. Generator architecture
 
-**Backbone comparison (2026-11-26, planned):** 8 backbone arms (MLP, 3 attention, end-to-end denoiser, 3 convolution) plus 2 cross-apply contrastive runs on the big generator: [dflash_port/backbones/PLAN.md](../../dflash_port/backbones/PLAN.md).
+**Backbone comparison (done 2026-11-27):** 8 backbone arms (MLP, 3 attention, end-to-end denoiser, 3 convolution) plus 2 cross-apply contrastive runs on the big generator: [BACKBONES.md](BACKBONES.md), plan [dflash_port/backbones/PLAN.md](../../dflash_port/backbones/PLAN.md). Result: all 8 operations ≈ static LoRA and −0.05 τ vs the big generator (no operation differs from another); contrastive λ 0.1 equals the big generator in τ and is the first generator to beat its domain-centroid LoRA. Follow-ups from it:
+
+| ID | Idea | Status | Source |
+|---|---|---|---|
+| BB-F1 | Token backbone M with readout multiplier 1/8 (readout-scale ablation) | **prepared, not run** (`examples/dflash-lora/backbones/mlp_um8.yaml`, matrix `backbones24k_mlp_um8.yaml`) | BACKBONES §4, PLAN §10 I-16 |
+| BB-F2 | Constant-input twin of the big generator: does training a LoRA through a zero-initialised head beat a directly trained static LoRA? | idea | BACKBONES §3 |
+| BB-F3 | Second seed of contrastive λ 0.1 and the big generator (reading-gate pass, abrupt specialisation at ≈ update 2,500) | idea | BACKBONES §4 |
+| BB-F4 | Longer training (every curve still rises at 4,000 updates) | idea | BACKBONES §2.1 |
+| BB-F5 | Richer condition (every reader uses verifier layer 4 almost exclusively) | idea | BACKBONES §2.5 |
+| BB-F6 | Contrastive variants: same-domain negatives only, InfoNCE over a few negatives | idea | PLAN §4.2 |
 
 | ID | Idea | Status | Source |
 |---|---|---|---|

@@ -224,19 +224,19 @@ Again one setting changed per arm (checked mechanically against `m0/*.yaml`).
 | 6 Evals | final eval suite, D6 draft length; P5 serving tok/s (coefficients, rank cost, concurrency) | 0 |
 
 
-## BACKBONES (planned 2026-11-26; ready to queue)
+## BACKBONES (done 2026-11-27)
 
-10 NEWMIX 24K runs: backbone arms M, A1, A2, A3, D3, C1, C2, C3 and the big generator with cross-apply contrastive loss λ 0.1 / 0.05. Plan: `dflash_port/backbones/PLAN.md`. **Status (2026-11-26): implemented, tested, smoked; recipes and matrices dry-run clean; waiting for the user's go** (`scripts/dflash_port/backbones/queue_24k.sh`).
+10 NEWMIX 24K runs: backbone arms M, A1, A2, A3, D3, C1, C2, C3 and the big generator with cross-apply contrastive loss λ 0.1 / 0.05. Plan: `dflash_port/backbones/PLAN.md`. **Status (2026-11-27): all 10 trained, evaluated, analysed, on HF (private).** Report `reporting/dflash/BACKBONES.md`, page https://claude.ai/artifact/QAQ517RYbo36kNWMPdhstj.
 
 | # | Run (recipe `examples/dflash-lora/backbones/…`) | Arm | Matrix | lr | Notes | Status |
 |---|---|---|---|---|---|---|
-| 1 | `mlp.yaml` newmix24k-bb-mlp-r64-3ep-kl | M | backbones24k_mlp | 1e-4 | unembed ×1/32 | ready |
-| 2 | `attn_self.yaml` newmix24k-bb-attn-self-r64-3ep-kl | A1 | backbones24k_attn_self | 1e-4 | unembed ×1/32 | ready |
-| 3 | `attn_cross.yaml` newmix24k-bb-attn-cross-r64-3ep-kl | A2 | backbones24k_attn_cross | 1e-4 | unembed ×1/32 | ready |
-| 4 | `attn_crossonly.yaml` newmix24k-bb-attn-crossonly-r64-3ep-kl | A3 | backbones24k_attn_crossonly | 1e-4 | unembed ×1/32 | ready |
-| 5 | `denoise.yaml` newmix24k-bb-denoise-k4-r64-3ep-kl | D3 | backbones24k_denoise | 1e-4 | unembed ×1/32, K 4, checkpointing | ready |
-| 6 | `conv1d.yaml` newmix24k-bb-conv1d-r64-3ep-kl | C1 | backbones24k_conv1d | 1e-4 | unembed ×1/32 | ready |
-| 7 | `conv2d.yaml` newmix24k-bb-conv2d-r64-3ep-kl | C2 | backbones24k_conv2d | 1e-4 | unembed ×1/32 | ready |
-| 8 | `hyperconv.yaml` newmix24k-bb-hyperconv-r64-3ep-kl | C3 | backbones24k_hyperconv | 1e-4 | unembed ×1/32 | ready |
-| 9 | `contr0p1.yaml` …-pt256-contr0p1 | big gen + contrastive λ 0.1 | backbones24k_contr0p1 | 1e-4 | +152 % compute | ready |
-| 10 | `contr0p05.yaml` …-pt256-contr0p05 | big gen + contrastive λ 0.05 | backbones24k_contr0p05 | 1e-4 | | ready |
+| 1 | `mlp.yaml` newmix24k-bb-mlp-r64-3ep-kl | M | backbones24k_mlp | 1e-4 | unembed ×1/32 | done, test τ 6.106 |
+| 2 | `attn_self.yaml` newmix24k-bb-attn-self-r64-3ep-kl | A1 | backbones24k_attn_self | 1e-4 | unembed ×1/32 | done, test τ 6.105 |
+| 3 | `attn_cross.yaml` newmix24k-bb-attn-cross-r64-3ep-kl | A2 | backbones24k_attn_cross | 1e-4 | unembed ×1/32 | done, test τ 6.109 |
+| 4 | `attn_crossonly.yaml` newmix24k-bb-attn-crossonly-r64-3ep-kl | A3 | backbones24k_attn_crossonly | 1e-4 | unembed ×1/32 | done, test τ 6.106 |
+| 5 | `denoise.yaml` newmix24k-bb-denoise-k4-r64-3ep-kl | D3 | backbones24k_denoise | 1e-4 | unembed ×1/32, K 4, checkpointing | done, test τ 6.108 |
+| 6 | `conv1d.yaml` newmix24k-bb-conv1d-r64-3ep-kl | C1 | backbones24k_conv1d | 1e-4 | unembed ×1/32 | done, test τ 6.107 |
+| 7 | `conv2d.yaml` newmix24k-bb-conv2d-r64-3ep-kl | C2 | backbones24k_conv2d | 1e-4 | unembed ×1/32 | done, test τ 6.109 |
+| 8 | `hyperconv.yaml` newmix24k-bb-hyperconv-r64-3ep-kl | C3 | backbones24k_hyperconv | 1e-4 | unembed ×1/32 | done, test τ 6.105 |
+| 9 | `contr0p1.yaml` …-pt256-contr0p1 | big gen + contrastive λ 0.1 | backbones24k_contr0p1 | 1e-4 | +152 % compute | done, test τ 6.158 |
+| 10 | `contr0p05.yaml` …-pt256-contr0p05 | big gen + contrastive λ 0.05 | backbones24k_contr0p05 | 1e-4 | | done, test τ 6.164 |

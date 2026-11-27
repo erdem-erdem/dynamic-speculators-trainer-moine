@@ -1,0 +1,710 @@
+<title>Generator Backbone Results</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a single reading column (≈ 72ch) with full-width figure bands; numbers in mono, tables scroll in place. */
+:root {
+  --bg: #f7f8fa; --surface: #ffffff; --ink: #14171c; --ink-2: #4a5160; --ink-3: #7a8191;
+  --rule: #dfe3ea; --rule-2: #eef1f5; --accent: #2a78d6; --accent-soft: #e6f0fc;
+  --fam-ref: #8a919e; --fam-bb: #2a78d6; --fam-ct: #eb6834; --fam-ab: #1baf7a;
+  --sig: #14171c; --heat-0: #f2f5f9; --heat-1: #cde2fb; --heat-2: #86b6ef; --heat-3: #3987e5; --heat-4: #1c5cab;
+  --warn-bg: #fff4e5; --warn-ink: #7a4300; --heat-ink: #ffffff;
+  --font-head: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111317; --surface: #181b21; --ink: #eceef2; --ink-2: #b4bac6; --ink-3: #868d9b;
+    --rule: #2c313b; --rule-2: #20242b; --accent: #3987e5; --accent-soft: #1b2a3f;
+    --fam-ref: #8f96a3; --fam-bb: #3987e5; --fam-ct: #d95926; --fam-ab: #199e70;
+    --sig: #eceef2; --heat-0: #1d2128; --heat-1: #1c3554; --heat-2: #1f4f86; --heat-3: #2f73c4; --heat-4: #6da7ec;
+    --warn-bg: #3a2a12; --warn-ink: #f5c27a; --heat-ink: #0b1a2e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111317; --surface: #181b21; --ink: #eceef2; --ink-2: #b4bac6; --ink-3: #868d9b;
+  --rule: #2c313b; --rule-2: #20242b; --accent: #3987e5; --accent-soft: #1b2a3f;
+  --fam-ref: #8f96a3; --fam-bb: #3987e5; --fam-ct: #d95926; --fam-ab: #199e70;
+  --sig: #eceef2; --heat-0: #1d2128; --heat-1: #1c3554; --heat-2: #1f4f86; --heat-3: #2f73c4; --heat-4: #6da7ec;
+  --warn-bg: #3a2a12; --warn-ink: #f5c27a; --heat-ink: #0b1a2e; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--font-body); margin: 0; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 80px; }
+.prose { max-width: 72ch; }
+h1, h2, h3 { font-family: var(--font-head); text-wrap: balance; line-height: 1.2; margin: 0; }
+h1 { font-size: clamp(30px, 4.4vw, 44px); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 24px; font-weight: 600; margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--rule); }
+h3 { font-size: 17px; font-weight: 600; margin-top: 28px; }
+p { margin: 10px 0; }
+.eyebrow { font: 500 12px/1 var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+.lede { font-size: 17px; color: var(--ink-2); max-width: 72ch; margin-top: 14px; }
+.meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; font: 13px var(--font-mono); color: var(--ink-3); }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 22px; }
+nav.toc a { font-size: 13px; color: var(--ink-2); text-decoration: none; padding: 4px 10px; border: 1px solid var(--rule);
+  border-radius: 999px; background: var(--surface); }
+nav.toc a:hover, nav.toc a:focus-visible { border-color: var(--accent); color: var(--ink); outline: none; }
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 28px; }
+.finding { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 16px; min-width: 0; }
+.finding .num { font: 600 26px/1.1 var(--font-head); }
+.finding .lbl { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.finding p { font-size: 14px; margin: 8px 0 0; }
+.callout { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 14px 16px; margin: 18px 0;
+  font-size: 14px; max-width: 80ch; }
+.callout b { color: inherit; }
+figure { margin: 18px 0 8px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 16px;
+  min-width: 0; }
+figcaption { font-size: 13px; color: var(--ink-2); margin-top: 10px; max-width: 90ch; }
+.fig-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+.fig-title { font: 600 15px var(--font-head); }
+.controls { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+.seg button { font: 500 12px var(--font-body); background: transparent; color: var(--ink-2); border: 0; padding: 5px 10px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.scroll { overflow-x: auto; }
+svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--ink-2); font: 11px var(--font-body); }
+svg .lab { fill: var(--ink); font-size: 12px; }
+svg .mono { font-family: var(--font-mono); font-size: 11px; }
+svg .grid { stroke: var(--rule-2); stroke-width: 1; }
+svg .axis { stroke: var(--rule); stroke-width: 1; }
+svg .zero { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--rule-2); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font: 600 12px var(--font-body); color: var(--ink-2); border-bottom: 1px solid var(--rule); }
+td.num, .num { font-family: var(--font-mono); font-size: 12px; }
+tr.group td { font: 600 11px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3);
+  padding-top: 14px; border-bottom: 0; }
+.swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.pill { display: inline-block; font: 600 11px var(--font-mono); padding: 1px 7px; border-radius: 999px; }
+.pill.pass { background: #dff5ea; color: #0b5c37; }
+.pill.fail { background: var(--rule-2); color: var(--ink-3); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.pass { background: #12392a; color: #7fdcb0; } }
+:root[data-theme="dark"] .pill.pass { background: #12392a; color: #7fdcb0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.arms { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
+.arm { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.arm .tag { font: 600 12px var(--font-mono); }
+.arm h4 { margin: 4px 0 4px; font: 600 14px var(--font-head); }
+.arm p { font-size: 13px; color: var(--ink-2); margin: 0; }
+.arm .q { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
+.formula { font: 13px/1.7 var(--font-mono); background: var(--surface); border: 1px solid var(--rule); border-radius: 8px;
+  padding: 12px 14px; overflow-x: auto; white-space: pre; }
+ul.tight { padding-left: 20px; margin: 8px 0; } ul.tight li { margin: 4px 0; }
+code { font: 12.5px var(--font-mono); background: var(--rule-2); padding: 1px 5px; border-radius: 4px; }
+.tip { position: fixed; pointer-events: none; z-index: 20; background: var(--surface); color: var(--ink); border: 1px solid var(--rule);
+  border-radius: 6px; padding: 7px 9px; font-size: 12px; line-height: 1.45; box-shadow: 0 4px 16px rgba(0,0,0,.12); max-width: 300px; }
+.tip b { font-weight: 600; } .tip .num { font-size: 11.5px; }
+a { color: var(--accent); }
+.foot { margin-top: 56px; font-size: 13px; color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+<header>
+  <div class="eyebrow">DFlash prompt-to-LoRA · NEWMIX 24K · 3 epochs · Qwen3-8B verifier</div>
+  <h1>Generator Backbone Results</h1>
+  <p class="lede">Eight generator backbones in one token format (MLP, three attention variants, a denoising refiner and
+  three convolutions) and two runs of the big MLP generator with a cross-apply contrastive loss, trained on the same
+  data with the same schedule, loss and evaluation as the existing NEWMIX 24K arms, and compared with them: static
+  LoRA r64, the big MLP generator, the A·M·B core generator and a full drafter fine-tune.</p>
+  <div class="meta"><span id="meta-gen"></span><span>τ = accepted tokens per 16-token block incl. bonus</span><span>95 % paired bootstrap, 5,000 resamples, stratified by domain</span><span>one seed per arm</span></div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#findings">Findings</a><a href="#methods">Methods</a><a href="#performance">Performance</a>
+    <a href="#comparisons">Comparisons</a><a href="#curves">Training</a><a href="#reading">Reading</a>
+    <a href="#dynamism">Dynamism</a><a href="#knockouts">Knockouts</a><a href="#mechanisms">Mechanisms</a>
+    <a href="#contrastive">Contrastive</a><a href="#cost">Cost</a><a href="#caveats">Comparability</a><a href="#next">Next</a>
+  </nav>
+</header>
+
+<section id="findings">
+  <h2>Findings</h2>
+  <div class="findings" id="finding-tiles"></div>
+  <div class="prose">
+  <ul class="tight">
+    <li><b>No backbone beats the big generator.</b> All 8 token arms land at the static-LoRA level on the test set and
+      0.053–0.058 τ below the big generator (every interval excludes 0). The 8 operations are statistically
+      indistinguishable from each other: every planned pairwise comparison includes 0.</li>
+    <li><b>The token arms barely use the prompt.</b> M, A1 and D3 produce the same LoRA for every prompt. A2, A3, C1 and C2
+      build some prompt dependence, mostly domain routing, which is worth little τ. Their prompt-independent part trains
+      like a plain static LoRA, while the big generator's prompt-independent part already beats static.</li>
+    <li><b>The contrastive loss changes what the generator does, not its τ.</b> Both λ match the big generator. At λ 0.1
+      the LoRAs specialise sharply after update ≈ 2,500, and it is the only generator whose own LoRA beats its
+      domain's mean LoRA: the first to pass the reading gate.</li>
+    <li><b>Every reader reads the last verifier layer.</b> Cross-attention puts up to 55 % of its mass on verifier layer 4;
+      zeroing that layer is the only input channel that costs C3 τ. No arm shows token coordination.</li>
+  </ul>
+  </div>
+  <div class="callout"><b>Read before comparing with the big generator.</b> The 8 token arms use a 1/32 readout
+  multiplier on the unembedding. Without it every arm diverged within 40 updates and a lower lr did not help (see
+  Comparability). The 8 arms are directly comparable with each other. Against the big generator they also differ in the
+  readout scale and in how the prompt-independent part is trained.</div>
+</section>
+
+<section id="methods">
+  <h2>Methods</h2>
+  <div class="prose">
+  <h3>Shared token format of the 8 backbone arms</h3>
+  <p>The verifier's hidden states at the last prompt token (5 layers × 4,096) become 5 <b>condition tokens</b> through
+  one shared 4,096 → 1,024 projection with LayerNorm and a layer embedding, plus one length token. The LoRA is written
+  by <b>1,280 output tokens</b>, one per (drafter layer ℓ ∈ 0…4, module q/k/v/o, rank index j ∈ 0…63), initialised from
+  factorised position tables. The backbone (≈ 300–340M parameters, width 1,024) maps condition and output tokens to
+  output states. A per-module-type linear unembedding writes row j of A and column j of B from token j. A float32 static
+  pair (A0, B0), initialised like a static LoRA, is added. The unembedding starts at zero, so every arm starts exactly
+  at the static LoRA (validation τ 5.987 at update 0 for every arm).</p>
+  </div>
+  <div class="arms" id="arm-cards"></div>
+  <div class="prose">
+  <h3>Cross-apply contrastive loss (runs CT 0.1 and CT 0.05)</h3>
+  <p>The big MLP generator is unchanged. In each update the 18 prompts each get their own LoRA θᵢ. Prompt i's rows are
+  also scored with the LoRA of a partner prompt π(i), drawn uniformly from the other 17 (seeded, never i):</p>
+  </div>
+  <div class="formula">gap(i)   = L(Rᵢ ; θ_π(i)) − L(Rᵢ ; θᵢ)          own LoRA should be better on its own rows
+m(i)     = 0.05 · stopgrad(L(Rᵢ ; θᵢ))         relative margin
+L_contr  = mean_i relu(m(i) − gap(i))          zero once the own LoRA is 5 % better
+L_total  = L_KL + λ · L_contr,   λ ∈ {0.1, 0.05}   gradient flows into θᵢ and θ_π(i)</div>
+  <div class="prose">
+  <h3>Protocol shared by all 15 arms</h3>
+  <ul class="tight">
+    <li>Data: NEWMIX 24K (4,000 rows × 6 domains: math, code, science, chat, roleplay, formal); activation store
+      <code>activation-store-newmix24k</code>; one conditioning row per generated LoRA.</li>
+    <li>Schedule: 4,000 updates (3 epochs) of 18 prompts, AdamW lr 1e-4, weight decay 0.01, clip 0.85, 100 warmup updates,
+      KL + D-PACE training recipe, seed 42, LoRA rank 64 on q, k, v, o of the 5 drafter layers.</li>
+    <li>Evaluation: the same 600 validation rows (training curves, all analyses), 1,200 test rows, OOD v4; τ and
+      full-block acceptance; paired bootstrap stratified by domain.</li>
+    <li>Analyses (identical tools for the 10 runs and the two generator references): reading controls (swap the row's
+      LoRA for another prompt's, the mean, the domain centroid, the static path), dynamism of ΔW from exact Gram
+      matrices, module knockouts, and mechanism probes per operation.</li>
+  </ul>
+  <h3>Deviations from the plan</h3>
+  <ul class="tight" id="deviations"></ul>
+  </div>
+</section>
+
+<section id="performance">
+  <h2>Performance</h2>
+  <figure>
+    <div class="fig-head"><div class="fig-title">τ per arm</div>
+      <div class="controls"><div class="seg" id="perf-split" role="group" aria-label="Split"></div></div></div>
+    <div class="scroll"><svg id="perf-chart" role="img" aria-label="τ per arm"></svg></div>
+    <div class="legend" id="fam-legend"></div>
+    <figcaption>Macro τ over the 6 domains (OOD: over the benchmarks). Dashed lines: static LoRA r64 and the big generator.</figcaption>
+  </figure>
+  <figure><div class="fig-title">All arms, all splits</div>
+    <div class="scroll"><table id="perf-table"></table></div>
+    <figcaption>AR = acceptance rate (τ − 1) / 15. Full-block = share of blocks accepted in full. Parameters for the generators.</figcaption></figure>
+  <figure><div class="fig-title">Test τ per domain</div>
+    <div class="scroll"><table id="cat-table"></table></div>
+    <figcaption>Cell shading: τ gain over static LoRA r64 in that domain (darker = larger gain; no shade = at or below static).</figcaption></figure>
+</section>
+
+<section id="comparisons">
+  <h2>Paired comparisons</h2>
+  <figure>
+    <div class="fig-head"><div class="fig-title">Δτ against a reference</div>
+      <div class="controls"><div class="seg" id="cmp-ref" role="group" aria-label="Reference"></div><div class="seg" id="cmp-split" role="group" aria-label="Split"></div></div></div>
+    <div class="scroll"><svg id="forest" role="img" aria-label="Paired differences with 95 % intervals"></svg></div>
+    <figcaption>Point = Δτ (arm − reference), bar = 95 % interval. Filled = interval excludes 0.</figcaption>
+  </figure>
+  <figure>
+    <div class="fig-head"><div class="fig-title">Planned comparisons between operations (PLAN §5)</div>
+      <div class="controls"><div class="seg" id="pair-split" role="group" aria-label="Split"></div></div></div>
+    <div class="scroll"><svg id="pairs" role="img" aria-label="Planned pairwise comparisons"></svg></div>
+    <figcaption>Each question from the plan: does attention beat MLP (A1 − M), does a dedicated read path help (A2 − A1),
+    does token coordination help (A2 − A3), does refinement help (D3 − A1), locality (C1 − A1), 2D structure (C2 − C1),
+    convolving the condition's structure (C3 − M), and the two contrastive weights.</figcaption>
+  </figure>
+</section>
+
+<section id="curves">
+  <h2>Training curves</h2>
+  <figure>
+    <div class="fig-head"><div class="fig-title">Validation τ every 250 updates</div>
+      <div class="controls"><div class="seg" id="curve-set" role="group" aria-label="Arms shown"></div></div></div>
+    <div class="scroll"><svg id="curve-chart" role="img" aria-label="Validation τ over training"></svg></div>
+    <figcaption>All arms start at the same point (5.987, the static LoRA at initialisation). Every curve is still rising at
+    update 4,000. Hover to read a line.</figcaption>
+  </figure>
+</section>
+
+<section id="reading">
+  <h2>Reading: does the LoRA depend on the prompt beyond its domain?</h2>
+  <div class="prose"><p>For each of the 600 validation rows the row's own LoRA is replaced and τ is re-measured.
+  <b>swap same</b> and <b>swap cross</b>: another row's LoRA from the same or another domain. <b>mean</b>: the average ΔW of
+  all rows. <b>centroid</b>: the average ΔW of the row's domain. <b>static path</b>: the prompt-free part only. A large drop
+  means that part matters. The reading gate (PLAN §7.2) asks for own &gt; swap same, own &gt; centroid (both significant)
+  and own &gt; static LoRA on test.</p></div>
+  <figure><div class="fig-title">Δτ when the own LoRA is replaced (600 validation rows)</div>
+    <div class="scroll"><table id="ctrl-table"></table></div>
+    <figcaption>Shading by the size of the drop; * = 95 % interval excludes 0. The λ 0.1 swap-cross drop (−1.70) is far
+    outside the scale: another domain's LoRA is now harmful.</figcaption></figure>
+  <figure><div class="fig-title">Where the gain over the base drafter comes from</div>
+    <div class="scroll"><svg id="attr-chart" role="img" aria-label="Static and dynamic share of the gain"></svg></div>
+    <figcaption>Bar length = gain of the own LoRA over the base drafter (validation). Dark part: kept by the domain-free
+    mean LoRA (for the token arms the static path alone keeps a similar share). Light part: lost when every prompt gets
+    the mean, i.e. the prompt-dependent share.</figcaption></figure>
+</section>
+
+<section id="dynamism">
+  <h2>Dynamism of the generated ΔW</h2>
+  <div class="grid2">
+  <figure><div class="fig-title">Prompt dependence vs test τ</div>
+    <svg id="dyn-scatter" role="img" aria-label="ρ against test τ"></svg>
+    <figcaption>ρ = mean ‖ΔWᵢ − mean ΔW‖ / ‖mean ΔW‖ over 600 validation rows. More prompt dependence does not buy τ
+    beyond the big-generator family.</figcaption></figure>
+  <figure><div class="fig-title">How many directions does ΔW vary in?</div>
+    <svg id="dyn-erank" role="img" aria-label="Effective rank and domain share"></svg>
+    <figcaption>Effective rank of the centred per-row ΔW (exp of spectral entropy, log scale) against η², the
+    between-domain share of its variance. D3 and C3 vary in many directions, but not by domain: D3's spread is its
+    denoising noise.</figcaption></figure>
+  </div>
+  <figure><div class="fig-title">Dynamism table</div><div class="scroll"><table id="dyn-table"></table></div>
+    <figcaption>dynamic share = mean ‖ΔWᵢ − mean‖² / ‖mean‖². k90 = directions for 90 % of the variance. top-2 = variance
+    share of the first two principal directions. ρ per module type in the last columns.</figcaption></figure>
+</section>
+
+<section id="knockouts">
+  <h2>Module knockouts</h2>
+  <div class="prose"><p>One module type at a time, the generated ΔW is replaced by its mean over prompts (<b>mean</b>) or
+  by the prompt-free factors (<b>static</b>); the other types keep their own LoRA. 600 validation rows.</p></div>
+  <figure><div class="scroll"><table id="ko-table"></table></div>
+    <figcaption>Where a generator reads at all, o_proj carries most of its prompt-dependent value. q and k cost almost
+    nothing. In the token arms every mean knockout stays within ±0.005.</figcaption></figure>
+</section>
+
+<section id="mechanisms">
+  <h2>Mechanism probes</h2>
+  <div class="grid3" id="attn-panels"></div>
+  <div class="grid2">
+    <figure><div class="fig-title">C3: zero one input channel</div><svg id="c3-chart" role="img" aria-label="C3 channel zeroing"></svg>
+      <figcaption>Δτ on 102 validation rows when one channel of the condition image is zeroed. Only the last verifier
+      layer and the prompt length matter.</figcaption></figure>
+    <figure><div class="fig-title">C1 / C2: FiLM spread across prompts per block</div><svg id="film-chart" role="img" aria-label="FiLM spread per block"></svg>
+      <figcaption>Across-prompt standard deviation of γ divided by its mean magnitude. The modulation does vary with the
+      prompt, yet the output LoRA varies only moderately.</figcaption></figure>
+  </div>
+  <figure><div class="fig-title">D3: noise seeds and refinement steps</div><div class="scroll"><table id="d3-table"></table></div>
+    <figcaption>Same prompt, three noise seeds: the LoRA spread (relative to ‖ΔW‖) equals the spread across prompts, and τ
+    does not move. Evaluating with K = 1 or 2 steps instead of the trained 4 changes τ by less than 0.003.</figcaption></figure>
+</section>
+
+<section id="contrastive">
+  <h2>Contrastive runs: training dynamics</h2>
+  <div class="grid2" id="contr-panels"></div>
+  <figcaption class="prose" style="margin-top:8px">Training gap L_cross − L_own for same-domain and cross-domain partner pairs
+  (W&amp;B, thinned). At λ 0.1 the gap jumps between updates 2,400 and 2,600 and stays high, while validation τ stays
+  smooth (see Training curves). The hinge was active on 55 % of episodes in the last tenth of training (λ 0.05: 84 %).
+  Same-domain partners: 16–17 % of pairs.</figcaption>
+</section>
+
+<section id="cost">
+  <h2>Cost</h2>
+  <figure><div class="scroll"><table id="cost-table"></table></div>
+    <figcaption>GPU seconds per update (median over training, W&amp;B), generator forward milliseconds per prompt, peak GPU
+    memory, share of updates with clipped gradients, and wall-clock training hours (two runs sharing one host).</figcaption></figure>
+</section>
+
+<section id="caveats">
+  <h2>Comparability and limits</h2>
+  <div class="grid2">
+    <figure><div class="fig-title">Why the readout multiplier: smoke, arm M</div><svg id="smoke-chart" role="img" aria-label="Gradient norm in the smoke runs"></svg>
+      <div class="legend" id="smoke-legend"></div>
+      <figcaption>Gradient norm per update (log scale; clip at 0.85). Multiplier 1: diverges during warmup (97 % of updates
+      clipped). The plan's fallback, lr 5e-5 with 200 warmup updates: still 99 % clipped. Multiplier 1/32 at lr 1e-4:
+      5 % clipped.</figcaption></figure>
+    <div class="prose">
+      <h3>What is and is not comparable</h3>
+      <ul class="tight">
+        <li><b>The 8 token arms with each other: clean.</b> Same skeleton, unembedding, multiplier, lr, data, schedule and
+          seed. Only the backbone operation differs.</li>
+        <li><b>Token arms with the big generator: two confounds.</b> (1) The readout scale (1/32 vs the big generator's
+          unscaled heads). (2) The prompt-independent part: A0/B0 train as a plain static LoRA, while the big generator
+          learns its average LoRA through large zero-initialised heads, and that average already beats static (+0.025).</li>
+        <li><b>Contrastive runs with the big generator: clean.</b> Identical except the loss term (and 2.4× the GPU time per update).</li>
+        <li><b>One seed per arm.</b> Earlier NEWMIX seed noise ≈ 0.02 τ; differences below that are not claims.</li>
+        <li><b>Analyses use the 600 validation rows;</b> the test set is used only for the headline τ.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="next">
+  <h2>Open questions and next steps</h2>
+  <div class="prose"><ul class="tight">
+    <li><b>Readout scale:</b> run the prepared ablation, M with multiplier 1/8 (<code>backbones/mlp_um8.yaml</code>). It was
+      not run because it is an 11th training outside the 10 requested.</li>
+    <li><b>Optimiser path vs generator:</b> a constant-input twin of the big generator would show whether its better
+      average LoRA comes from training through a head rather than from reading prompts.</li>
+    <li><b>Second seed</b> for contrastive λ 0.1 and the big generator, to confirm the reading-gate pass and the abrupt
+      specialisation.</li>
+    <li><b>Longer training:</b> every curve still rises at 4,000 updates.</li>
+    <li><b>Richer condition:</b> every reader relies on verifier layer 4 alone; earlier layers or more of the prompt may
+      be needed for prompt-level reading.</li>
+  </ul>
+  <h3>Reproduce</h3>
+  <p>Recipes <code>examples/dflash-lora/backbones/</code>, matrices <code>examples/dflash-lora/matrices/backbones24k_*.yaml</code>,
+  queue <code>scripts/dflash_port/backbones/queue_24k.sh</code>, analyses <code>analysis_queue.sh</code>, export
+  <code>export_report.py</code>, report <code>reporting/dflash/BACKBONES.md</code>, decisions <code>dflash_port/backbones/PLAN.md</code> §10.
+  Models on Hugging Face (private): <code>erdem-erdem/dyn-spec-dflash-&lt;run&gt;</code>; W&amp;B project
+  <code>dyn-spec-dflash-v1</code>, runs <code>dflash-&lt;run&gt;-gseed42</code>.</p></div>
+  <p class="foot" id="foot"></p>
+</section>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById("data").textContent);
+  const A = D.arms, byKey = Object.fromEntries(A.map(a => [a.key, a]));
+  const NS = "http://www.w3.org/2000/svg";
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const FAM = { reference: "--fam-ref", backbone: "--fam-bb", contrastive: "--fam-ct", ablation: "--fam-ab" };
+  const FAMNAME = { reference: "Existing 24K arms", backbone: "Token backbones (new)", contrastive: "Big generator + contrastive (new)" };
+  const famColor = a => `var(${FAM[a.family]})`;
+  const fmt = (x, n = 3) => x == null ? "–" : x.toFixed(n);
+  const sgn = (x, n = 3) => x == null ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(n);
+  const sig = (lo, hi) => lo > 0 || hi < 0;
+  const order = ["base", "static", "amb", "big", "fullft", "M", "A1", "A2", "A3", "D3", "C1", "C2", "C3", "CT1", "CT05"].filter(k => byKey[k]);
+  const tip = document.getElementById("tip");
+  function showTip(e, html) { tip.innerHTML = html; tip.hidden = false; moveTip(e); }
+  function moveTip(e) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY + 14;
+    if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+    tip.style.left = x + "px"; tip.style.top = y + "px"; }
+  function hideTip() { tip.hidden = true; }
+  function el(tag, attrs = {}, parent) { const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      // CSS variables resolve reliably only in style, not in SVG presentation attributes.
+      if ((k === "fill" || k === "stroke") && String(v).includes("var(")) n.style.setProperty(k, v); else n.setAttribute(k, v);
+    }
+    if (parent) parent.appendChild(n); return n; }
+  function txt(parent, x, y, s, attrs = {}) { const t = el("text", { x, y, ...attrs }, parent); t.textContent = s; return t; }
+  function hover(node, html) { node.addEventListener("mousemove", e => showTip(e, html)); node.addEventListener("mouseleave", hideTip);
+    node.setAttribute("tabindex", "0"); node.addEventListener("focus", e => { const r = node.getBoundingClientRect();
+      showTip({ clientX: r.right, clientY: r.top }, html); }); node.addEventListener("blur", hideTip); }
+  function seg(id, options, initial, onChange) { const box = document.getElementById(id);
+    options.forEach(([val, label]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+      b.setAttribute("aria-pressed", String(val === initial)); b.addEventListener("click", () => {
+        box.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); onChange(val); });
+      box.appendChild(b); }); onChange(initial); }
+  function ticks(lo, hi, n = 5) { const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= step0); const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10)); return out; }
+  const SPLITS = [["test", "Test"], ["validation", "Validation"], ["ood", "OOD v4"]];
+  const diff = (ka, kb, split) => D.diffs.find(d => d.ka === ka && d.kb === kb && d.split === split);
+
+  document.getElementById("meta-gen").textContent = "data " + D.generated;
+
+  // ---------- findings tiles
+  const t = s => byKey[s].perf.test.tau;
+  const tokenTest = ["M", "A1", "A2", "A3", "D3", "C1", "C2", "C3"].map(t);
+  const gap = ["M", "A1", "A2", "A3", "D3", "C1", "C2", "C3"].map(k => diff(k, "big", "test").d);
+  const tiles = [
+    [`${Math.min(...tokenTest).toFixed(3)}–${Math.max(...tokenTest).toFixed(3)}`, "test τ, all 8 token backbones", `Static LoRA r64: ${t("static").toFixed(3)}. Big generator: ${t("big").toFixed(3)}.`],
+    [`${sgn(Math.max(...gap))} to ${sgn(Math.min(...gap))}`, "token backbones − big generator (test)", "Every 95 % interval excludes 0. Between the 8 operations: no significant difference."],
+    [sgn(byKey.CT1.controls.centroid[0]), "λ 0.1: domain centroid vs own LoRA", "The only generator whose own LoRA beats its domain's mean LoRA (reading gate passed)."],
+    [`${Math.round(D.probes.attn_cross.share[0][4] * 100)} %`, "A2 cross-attention on verifier layer 4", "Of 5 layers + length. Same for q, k, v, o tokens."],
+  ];
+  const tileBox = document.getElementById("finding-tiles");
+  tiles.forEach(([n, l, p]) => { const d = document.createElement("div"); d.className = "finding";
+    d.innerHTML = `<div class="num">${n}</div><div class="lbl">${l}</div><p>${p}</p>`; tileBox.appendChild(d); });
+
+  // ---------- arm cards
+  const CARDS = [
+    ["M", "MLP over tokens", "36 residual MLP blocks at width 2,048 on [all condition tokens ; position]. Tokens never interact.", "Separates “MLP is weak” from the old 32-d code and 436M of heads."],
+    ["A1", "Self-attention", "24 transformer blocks over [6 condition tokens ; 1,280 output tokens], full bidirectional attention.", "Does joint attention beat independent generation?"],
+    ["A2", "Self + cross-attention", "20 blocks: output↔output self-attention, then cross-attention to the condition, then MLP.", "Does a dedicated read path help the reader?"],
+    ["A3", "Cross-attention only", "24 blocks of cross-attention to the condition plus MLP; no token–token attention.", "A2 vs A3: what token coordination adds."],
+    ["D3", "Denoising refiner", "A1's network with adaLN-Zero step embedding, 17 blocks, applied K = 4 times from u + N(0, 1); KL through all steps.", "Does iterative refinement help?"],
+    ["C1", "1D convolution", "22 blocks of k = 3 convolution over the layer-major token sequence, FiLM from the mean condition token.", "Locality prior vs global attention."],
+    ["C2", "2D convolution", "15 blocks of 3 × 3 convolution over the (20 modules × 64 ranks) grid, FiLM.", "Is the structure 2D?"],
+    ["C3", "Hyper-convolution (DnD)", "The summary as a 6 × 64 × 64 image; ramp 128 → 1,024 channels, 41 hyper-conv blocks; pooled to the 20 × 64 grid.", "Does convolving the condition's own structure help?"],
+    ["CT1", "Big generator + contrastive λ 0.1", "Unchanged 448.8M MLP generator; KL + 0.1 · cross-apply hinge.", "Does rewarding prompt-specific LoRAs help?"],
+    ["CT05", "Big generator + contrastive λ 0.05", "As above with λ 0.05.", "Sensitivity to λ."],
+  ];
+  const cards = document.getElementById("arm-cards");
+  CARDS.forEach(([k, h, p, q]) => { const a = byKey[k]; if (!a) return; const pc = a.params || {};
+    const size = pc.backbone_module ? `${(pc.total / 1e6).toFixed(1)}M total · backbone ${(pc.backbone_module / 1e6).toFixed(1)}M` : `${((pc.total || 448.79e6) / 1e6).toFixed(1)}M total`;
+    const d = document.createElement("div"); d.className = "arm";
+    d.innerHTML = `<div class="tag" style="color:${famColor(a)}">${k}</div><h4>${h}</h4><p>${p}</p><div class="q">${size}</div><div class="q">${q}</div>`;
+    cards.appendChild(d); });
+  const DEV = [
+    "Readout multiplier 1/32 on the unembedding for all 8 token arms (without it every arm diverged; lr 5e-5 did not help).",
+    "D3 depth 17 (not 20) and C3 depth 41, so every backbone lands within 330M ± 10 %.",
+    "D3 uses activation checkpointing (K = 4 needed more than 80 GB without it; no numerical effect).",
+    "Contrastive partner drawn uniformly from the other 17 prompts (user decision), not a derangement.",
+    "D3 evaluation noise fixed per row (seeded by the row's conditioning).",
+    "Same lr (1e-4) for all 10 runs; the plan's per-arm lr rule was applied on the smoke and replaced by the multiplier.",
+  ];
+  DEV.forEach(s => { const li = document.createElement("li"); li.textContent = s; document.getElementById("deviations").appendChild(li); });
+
+  // ---------- family legend
+  const fl = document.getElementById("fam-legend");
+  Object.entries(FAMNAME).forEach(([f, n]) => { fl.insertAdjacentHTML("beforeend", `<span><span class="swatch" style="background:var(${FAM[f]})"></span>${n}</span>`); });
+
+  // ---------- performance dot chart
+  const perfSvg = document.getElementById("perf-chart");
+  function drawPerf(split) {
+    perfSvg.innerHTML = ""; const W = 980, rowH = 24, top = 26, left = 190, right = 70, H = top + order.length * rowH + 24;
+    perfSvg.setAttribute("viewBox", `0 0 ${W} ${H}`); perfSvg.setAttribute("width", W);
+    const vals = order.map(k => byKey[k].perf[split]?.tau).filter(v => v != null);
+    const lo = Math.min(...vals) - 0.02, hi = Math.max(...vals) + 0.02, x = v => left + (v - lo) / (hi - lo) * (W - left - right);
+    ticks(lo, hi, 6).forEach(v => { el("line", { x1: x(v), x2: x(v), y1: top - 6, y2: H - 20, class: "grid" }, perfSvg);
+      txt(perfSvg, x(v), H - 6, v.toFixed(2), { "text-anchor": "middle", class: "mono" }); });
+    [["static", "static"], ["big", "big generator"]].forEach(([k, n]) => { const v = byKey[k].perf[split].tau;
+      el("line", { x1: x(v), x2: x(v), y1: top - 10, y2: H - 20, class: "zero" }, perfSvg); txt(perfSvg, x(v) + 4, top - 12, n, { class: "mono" }); });
+    order.forEach((k, i) => { const a = byKey[k], v = a.perf[split]?.tau; const y = top + i * rowH + rowH / 2;
+      txt(perfSvg, left - 10, y + 4, a.short + (a.family === "backbone" ? ` · ${a.sub}` : ""), { "text-anchor": "end", class: "lab" });
+      if (v == null) return; el("line", { x1: left, x2: x(v), y1: y, y2: y, stroke: css("--rule-2"), "stroke-width": 1 }, perfSvg);
+      const c = el("circle", { cx: x(v), cy: y, r: 5.5, fill: famColor(a), stroke: css("--surface"), "stroke-width": 2 }, perfSvg);
+      txt(perfSvg, x(v) + 10, y + 4, v.toFixed(3), { class: "mono" });
+      const p = a.perf[split]; hover(c, `<b>${a.name}</b><br><span class="num">τ ${fmt(p.tau)} · AR ${fmt(p.rate)} · full-block ${fmt(p.full_acc)}</span>`); });
+  }
+  seg("perf-split", SPLITS, "test", drawPerf);
+
+  // ---------- performance table
+  const groups = [["Existing 24K arms", ["base", "static", "amb", "big", "fullft"]], ["Token backbones", ["M", "A1", "A2", "A3", "D3", "C1", "C2", "C3"]], ["Big generator + contrastive", ["CT1", "CT05"]]];
+  let h = `<tr><th>Arm</th><th>val τ</th><th>test τ</th><th>test AR</th><th>test full-block</th><th>OOD τ</th><th>Δ test vs static</th><th>Δ test vs big gen.</th><th>params</th></tr>`;
+  groups.forEach(([g, ks]) => { h += `<tr class="group"><td colspan="9">${g}</td></tr>`; ks.forEach(k => { const a = byKey[k]; if (!a) return; const p = a.perf;
+    const ds = diff(k, "static", "test"), db = diff(k, "big", "test"); const cell = d => d ? `${sgn(d.d)}${sig(d.lo, d.hi) ? "*" : ""}` : "–";
+    h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td><td class="num">${fmt(p.validation?.tau)}</td><td class="num">${fmt(p.test?.tau)}</td><td class="num">${fmt(p.test?.rate)}</td><td class="num">${fmt(p.test?.full_acc)}</td><td class="num">${fmt(p.ood?.tau)}</td><td class="num">${cell(ds)}</td><td class="num">${cell(db)}</td><td class="num">${a.params ? (a.params.total / 1e6).toFixed(1) + "M" : (k === "big" || k.startsWith("CT") ? "448.8M" : k === "amb" ? "23.6M" : "–")}</td></tr>`; }); });
+  document.getElementById("perf-table").innerHTML = h;
+
+  // ---------- per-domain table
+  const CATS = ["math", "code", "science", "chat", "roleplay", "formal"];
+  const heat = (v, max) => { if (v == null || v <= 0) return "transparent"; const r = Math.min(v / max, 1); return `var(--heat-${r > .75 ? 4 : r > .5 ? 3 : r > .25 ? 2 : 1})`; };
+  const heatInk = (v, max) => v != null && v / max > .5 ? "color:var(--heat-ink)" : "";
+  h = `<tr><th>Arm</th>${CATS.map(c => `<th>${c}</th>`).join("")}</tr>`;
+  const gmax = Math.max(...order.flatMap(k => CATS.map(c => (byKey[k].cats[c] ?? 0) - byKey.static.cats[c])));
+  order.forEach(k => { const a = byKey[k]; h += `<tr><td>${a.name}</td>${CATS.map(c => { const v = a.cats[c], g = v - byKey.static.cats[c];
+    return `<td class="num" style="background:${heat(g, gmax)};${heatInk(g, gmax)}" title="${sgn(g, 2)} vs static">${fmt(v, 2)}</td>`; }).join("")}</tr>`; });
+  document.getElementById("cat-table").innerHTML = h;
+
+  // ---------- forest plot
+  const forest = document.getElementById("forest"); let fRef = "big", fSplit = "test";
+  function drawForest() {
+    forest.innerHTML = ""; const keys = order.filter(k => k !== fRef && k !== "base" && diff(k, fRef, fSplit));
+    const W = 980, rowH = 24, top = 20, left = 190, right = 150, H = top + keys.length * rowH + 30;
+    forest.setAttribute("viewBox", `0 0 ${W} ${H}`); forest.setAttribute("width", W);
+    const ds = keys.map(k => diff(k, fRef, fSplit)); const lo = Math.min(0, ...ds.map(d => d.lo)) - 0.01, hi = Math.max(0, ...ds.map(d => d.hi)) + 0.01;
+    const x = v => left + (v - lo) / (hi - lo) * (W - left - right);
+    ticks(lo, hi, 6).forEach(v => { el("line", { x1: x(v), x2: x(v), y1: top - 4, y2: H - 22, class: "grid" }, forest); txt(forest, x(v), H - 6, sgn(v, 2), { "text-anchor": "middle", class: "mono" }); });
+    el("line", { x1: x(0), x2: x(0), y1: top - 8, y2: H - 22, class: "zero" }, forest);
+    keys.forEach((k, i) => { const a = byKey[k], d = ds[i], y = top + i * rowH + rowH / 2, s = sig(d.lo, d.hi);
+      txt(forest, left - 10, y + 4, a.short, { "text-anchor": "end", class: "lab" });
+      el("line", { x1: x(d.lo), x2: x(d.hi), y1: y, y2: y, stroke: famColor(a), "stroke-width": 2, "stroke-linecap": "round" }, forest);
+      const c = el("circle", { cx: x(d.d), cy: y, r: 5, fill: s ? famColor(a) : css("--surface"), stroke: famColor(a), "stroke-width": 2 }, forest);
+      txt(forest, W - right + 10, y + 4, `${sgn(d.d)} [${sgn(d.lo)}, ${sgn(d.hi)}]`, { class: "mono" });
+      hover(c, `<b>${a.name} − ${byKey[fRef].name}</b><br><span class="num">${fSplit}: ${sgn(d.d)} [${sgn(d.lo)}, ${sgn(d.hi)}]</span>${s ? "<br>interval excludes 0" : ""}`); });
+  }
+  seg("cmp-ref", [["big", "vs big generator"], ["static", "vs static r64"], ["amb", "vs A·M·B"]], "big", v => { fRef = v; drawForest(); });
+  seg("cmp-split", SPLITS, "test", v => { fSplit = v; drawForest(); });
+
+  // ---------- planned pairs
+  const PAIRS = [["A1", "M", "attention vs MLP"], ["A2", "A1", "dedicated read path"], ["A2", "A3", "token coordination"], ["A3", "M", "attention reading vs MLP"],
+    ["D3", "A1", "iterative refinement"], ["C1", "A1", "locality vs global attention"], ["C2", "C1", "2D vs 1D structure"], ["C3", "M", "convolving the condition"], ["CT05", "CT1", "λ 0.05 vs λ 0.1"]];
+  const pairsSvg = document.getElementById("pairs");
+  function drawPairs(split) {
+    pairsSvg.innerHTML = ""; const rows = PAIRS.map(([a, b, q]) => { let d = diff(a, b, split), flip = false;
+      if (!d) { const r = diff(b, a, split); if (r) { d = { d: -r.d, lo: -r.hi, hi: -r.lo }; flip = true; } } return { a, b, q, d }; }).filter(r => r.d);
+    const W = 980, rowH = 26, top = 20, left = 330, right = 150, H = top + rows.length * rowH + 30;
+    pairsSvg.setAttribute("viewBox", `0 0 ${W} ${H}`); pairsSvg.setAttribute("width", W);
+    const lo = Math.min(-0.03, ...rows.map(r => r.d.lo)) - 0.005, hi = Math.max(0.03, ...rows.map(r => r.d.hi)) + 0.005;
+    const x = v => left + (v - lo) / (hi - lo) * (W - left - right);
+    ticks(lo, hi, 6).forEach(v => { el("line", { x1: x(v), x2: x(v), y1: top - 4, y2: H - 22, class: "grid" }, pairsSvg); txt(pairsSvg, x(v), H - 6, sgn(v, 2), { "text-anchor": "middle", class: "mono" }); });
+    el("line", { x1: x(0), x2: x(0), y1: top - 8, y2: H - 22, class: "zero" }, pairsSvg);
+    rows.forEach((r, i) => { const y = top + i * rowH + rowH / 2, s = sig(r.d.lo, r.d.hi), col = famColor(byKey[r.a]);
+      txt(pairsSvg, left - 10, y + 4, `${byKey[r.a].short} − ${byKey[r.b].short}  (${r.q})`, { "text-anchor": "end", class: "lab" });
+      el("line", { x1: x(r.d.lo), x2: x(r.d.hi), y1: y, y2: y, stroke: col, "stroke-width": 2, "stroke-linecap": "round" }, pairsSvg);
+      const c = el("circle", { cx: x(r.d.d), cy: y, r: 5, fill: s ? col : css("--surface"), stroke: col, "stroke-width": 2 }, pairsSvg);
+      txt(pairsSvg, W - right + 10, y + 4, `${sgn(r.d.d)} [${sgn(r.d.lo)}, ${sgn(r.d.hi)}]`, { class: "mono" });
+      hover(c, `<b>${byKey[r.a].name} − ${byKey[r.b].name}</b><br>${r.q}<br><span class="num">${split}: ${sgn(r.d.d)} [${sgn(r.d.lo)}, ${sgn(r.d.hi)}]</span>`); });
+  }
+  seg("pair-split", SPLITS, "test", drawPairs);
+
+  // ---------- training curves
+  const curveSvg = document.getElementById("curve-chart");
+  const SETS = { all: order.filter(k => byKey[k].curve), refs: ["static", "amb", "big", "fullft", "M", "A2"], bb: ["static", "big", "M", "A1", "A2", "A3", "D3", "C1", "C2", "C3"], ct: ["static", "big", "CT1", "CT05"] };
+  function drawCurves(set) {
+    curveSvg.innerHTML = ""; const keys = SETS[set].filter(k => byKey[k]?.curve); const W = 980, H = 380, l = 56, r = 150, tp = 16, b = 34;
+    curveSvg.setAttribute("viewBox", `0 0 ${W} ${H}`); curveSvg.setAttribute("width", W);
+    const all = keys.flatMap(k => byKey[k].curve.map(p => p[1])); const lo = Math.min(...all) - 0.01, hi = Math.max(...all) + 0.01;
+    const x = u => l + u / 4000 * (W - l - r), y = v => tp + (hi - v) / (hi - lo) * (H - tp - b);
+    ticks(lo, hi, 6).forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, curveSvg); txt(curveSvg, l - 8, y(v) + 4, v.toFixed(2), { "text-anchor": "end", class: "mono" }); });
+    [0, 1000, 2000, 3000, 4000].forEach(u => txt(curveSvg, x(u), H - 12, u.toLocaleString("en"), { "text-anchor": "middle", class: "mono" }));
+    txt(curveSvg, (l + W - r) / 2, H, "update", { "text-anchor": "middle" });
+    const lines = {}; const labelled = new Set(["static", "big", "fullft", "CT1", "amb", "A2", "M"]);
+    const ends = [];
+    keys.forEach(k => { const a = byKey[k]; const d = a.curve.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+      lines[k] = el("path", { d, fill: "none", stroke: famColor(a), "stroke-width": a.family === "reference" ? 2 : 1.6, "stroke-dasharray": a.key === "static" ? "5 4" : "none", opacity: 0.9 }, curveSvg);
+      const last = a.curve[a.curve.length - 1]; if (labelled.has(k) || keys.length <= 6) ends.push({ k, y: y(last[1]) }); });
+    ends.sort((p, q) => p.y - q.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+    ends.forEach(e => txt(curveSvg, W - r + 8, e.y + 4, byKey[e.k].short, { class: "lab" }));
+    const cross = el("line", { y1: tp, y2: H - b, class: "axis", visibility: "hidden" }, curveSvg);
+    const hit = el("rect", { x: l, y: tp, width: W - l - r, height: H - tp - b, fill: "transparent" }, curveSvg);
+    hit.addEventListener("mousemove", e => { const pt = curveSvg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(curveSvg.getScreenCTM().inverse());
+      const u = Math.round(((p.x - l) / (W - l - r) * 4000) / 250) * 250; if (u < 0 || u > 4000) return; cross.setAttribute("x1", x(u)); cross.setAttribute("x2", x(u)); cross.setAttribute("visibility", "visible");
+      const rows = keys.map(k => [k, byKey[k].curve.find(q => q[0] === u)?.[1]]).filter(r => r[1] != null).sort((a, b) => b[1] - a[1]);
+      let near = null, dist = 1e9; rows.forEach(([k, v]) => { const dd = Math.abs(y(v) - p.y); if (dd < dist) { dist = dd; near = k; } });
+      Object.entries(lines).forEach(([k, n]) => n.setAttribute("opacity", k === near ? 1 : 0.35));
+      showTip(e, `<b>update ${u.toLocaleString("en")}</b><br>` + rows.map(([k, v]) => `<span class="swatch" style="background:${famColor(byKey[k])}"></span>${k === near ? "<b>" : ""}${byKey[k].short} <span class="num">${v.toFixed(3)}</span>${k === near ? "</b>" : ""}`).join("<br>")); });
+    hit.addEventListener("mouseleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); Object.values(lines).forEach(n => n.setAttribute("opacity", 0.9)); });
+  }
+  seg("curve-set", [["bb", "Token backbones"], ["ct", "Contrastive"], ["refs", "References"], ["all", "All"]], "bb", drawCurves);
+
+  // ---------- reading controls table
+  const CTRL = [["swap_same", "swap same"], ["swap_cross", "swap cross"], ["mean", "mean"], ["centroid", "centroid"], ["bias_only", "static path"], ["pca_2", "top-2 PCs"], ["base", "no LoRA"]];
+  const ctrlArms = order.filter(k => byKey[k].controls);
+  const cmax = 0.3;
+  const shade = v => { if (v == null || v >= 0) return "transparent"; const r = Math.min(-v / cmax, 1); return `var(--heat-${r > .75 ? 4 : r > .4 ? 3 : r > .12 ? 2 : r > .02 ? 1 : 0})`; };
+  h = `<tr><th>Arm</th><th>own τ</th>${CTRL.map(c => `<th>${c[1]}</th>`).join("")}<th>reading gate</th></tr>`;
+  ctrlArms.forEach(k => { const a = byKey[k]; const g = a.gate || {};
+    const fails = Object.entries(g).filter(([n, v]) => n !== "pass" && v !== true).map(([n]) => n.replace("own_beats_", "").replace("_test", "").replace("_", " "));
+    h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td><td class="num">${fmt(a.own)}</td>` +
+      CTRL.map(([c]) => { const v = a.controls[c]; if (!v) return "<td>–</td>"; const s = sig(v[1], v[2]);
+        return `<td class="num" style="background:${shade(v[0])};${v[0] < -0.12 ? "color:var(--heat-ink)" : ""}" title="95 % [${sgn(v[1])}, ${sgn(v[2])}]">${sgn(v[0])}${s ? "*" : ""}</td>`; }).join("") +
+      `<td>${g.pass ? '<span class="pill pass">pass</span>' : `<span class="pill fail">fail</span> <span style="color:var(--ink-3);font-size:12px">${fails.join(", ")}</span>`}</td></tr>`; });
+  document.getElementById("ctrl-table").innerHTML = h;
+
+  // ---------- attribution chart
+  const attrSvg = document.getElementById("attr-chart");
+  (function () { const keys = ctrlArms; const W = 980, rowH = 24, top = 10, left = 190, right = 200, H = top + keys.length * rowH + 30;
+    attrSvg.setAttribute("viewBox", `0 0 ${W} ${H}`); attrSvg.setAttribute("width", W);
+    const gains = keys.map(k => -byKey[k].controls.base[0]); const mx = Math.max(...gains) * 1.05, x = v => left + v / mx * (W - left - right);
+    ticks(0, mx, 5).forEach(v => { el("line", { x1: x(v), x2: x(v), y1: top, y2: H - 22, class: "grid" }, attrSvg); txt(attrSvg, x(v), H - 6, v.toFixed(2), { "text-anchor": "middle", class: "mono" }); });
+    keys.forEach((k, i) => { const a = byKey[k], gain = gains[i], meanLoss = Math.max(0, -a.controls.mean[0]); const keep = gain - meanLoss, y = top + i * rowH + 4;
+      txt(attrSvg, left - 10, y + 12, a.short, { "text-anchor": "end", class: "lab" });
+      el("rect", { x: left, y, width: Math.max(0, x(keep) - left), height: 15, rx: 3, fill: famColor(a) }, attrSvg);
+      const dyn = el("rect", { x: x(keep) + 1, y, width: Math.max(0, x(gain) - x(keep) - 1), height: 15, rx: 3, fill: famColor(a), opacity: 0.35 }, attrSvg);
+      txt(attrSvg, x(gain) + 8, y + 12, `gain ${gain.toFixed(3)} · prompt-dependent ${(meanLoss / gain * 100).toFixed(0)} %`, { class: "mono" });
+      hover(dyn, `<b>${a.name}</b><br><span class="num">gain over base ${gain.toFixed(3)}<br>kept by mean LoRA ${keep.toFixed(3)}<br>prompt-dependent ${meanLoss.toFixed(3)}</span>`); });
+  })();
+
+  // ---------- dynamism scatter
+  (function () { const s = document.getElementById("dyn-scatter"); const keys = order.filter(k => byKey[k].dyn); const W = 480, H = 340, l = 52, r = 20, tp = 14, b = 40;
+    s.setAttribute("viewBox", `0 0 ${W} ${H}`); const xs = keys.map(k => byKey[k].dyn.rho), ys = keys.map(k => byKey[k].perf.test.tau);
+    const x = v => l + v / 0.8 * (W - l - r), ylo = Math.min(...ys) - 0.01, yhi = Math.max(...ys) + 0.012, y = v => tp + (yhi - v) / (yhi - ylo) * (H - tp - b);
+    ticks(ylo, yhi, 5).forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, s); txt(s, l - 6, y(v) + 4, v.toFixed(2), { "text-anchor": "end", class: "mono" }); });
+    [0, 0.2, 0.4, 0.6, 0.8].forEach(v => txt(s, x(v), H - 20, v.toFixed(1), { "text-anchor": "middle", class: "mono" }));
+    txt(s, (l + W - r) / 2, H - 4, "ρ (prompt dependence of ΔW)", { "text-anchor": "middle" });
+    txt(s, 4, tp - 2, "test τ", {});
+    keys.forEach(k => { const a = byKey[k], cx = x(a.dyn.rho), cy = y(a.perf.test.tau);
+      const c = el("circle", { cx, cy, r: 6, fill: famColor(a), stroke: css("--surface"), "stroke-width": 2 }, s);
+      txt(s, cx + 8, cy - 6, a.short, { class: "lab", "font-size": 11 });
+      hover(c, `<b>${a.name}</b><br><span class="num">ρ ${fmt(a.dyn.rho)} · test τ ${fmt(a.perf.test.tau)}<br>η² ${fmt(a.dyn.eta2)} · eff. rank ${fmt(a.dyn.erank, 2)}</span>`); });
+  })();
+  (function () { const s = document.getElementById("dyn-erank"); const keys = order.filter(k => byKey[k].dyn); const W = 480, H = 340, l = 52, r = 20, tp = 14, b = 40;
+    s.setAttribute("viewBox", `0 0 ${W} ${H}`); const x = v => l + v * (W - l - r), lr = v => Math.log10(Math.max(v, 1)), ymax = 2, y = v => tp + (ymax - lr(v)) / ymax * (H - tp - b);
+    [1, 3, 10, 30, 100].forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, s); txt(s, l - 6, y(v) + 4, v, { "text-anchor": "end", class: "mono" }); });
+    [0, 0.25, 0.5, 0.75, 1].forEach(v => txt(s, x(v), H - 20, v.toFixed(2), { "text-anchor": "middle", class: "mono" }));
+    txt(s, (l + W - r) / 2, H - 4, "η² (between-domain share of ΔW variance)", { "text-anchor": "middle" }); txt(s, 4, tp - 2, "effective rank", {});
+    const placed = [];
+    keys.forEach(k => { const a = byKey[k], cx = x(a.dyn.eta2), cy = y(a.dyn.erank);
+      const c = el("circle", { cx, cy, r: 6, fill: famColor(a), stroke: css("--surface"), "stroke-width": 2 }, s);
+      let ly = cy - 8; while (placed.some(p => Math.abs(p.x - cx) < 40 && Math.abs(p.y - ly) < 12)) ly += 12; placed.push({ x: cx, y: ly });
+      txt(s, cx + 8, ly, a.short, { class: "lab", "font-size": 11 });
+      hover(c, `<b>${a.name}</b><br><span class="num">effective rank ${fmt(a.dyn.erank, 2)} · k90 ${a.dyn.k90}<br>η² ${fmt(a.dyn.eta2)}</span>`); });
+  })();
+  h = `<tr><th>Arm</th><th>ρ</th><th>dynamic share</th><th>η²</th><th>eff. rank</th><th>k90</th><th>top-2</th><th>ρ q</th><th>ρ k</th><th>ρ v</th><th>ρ o</th></tr>`;
+  order.filter(k => byKey[k].dyn).forEach(k => { const a = byKey[k], d = a.dyn;
+    h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td><td class="num">${fmt(d.rho)}</td><td class="num">${fmt(d.share, 4)}</td><td class="num">${fmt(d.eta2)}</td><td class="num">${fmt(d.erank, 2)}</td><td class="num">${d.k90}</td><td class="num">${fmt(d.explained[1])}</td>${["q_proj", "k_proj", "v_proj", "o_proj"].map(t => `<td class="num">${fmt(d.types[t], 2)}</td>`).join("")}</tr>`; });
+  document.getElementById("dyn-table").innerHTML = h;
+
+  // ---------- knockouts
+  const T4 = ["q_proj", "k_proj", "v_proj", "o_proj"];
+  const kshade = v => { if (v == null || v >= 0) return "transparent"; const r = Math.min(-v / 0.08, 1); return `var(--heat-${r > .75 ? 4 : r > .45 ? 3 : r > .2 ? 2 : r > .06 ? 1 : 0})`; };
+  h = `<tr><th>Arm</th><th>mean: all</th>${T4.map(t => `<th>mean: ${t[0]}</th>`).join("")}${T4.map(t => `<th>static: ${t[0]}</th>`).join("")}</tr>`;
+  order.filter(k => byKey[k].ko).forEach(k => { const a = byKey[k]; const c = n => { const v = a.ko[n]; if (!v) return "<td>–</td>"; const s = sig(v[1], v[2]);
+      return `<td class="num" style="background:${kshade(v[0])};${v[0] < -0.045 ? "color:var(--heat-ink)" : ""}" title="95 % [${sgn(v[1])}, ${sgn(v[2])}]">${sgn(v[0])}${s ? "*" : ""}</td>`; };
+    h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td>${c("mean:all")}${T4.map(t => c("mean:" + t)).join("")}${T4.map(t => c("static:" + t)).join("")}</tr>`; });
+  document.getElementById("ko-table").innerHTML = h;
+
+  // ---------- attention panels
+  const AP = document.getElementById("attn-panels");
+  [["attn_self", "A1"], ["attn_cross", "A2"], ["attn_crossonly", "A3"]].forEach(([p, k]) => { const d = D.probes[p]; const fig = document.createElement("figure");
+    fig.innerHTML = `<div class="fig-title">${k}: attention from output tokens to the condition</div>`; const s = el("svg", { role: "img", "aria-label": `${k} attention to condition tokens` }); fig.appendChild(s);
+    const W = 320, H = 210, l = 70, r = 10, tp = 10, b = 30; s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const toks = ["L0", "L1", "L2", "L3", "L4", "len"]; const share = d.share.map(row => row); const mean = toks.map((_, j) => share.reduce((s, row) => s + row[j], 0) / share.length);
+    const bw = (W - l - r) / toks.length, y = v => tp + (1 - v / 0.6) * (H - tp - b);
+    [0, 0.2, 0.4, 0.6].forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, s); txt(s, l - 6, y(v) + 4, Math.round(v * 100) + " %", { "text-anchor": "end", class: "mono" }); });
+    toks.forEach((tk, j) => { const x0 = l + j * bw + 6; const v = mean[j];
+      const rect = el("rect", { x: x0, y: y(v), width: bw - 12, height: Math.max(0, y(0) - y(v)), rx: 3, fill: "var(--fam-bb)" }, s);
+      txt(s, x0 + (bw - 12) / 2, H - 12, tk, { "text-anchor": "middle", class: "mono" });
+      hover(rect, `<b>${k} → ${tk === "len" ? "length token" : "verifier layer " + tk.slice(1)}</b><br>` + d.types.map((t, i) => `${t}: <span class="num">${(share[i][j] * 100).toFixed(1)} %</span>`).join("<br>")); });
+    const extra = k === "A1" ? `Only ${(d.mass_per_block.reduce((s, v) => s + v, 0) / d.mass_per_block.length * 100).toFixed(1)} % of A1's attention reaches the condition tokens at all (uniform: 0.47 %); bars show how that share splits.` :
+      `Cross-attention share per condition token, averaged over q, k, v, o tokens and blocks.`;
+    const own = d.own_key.length ? ` Output↔output attention on the same (layer, type) key: ${(d.own_key.reduce((s, v) => s + v, 0) / d.own_key.length * 100).toFixed(1)} % (uniform 5.0 %).` : "";
+    fig.insertAdjacentHTML("beforeend", `<figcaption>${extra}${own}</figcaption>`); AP.appendChild(fig); });
+
+  // ---------- C3 channel zeroing
+  (function () { const s = document.getElementById("c3-chart"), d = D.probes.hyperconv.zeroed; const keys = Object.keys(d); const W = 480, H = 230, l = 70, r = 60, tp = 10, b = 30;
+    s.setAttribute("viewBox", `0 0 ${W} ${H}`); const lo = Math.min(...Object.values(d)) - 0.005, hi = 0.01, x = v => l + (v - lo) / (hi - lo) * (W - l - r), rowH = (H - tp - b) / keys.length;
+    ticks(lo, hi, 4).forEach(v => { el("line", { x1: x(v), x2: x(v), y1: tp, y2: H - b, class: "grid" }, s); txt(s, x(v), H - 10, sgn(v, 2), { "text-anchor": "middle", class: "mono" }); });
+    el("line", { x1: x(0), x2: x(0), y1: tp, y2: H - b, class: "zero" }, s);
+    keys.forEach((k, i) => { const v = d[k], y = tp + i * rowH + rowH * 0.2; txt(s, l - 8, y + rowH * 0.45, k === "length" ? "length" : "layer " + k.slice(5), { "text-anchor": "end", class: "lab" });
+      const rect = el("rect", { x: Math.min(x(0), x(v)), y, width: Math.abs(x(v) - x(0)), height: rowH * 0.6, rx: 3, fill: "var(--fam-bb)" }, s);
+      txt(s, Math.max(x(0), x(v)) + 6, y + rowH * 0.45, sgn(v), { class: "mono" }); hover(rect, `<b>C3, channel ${k} zeroed</b><br><span class="num">Δτ ${sgn(v)}</span>`); });
+  })();
+  // ---------- FiLM spread
+  (function () { const s = document.getElementById("film-chart"); const W = 480, H = 230, l = 44, r = 60, tp = 10, b = 34; s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const series = [["conv1d", "C1", "var(--fam-bb)", "none"], ["conv2d", "C2", "var(--fam-bb)", "5 4"]]; const mx = 1.1;
+    const n = Math.max(...series.map(([p]) => D.probes[p].gamma.length)); const x = i => l + i / (n - 1) * (W - l - r), y = v => tp + (mx - v) / mx * (H - tp - b);
+    [0, 0.25, 0.5, 0.75, 1].forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, s); txt(s, l - 6, y(v) + 4, v.toFixed(2), { "text-anchor": "end", class: "mono" }); });
+    txt(s, (l + W - r) / 2, H - 4, "block", { "text-anchor": "middle" });
+    series.forEach(([p, k, c, dash]) => { const g = D.probes[p].gamma; el("path", { d: g.map((v, i) => `${i ? "L" : "M"}${x(i * (n - 1) / (g.length - 1)).toFixed(1)},${y(v).toFixed(1)}`).join(""), fill: "none", stroke: c, "stroke-width": 2, "stroke-dasharray": dash }, s);
+      txt(s, W - r + 6, y(g[g.length - 1]) + 4, k, { class: "lab" }); });
+  })();
+  // ---------- D3 table
+  (function () { const d = D.probes.denoise; const tau = d.tau;
+    document.getElementById("d3-table").innerHTML = `<tr><th>Quantity</th><th>value</th></tr>
+      <tr><td>LoRA spread across 3 noise seeds, same prompt (‖ΔW_s − ΔW_s′‖ / ‖ΔW‖)</td><td class="num">${fmt(d.seed_spread)}</td></tr>
+      <tr><td>Spread across prompts (ρ)</td><td class="num">${fmt(d.across_rho)}</td></tr>
+      <tr><td>τ, seed 0 / 1 / 2 (600 validation rows)</td><td class="num">${fmt(tau.seed0)} / ${fmt(tau.seed1)} / ${fmt(tau.seed2)}</td></tr>
+      <tr><td>τ with K = 1 / 2 / 4 refinement steps</td><td class="num">${fmt(tau.K1)} / ${fmt(tau.K2)} / ${fmt(tau.K4)}</td></tr>`; })();
+
+  // ---------- contrastive panels
+  const CP = document.getElementById("contr-panels");
+  ["CT1", "CT05"].forEach(k => { const a = byKey[k], c = a.contrastive || {}; const fig = document.createElement("figure"); fig.innerHTML = `<div class="fig-title">${a.name}: training gap</div>`;
+    const s = el("svg", { role: "img", "aria-label": `${a.name} gap over training` }); fig.appendChild(s); const W = 480, H = 240, l = 52, r = 80, tp = 10, b = 34; s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const ser = [["contrastive_gap_cross", "cross-domain", "none"], ["contrastive_gap_same", "same-domain", "5 4"]].filter(([n]) => c[n]);
+    const all = ser.flatMap(([n]) => c[n].map(p => p[1])); const hi = Math.max(...all) * 1.08, lo = Math.min(0, ...all);
+    const x = u => l + u / 4000 * (W - l - r), y = v => tp + (hi - v) / (hi - lo) * (H - tp - b);
+    ticks(lo, hi, 4).forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, s); txt(s, l - 6, y(v) + 4, v < 0.1 ? v.toFixed(3) : v.toFixed(2), { "text-anchor": "end", class: "mono" }); });
+    [0, 2000, 4000].forEach(u => txt(s, x(u), H - 14, u.toLocaleString("en"), { "text-anchor": "middle", class: "mono" }));
+    ser.forEach(([n, name, dash]) => { const pts = c[n]; el("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(""), fill: "none", stroke: "var(--fam-ct)", "stroke-width": 1.6, "stroke-dasharray": dash }, s);
+      txt(s, W - r + 6, y(pts[pts.length - 1][1]) + 4, name, { class: "lab", "font-size": 11 }); });
+    const hit = el("rect", { x: l, y: tp, width: W - l - r, height: H - tp - b, fill: "transparent" }, s);
+    hit.addEventListener("mousemove", e => { const pt = s.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const p = pt.matrixTransform(s.getScreenCTM().inverse()); const u = (p.x - l) / (W - l - r) * 4000;
+      const near = n => c[n].reduce((best, q) => Math.abs(q[0] - u) < Math.abs(best[0] - u) ? q : best);
+      showTip(e, `<b>update ≈ ${Math.round(near(ser[0][0])[0])}</b><br>` + ser.map(([n, name]) => `${name} gap <span class="num">${near(n)[1].toFixed(4)}</span>`).join("<br>") + (c.contrastive_active_frac ? `<br>hinge active <span class="num">${(near("contrastive_active_frac")[1] * 100).toFixed(0)} %</span>` : "")); });
+    hit.addEventListener("mouseleave", hideTip);
+    fig.insertAdjacentHTML("beforeend", `<figcaption>Gap = L_cross − L_own on the training microbatch; own loss ≈ 0.47. Separate y-scale per panel.</figcaption>`); CP.appendChild(fig); });
+
+  // ---------- cost table
+  h = `<tr><th>Arm</th><th>GPU s / update</th><th>generator ms / prompt</th><th>peak GPU GiB</th><th>clipped share</th><th>train h</th><th>W&amp;B</th></tr>`;
+  order.filter(k => byKey[k].cost).forEach(k => { const a = byKey[k], c = a.cost;
+    h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td><td class="num">${fmt(c.s, 2)}</td><td class="num">${c.ms ? fmt(c.ms, 1) : "–"}</td><td class="num">${fmt(c.peak, 1)}</td><td class="num">${fmt(c.clip, 3)}</td><td class="num">${fmt(c.hours, 2)}</td><td>${c.url ? `<a href="${c.url}" target="_blank" rel="noopener">run</a>` : "–"}</td></tr>`; });
+  document.getElementById("cost-table").innerHTML = h;
+
+  // ---------- smoke chart
+  (function () { const s = document.getElementById("smoke-chart"); const W = 480, H = 260, l = 50, r = 20, tp = 10, b = 34; s.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const S = [["M_round1", "multiplier 1, lr 1e-4", "var(--fam-ct)", "none"], ["M_lr5e-5", "multiplier 1, lr 5e-5 + 200 warmup", "var(--fam-ref)", "5 4"], ["M_x1/32_200", "multiplier 1/32, lr 1e-4", "var(--fam-bb)", "none"]].filter(([k]) => D.smoke[k]);
+    const umax = Math.max(...S.map(([k]) => D.smoke[k].grad.length)); const x = u => l + u / umax * (W - l - r), ly = v => Math.log10(Math.max(v, 0.01)), lo = -2, hi = 3.5, y = v => tp + (hi - ly(v)) / (hi - lo) * (H - tp - b);
+    [0.01, 0.1, 1, 10, 100, 1000].forEach(v => { el("line", { x1: l, x2: W - r, y1: y(v), y2: y(v), class: "grid" }, s); txt(s, l - 6, y(v) + 4, v >= 1 ? v : v.toString(), { "text-anchor": "end", class: "mono" }); });
+    el("line", { x1: l, x2: W - r, y1: y(0.85), y2: y(0.85), class: "zero" }, s); txt(s, W - r, y(0.85) - 4, "clip 0.85", { "text-anchor": "end", class: "mono" });
+    [0, 50, 100, 150, 200].filter(u => u <= umax).forEach(u => txt(s, x(u), H - 14, u, { "text-anchor": "middle", class: "mono" })); txt(s, (l + W - r) / 2, H - 1, "update", { "text-anchor": "middle" });
+    const lg = document.getElementById("smoke-legend");
+    S.forEach(([k, name, c, dash]) => { const g = D.smoke[k].grad; el("path", { d: g.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(""), fill: "none", stroke: c, "stroke-width": 1.6, "stroke-dasharray": dash }, s);
+      lg.insertAdjacentHTML("beforeend", `<span><span class="swatch" style="background:${c}"></span>${name}: ${(D.smoke[k].clipped * 100).toFixed(0)} % clipped</span>`); });
+  })();
+
+  document.getElementById("foot").textContent = `Data generated ${D.generated} from report.json (export_report.py). 10 new runs trained 2026-11-26 15:40 → 2026-11-27 12:06 UTC on two H100s.`;
+})();
+</script>
