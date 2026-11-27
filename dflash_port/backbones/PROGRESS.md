@@ -126,5 +126,5 @@ hyperconv. W&B project dyn-spec-dflash-v1 (prefix dflash-), HF private repos `er
   LoRA. The backbone arms' static path is trained exactly like a static LoRA.
 - **Comparability (decision, PLAN §10 I-16):** the 8 backbone arms share skeleton, multiplier, lr and data, so they stay
   unchanged (internally comparable). Versus the big generator two confounds remain: the static-part training and the
-  1/32 readout scale. Planned extra ablation after the 10 runs: M with `unembed_multiplier` 1/8 (smoke first), to test
-  whether the readout scale limits the dynamic part.
+  1/32 readout scale. Proposed ablation M with `unembed_multiplier` 1/8 is prepared (recipe, smoke, matrix) but **not run**:
+  starting an 11th training was blocked by the session's permission check; left for the user.
