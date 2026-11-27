@@ -82,7 +82,8 @@ def reading_gate(controls, diffs, label):
         v = s.get(name, {}).get("vs_reference")
         return None if v is None else v["hi"] < 0
 
-    static = diffs.get(f"newmix/test/{label} − 24K static r64") or diffs.get(f"newmix/test/{label} − static")
+    static = (diffs.get(f"newmix/test/{label} − 24K static r64")
+              or diffs.get(f"newmix/test/{label.removesuffix(' r64')} − static"))  # reference-arm key style
     vs_static = None if static is None else static["all"]["ci_tau"][0] > 0
     gate = {"own_beats_swap_same": beats("swap_same"), "own_beats_centroid": beats("centroid"),
             "own_beats_static_test": vs_static}
@@ -120,7 +121,7 @@ def wandb_series(names):
     out = {}
     for name in names:
         try:
-            runs = [r for r in api.runs(WANDB_PATH, filters={"display_name": {"$regex": f"^dflash-{name}"}})]
+            runs = [r for r in api.runs(WANDB_PATH, filters={"display_name": {"$regex": f"^dflash-{name}-gseed"}})]
         except Exception as error:  # noqa: BLE001
             out[name] = {"error": repr(error)}
             continue
