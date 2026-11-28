@@ -72,8 +72,9 @@ def check_run(run_dir, *, require_eval=False):
     return train, result_dir, result
 
 
-def collect(run_dir, store_root):
-    """{path in repo: local file} for the run and its store provenance."""
+def collect(run_dir, store_root, *, online=False):
+    """{path in repo: local file} for the run and its store provenance; an online run (no activation store,
+    2026-11-28) carries its extractor's provenance directory instead (<store_root>/vllm = provenance_dir)."""
     files = {
         f"run/{path.relative_to(run_dir).as_posix()}": path
         for path in sorted(run_dir.rglob("*"))
@@ -81,6 +82,14 @@ def collect(run_dir, store_root):
         and not path.name.endswith(".lock")
         and path.relative_to(run_dir).as_posix() not in LOCAL_ONLY
     }
+    if online:
+        prov = store_root / "vllm"
+        for path in sorted(prov.rglob("*")):
+            if path.is_file():
+                files[f"provenance/vllm/{path.relative_to(prov).as_posix()}"] = path
+        if not (prov / "vllm_command.txt").is_file():
+            raise FileNotFoundError(f"{prov}: no vLLM extraction provenance")
+        return files
     store_paths = [store_root / name for name in STORE_FILES]
     store_paths += sorted((store_root / "provenance").rglob("*"))
     store_paths += sorted((store_root / "fills").rglob("*"))
@@ -181,8 +190,10 @@ def model_card(train, result, evaluation, store_repo):
 def build(run_dir, *, require_eval=False):
     run_dir = Path(run_dir).resolve()
     train, _, result = check_run(run_dir, require_eval=require_eval)
-    store_root = Path(train["job"]["vllm_provenance_dir"]).resolve().parents[1]
-    files = collect(run_dir, store_root)
+    online = "activation_store" in train and train["activation_store"] is None
+    prov_dir = Path(train["job"]["vllm_provenance_dir"]).resolve()
+    store_root = prov_dir.parent if online else prov_dir.parents[1]
+    files = collect(run_dir, store_root, online=online)
     manifest = {
         "run": train["job"]["label"],
         "git_sha": train["git_sha"],

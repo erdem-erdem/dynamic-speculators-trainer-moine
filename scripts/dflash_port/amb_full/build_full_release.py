@@ -163,6 +163,10 @@ def package(args):
             irregular[sid] = {"train": int(n_train), "validation": int(n_val)}
     # br.package loops over range(SUBSETS) for every category: run it once per category with that category's count.
     stats = {}
+    # br.package reloads every response per call; load the 1.2M once and hand the same dict to each category.
+    original_load = br.load_responses
+    cached = original_load(br.WORK / RELEASE, "sample")
+    br.load_responses = lambda _out, _decoding: cached
     try:
         for dom, cat in orig_categories.items():
             br.CATEGORIES = {dom: cat}
@@ -172,6 +176,7 @@ def package(args):
             stats.pop("_length_capped")
     finally:
         br.CATEGORIES, br.SUBSETS = orig_categories, original_subsets
+        br.load_responses = original_load
     for cat in orig_categories.values():
         path = br.TRAJ_ROOT / "releases" / RELEASE / cat / "data.json"
         record = json.loads(path.read_text())
@@ -180,7 +185,7 @@ def package(args):
                 subset["expected_counts"] = irregular[subset["id"]]
         path.write_text(json.dumps(record, indent=1))
     print(f"irregular subsets declared: {len(irregular)}")
-    resp = br.load_responses(br.WORK / RELEASE, "sample")
+    resp = cached
     ids = pd.read_parquet(br.WORK / RELEASE / "selection.parquet", columns=["id"]).id
     stats["_length_capped"] = int(sum(resp[i]["finish_reason"] == "length" for i in ids))
     (br.TRAJ_ROOT / "releases" / RELEASE / "release_stats.json").write_text(json.dumps(stats, indent=1))
