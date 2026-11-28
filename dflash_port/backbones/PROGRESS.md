@@ -154,3 +154,17 @@ hyperconv. W&B project dyn-spec-dflash-v1 (prefix dflash-), HF private repos `er
 - Not done (and why): the readout-scale ablation (M with multiplier 1/8) is prepared but not run: an 11th training was
   outside the 10 requested and the session's permission check blocked it. Push to GitHub: the provided token was refused
   (403), so all commits are local on `main`.
+
+### 2026-11-28: "Where the learning went" analyses added (user request)
+- The user pointed out that the requested analysis methods of the EAGLE3 generator-dynamics page (ρ per projection,
+  capacity / directions used vs available, prompt information incl. null condition and condition geometry, which part
+  lowered the loss, reading-side starvation) were missing. They were not in PLAN §7 and the page had not been read.
+- Implemented `scripts/dflash_port/backbones/posthoc_dynamics.py` (+ `posthoc_queue.sh`, 3 new tests in
+  `tests/unit/scripts/test_backbones_analysis.py`, 9 pass) and ran it on the 10 runs + big generator + A·M·B (12/12,
+  outputs `output/dflash-lora/backbones/posthoc/`). Report §2.8, page section "Where the learning went" (version 2).
+- Findings during implementation: (1) the evaluation "loss" metric and the training objective both end *higher* than the
+  base drafter while τ improves, for every arm incl. static, so a loss-drop split is not meaningful; the main split is of
+  the τ gain. (2) A straight-path gradient integral had residuals larger than the change; replaced by an exact Shapley
+  split over role groups. (3) Trunk and writing (and C3's reading ramp and body) only act jointly, so their sum is shown.
+- Not possible post hoc: ρ over training and update ratios per 250-update window (no per-update logging during the
+  runs). They need the runs retrained with instrumentation.

@@ -18,8 +18,8 @@
   domains (OOD: over the benchmarks). Intervals are 95 %. "*" = interval excludes 0.
 - **Evidence limits:** one seed per arm (seed noise ≈ 0.02 τ in earlier NEWMIX runs); no twins; no serving numbers; the
   analyses use the 600 validation rows (the test set is used only for the final τ).
-  The GENDIAG per-group update ratios of PLAN §7.5 were not recorded during these runs; the static vs dynamic share
-  (§2.6) comes from the reading controls instead. The readout-scale ablation is prepared but not run (§4).
+  No per-update instrumentation ran during these runs: ρ over training and per-window update ratios are not available;
+  §2.8 gives the post-hoc versions (end of training, Shapley split, Adam-state update ratios). The readout-scale ablation is prepared but not run (§4).
 
 ## TL;DR
 
@@ -176,6 +176,81 @@ the slowest with K = 4 and checkpointing), contrastive 3.24–3.25. Generator mi
 contrastive) vs 45–63 (token arms). Peak GPU memory: 16–19 GiB (static, A·M·B, big), 24–37 GiB (token arms), 57 GiB
 (C3). Wall-clock training (two runs sharing the host): token arms 2.95–3.49 h (D3 4.0 h, C3 3.8 h), contrastive
 4.7–4.8 h.
+
+### 2.8 Where the learning went (post hoc, from the final checkpoints and the rebuilt initial generators)
+
+Added 2026-11-28 at the user's request, following the "Where the learning went" protocol (EAGLE3 generator-dynamics page).
+Computed by `scripts/dflash_port/backbones/posthoc_dynamics.py` for the 10 runs and the two generator references; outputs
+`output/dflash-lora/backbones/posthoc/`. **Limits:** no per-update logging ran during training, so ρ over training and the
+update ratio per 250-update window are not available; the gain split is an exact Shapley split between the initial and
+final weights, not loss-change allocation along the trajectory. **The drafter's loss (the training objective, KL + D-PACE)
+is higher after training than for the base drafter for every arm, static included, while τ rises**, so the main split is
+of the τ gain; the objective split is in the output files.
+
+**Prompt dependence ρ per projection** (ρ = mean ‖ΔWᵢ − ΔW̄‖² / ‖ΔW̄‖², 600 validation rows) **and capacity** (participation
+ratio PR of the centred Gram vs directions available = min(599, design limit)):
+
+| Arm | ρ q | ρ k | ρ v | ρ o | PR | available | used |
+|---|---|---|---|---|---|---|---|
+| Big MLP generator | 0.3700 | 0.2683 | 0.2000 | 0.3853 | 3.18 | 599 | 0.53 % |
+| A·M·B | 0.1200 | 0.1116 | 0.0961 | 0.2456 | 1.18 | 256 | 0.46 % |
+| M | 0.0508 | 0.0483 | 0.0423 | 0.0474 | 1.02 | 599 | 0.17 % |
+| A1 | 0.0020 | 0.0017 | 0.0017 | 0.0015 | 1.01 | 599 | 0.17 % |
+| A2 | 0.3266 | 0.3132 | 0.2850 | 0.3442 | 3.16 | 599 | 0.53 % |
+| A3 | 0.3141 | 0.2708 | 0.2367 | 0.3376 | 2.97 | 599 | 0.50 % |
+| D3 | 0.0888 | 0.1144 | 0.0903 | 0.0908 | 4.08 | 599 | 0.68 % |
+| C1 | 0.2649 | 0.2812 | 0.2441 | 0.2965 | 2.73 | 599 | 0.46 % |
+| C2 | 0.1713 | 0.1828 | 0.1939 | 0.2693 | 2.65 | 599 | 0.44 % |
+| C3 | 0.0526 | 0.0288 | 0.0366 | 0.0464 | 6.38 | 599 | 1.06 % |
+| Contrastive λ 0.1 | 0.6045 | 0.4179 | 0.3258 | 0.6779 | 3.19 | 599 | 0.53 % |
+| Contrastive λ 0.05 | 0.5723 | 0.3578 | 0.2798 | 0.5397 | 3.40 | 599 | 0.57 % |
+
+**What prompt information it uses:** increase of the training objective on the 600 validation rows when the LoRA comes
+from a same-domain prompt, an other-domain prompt or the null condition; condition geometry (PR of the reading side's output
+and leave-one-out nearest-centroid domain accuracy, chance 0.167):
+
+| Arm | same domain | other domain | null | condition PR | domain probe |
+|---|---|---|---|---|---|
+| Big MLP generator | -0.00085 | +0.00259 | +0.00503 | 4.18 | 0.84 |
+| A·M·B | -0.00018 | +0.00142 | +0.00238 | 2.28 | 0.68 |
+| M | -0.00009 | -0.00011 | +0.00061 | 3.95 | 0.83 |
+| A1 | +0.00002 | +0.00011 | +0.00088 | 2.62 | 0.79 |
+| A2 | -0.00005 | +0.00079 | +0.00181 | 4.18 | 0.89 |
+| A3 | -0.00024 | +0.00045 | +0.00169 | 4.27 | 0.88 |
+| D3 | -0.00020 | -0.00014 | +0.00073 | 3.43 | 0.83 |
+| C1 | +0.00020 | +0.00081 | +0.00027 | 3.87 | 0.83 |
+| C2 | -0.00027 | +0.00015 | +0.00054 | 4.04 | 0.80 |
+| C3 | +0.00026 | +0.00006 | +0.00524 | 1.02 | 0.47 |
+| Contrastive λ 0.1 | +0.07735 | +0.66567 | +0.00588 | 3.60 | 0.85 |
+| Contrastive λ 0.05 | -0.00037 | +0.00497 | +0.00566 | 3.92 | 0.84 |
+
+**Which part produced the gain** (Shapley split of the validation-τ gain over role groups, 120 rows; trunk and writing
+only act jointly, so their sum is shown as the prompt path; C3's reading ramp and body interact the same way) **and is the
+reading side starved** (last AdamW update ‖Δθ‖/‖θ‖ and total movement from initialisation, reading ÷ writing):
+
+| Arm | τ init → final | static | prompt path (trunk + writing) | reading | reading/writing: last update | reading/writing: moved |
+|---|---|---|---|---|---|---|
+| Big MLP generator | 5.807 → 6.082 | +0.003 (1 %) | +0.228 (83 %) | +0.045 | 0.40 | 0.50 |
+| A·M·B | 5.807 → 6.068 | +0.161 (62 %) | +0.093 (36 %) | +0.007 | 0.56 | 0.52 |
+| M | 5.807 → 6.034 | +0.185 (82 %) | +0.044 (19 %) | -0.003 | 0.59 | 0.51 |
+| A1 | 5.807 → 6.020 | +0.180 (84 %) | +0.036 (17 %) | -0.003 | 1.10 | 0.55 |
+| A2 | 5.807 → 6.022 | +0.144 (67 %) | +0.191 (89 %) | -0.121 | 0.43 | 0.32 |
+| A3 | 5.807 → 6.016 | +0.159 (76 %) | +0.061 (29 %) | -0.011 | 0.39 | 0.32 |
+| D3 | 5.807 → 6.028 | +0.213 (97 %) | +0.008 (4 %) | -0.001 | 0.99 | 0.44 |
+| C1 | 5.807 → 6.043 | +0.168 (71 %) | +0.092 (39 %) | -0.025 | 0.98 | 1.04 |
+| C2 | 5.807 → 6.017 | +0.169 (81 %) | +0.038 (18 %) | +0.003 | 0.95 | 0.97 |
+| C3 | 5.807 → 6.036 | +0.135 (59 %) | -0.389 (-170 %) | +0.483 | 0.30 | 0.21 |
+| Contrastive λ 0.1 | 5.807 → 6.090 | +0.004 (2 %) | +0.232 (82 %) | +0.047 | 0.38 | 0.51 |
+| Contrastive λ 0.05 | 5.807 → 6.099 | +0.003 (1 %) | +0.244 (83 %) | +0.045 | 0.46 | 0.50 |
+
+Readings:
+- Every generator varies its adapter in only 1–6 of the 256–599 available directions (PR); M and A1 in one.
+- Token arms: 59–96 % of the τ gain comes from the prompt-free static path A0/B0. Big generator and contrastive runs: 82–84 %
+  through the prompt path (an upper bound on dynamic learning, since their head weights also carry the average adapter).
+- The reading side's last update is 0.30–0.59 × the writing side's in the big generator, A·M·B, the contrastive runs, A2,
+  A3, M and C3 (starved); about equal in C1, C2, D3 and A1.
+- The condition carries the domain in every arm (domain probe 0.68–0.89) except C3 (0.47, condition PR 1.0). Other-domain
+  loss gaps exceed same-domain ones where a generator reads at all; contrastive λ 0.1 is extreme (+0.666 vs +0.077).
 
 ## 3. Interpretation (observations, not conclusions)
 

@@ -138,6 +138,11 @@ a { color: var(--accent); }
     <li><b>The contrastive loss changes what the generator does, not its τ.</b> Both λ match the big generator. At λ 0.1
       the LoRAs specialise sharply after update ≈ 2,500, and it is the only generator whose own LoRA beats its
       domain's mean LoRA: the first to pass the reading gate.</li>
+    <li><b>Where the learning went (post hoc).</b> Every generator varies its adapter in only 1–6 of the 256–599
+      directions available. For the token arms 59–96 % of the τ gain comes from the prompt-free static path. For the big
+      generator and the contrastive runs 82–84 % runs through the prompt path, though their head weights also carry the
+      average adapter. The reading side's last update is 0.3–0.6× the writing side's in most generators (starved), and
+      about equal in C1, C2, D3 and A1.</li>
     <li><b>Every reader reads the last verifier layer.</b> Cross-attention puts up to 55 % of its mass on verifier layer 4;
       zeroing that layer is the only input channel that costs C3 τ. No arm shows token coordination.</li>
   </ul>
@@ -348,7 +353,8 @@ L_total  = L_KL + λ · L_contr,   λ ∈ {0.1, 0.05}   gradient flows into θ�
     weights and the rest at their initial weights (16 evaluations); each group gets its average marginal effect, and
     the parts add up to the total gain. Trunk and writing are shown together: they only act jointly (zero-initialised
     writing weights silence the trunk; trained heads on an untrained trunk collapse τ), so their individual Shapley
-    values (in the table below) split a joint effect arbitrarily. Reading = prompt → condition; trunk = decoder or backbone body; writing = head or
+    values (in the table below) split a joint effect arbitrarily. The same holds for C3, whose reading ramp and body only act
+    together (its reading and prompt-path values offset each other). Reading = prompt → condition; trunk = decoder or backbone body; writing = head or
     unembedding weights; static = parts equal for every prompt (head biases, A·M·B's A/B, the token arms' A0/B0). For the
     big generator the head weights also carry a static part (their response to the average prompt), so its writing
     share is an upper bound on dynamic learning. This is a post-hoc split between the initial and final weights, not
