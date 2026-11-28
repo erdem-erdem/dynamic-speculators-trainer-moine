@@ -78,13 +78,17 @@ gradient and step per group every 250 updates; `posthoc_dynamics.py` gives the s
 `backbones/posthoc_dynamics.py`. Comparison with static r64, big generator, AMB 24K/102K: from those outputs into
 `reporting/dflash/` after the run (not automated).
 
-## 7. Estimate
+## 7. Estimate (updated 2026-11-28 12:50 from the smokes)
 
 | phase | time |
 |---|---|
-| responses | ≈ 14 h (2 GPUs) |
-| package + recipe | ≈ 0.5 h |
-| training 199,182 updates × ≈ 2.45 s (online, smoke-measured overhead +14 %) | ≈ 135 h (5.6 days) |
-| validations (80 × ≈ 1 min) + HF snapshots | ≈ 2 h |
-| eval / test / OOD / analyses | ≈ 2–3 h |
-| **total** | **≈ 6.5 days**; bottleneck: drafter forward/backward on GPU 0 (extraction has headroom) |
+| responses (2 GPUs, 1,093,092 rows) | ≈ 14 h (first chunk extrapolates to 22 h) |
+| package + recipes + extractor start + data load | ≈ 0.7 h |
+| prompt summaries (1.2M prompts, once; cached for resumes) | ≈ 7 h |
+| training 199,182 updates × ≈ 3.4 s (smoke steady state, tuned online client) | ≈ 188 h (7.8 days) |
+| validations (80 × ≈ 1 min) + GENDIAG (≈ 17 min) | ≈ 1.5 h |
+| eval / test / OOD / analyses / publish | ≈ 3 h |
+| **total** | **≈ 9 days** (my first estimate, 6.5 days, assumed the offline 2.14 s/update + 14 %) |
+
+Bottleneck: the online data path inside the trainer process (≈ 1.2 s data wait per update; the extractor GPU is not
+saturated). Online settings are not part of the run identity, so a faster client can be swapped in on a resume.

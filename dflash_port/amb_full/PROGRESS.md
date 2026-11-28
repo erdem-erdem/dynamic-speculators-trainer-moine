@@ -87,3 +87,33 @@ Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (
   0.85 GPU memory, 256 seqs, 16,384 batched tokens.
 - Unit tests: generator suite 568 passed / 13 skipped (before the loader edit); after it, related files
   (`test_online_campaign`, `test_structure_study`, `test_epoch_training`, `test_validation_sampling`): 44 passed.
+- **Smoke v3 (tuned settings, `SMOKE=1 run.sh`, release n0002-pkgtest, 120 updates) — passed:**
+  - validation 0.444684 (update 0; = this morning's online value, offline/base 0.444689) → 0.448786 (60) →
+    0.449716 (120); test eval 0.44042; W&B run `dflash-smoke-amb-full-launcher-*` live;
+  - timings (updates 10–120, log every 10): mean wall **3.62 s**, data wait **1.17 s** vs 4.04 / 1.50 s with the
+    store-fill settings (v2, updates 10–40) → −10 %; drafter fwd/bwd ≈ 0.5–0.6 / 0.45–0.55 s once compiled;
+  - GENDIAG probe 1.1–1.9 s per diagnostic step (every 250 in the full run ≈ 17 min total); `diag.jsonl` and
+    snapshots written;
+  - **extractor kill test:** vLLM killed (SIGKILL) at 11:34 during the update-120 validation; the validation
+    finished from the RAM cache, the test eval failed on connection errors at 11:36:59, the launcher stopped the
+    extractor, restarted it (ready 11:48:41), reran the matrix (train skipped as completed) and finished the test
+    eval at 11:55:51 — no manual step;
+  - hub_sync: snapshots at updates 0 / 40 / 80 / 120 uploaded to the private smoke repo (`training-snapshot/`);
+  - final private publish: failed first (`push_run` expected an activation store) → fixed for online runs
+    (publishes the extractor provenance); rerun: 49 files, 224 MB, repo private, includes train_command.txt,
+    speculators.patch, provenance/vllm (vllm_command.txt, checkpoint_sha256.txt).
+- **Trainer kill → resume test** (fresh 60-update run, checkpoint every 20, transient files in /dev/shm):
+  `kill -9` at update ≈ 30 (12:21:25); rerun loaded the cached summaries (29 s), resumed from update 20, the same
+  W&B run ("Resuming run dflash-smoke-amb-full-resume-gseed42"), checkpoint at 40, finished 60 (exit 0).
+  A completed run is skipped, not extended ("Skipping completed matching experiment").
+- `/dev/shm` instead of `/tmp` for transient hidden-state files: data wait 1.7–2.4 s (no better; the client in the
+  trainer process is the limit, not the disk) → kept `/tmp` (no 32 GB tmpfs limit).
+- **Package speed-up:** responses loaded once instead of once per category (test release 108 → 54 s; parquet still
+  byte-identical to n0001).
+- **Full dry-run** (`write_recipes.py full` + `run_arm.py --dry-run`): unresolved [], 199,182 updates, 1,198 train
+  subsets; resolved config vs AMB 24K differs only in name/repo, online block, updates, validation interval, hub
+  interval, pool, provenance path; training/trajectory recipes differ only in `hub.release`.
+- **Full run started 12:34:48** (`setsid nohup scripts/dflash_port/amb_full/run.sh`, log
+  `/workspace/yusuf/runs/amb_full/full/launcher.log`). Responses: 2 shards × 546,546 rows; first 2,000-row chunk
+  ≈ 290 s per GPU (n0001's first chunks were 5.3 min and it averaged 10.75 rows/s per GPU) → expected ≈ 14 h,
+  worst ≈ 22 h. Then package → recipes → extractor → summaries (≈ 7 h) → training.
