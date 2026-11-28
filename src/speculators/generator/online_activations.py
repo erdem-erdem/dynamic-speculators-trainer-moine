@@ -10,7 +10,7 @@ from threading import RLock
 
 import openai
 import torch
-from safetensors.torch import load
+from safetensors.torch import load_file
 
 from speculators.bank.artifacts import digest
 from speculators.bank.progress import report
@@ -152,8 +152,11 @@ class OnlineActivations:
             size = path.stat().st_size
             self._add(temporary_bytes=size)
             accounted = True
-            # Buffered deserialization owns tensor storage before file cleanup.
-            payload = load(path.read_bytes())
+            # Own the tensor storage before file cleanup: memory-map the file and
+            # copy each tensor once (clone, native, releases the GIL). Same tensors
+            # as load(path.read_bytes()), ~7x less CPU (amb_full PROGRESS
+            # 2026-11-28: 0.44 s vs 3.0 s for 18 rows of 1,450 tokens).
+            payload = {k: v.clone() for k, v in load_file(path).items()}
             result = self._accept(index, summary, payload, tokens)
             if self.store is not None and self.store.put(
                 tokens, result, summary=summary

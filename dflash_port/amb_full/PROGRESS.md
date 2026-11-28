@@ -117,3 +117,9 @@ Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (
   `/workspace/yusuf/runs/amb_full/full/launcher.log`). Responses: 2 shards × 546,546 rows; first 2,000-row chunk
   ≈ 290 s per GPU (n0001's first chunks were 5.3 min and it averaged 10.75 rows/s per GPU) → expected ≈ 14 h,
   worst ≈ 22 h. Then package → recipes → extractor → summaries (≈ 7 h) → training.
+- **Online client speed-up (before training starts):** CPU profile of the per-row work on a 1,450-token, 6-layer
+  bf16 file (68 MB): `load(path.read_bytes())` 18 rows = 2.97 s serial / 1.96 s with 8 threads (read 1.22 s +
+  decode 1.74 s; GIL-bound) — this is the ≈ 1.2 s data wait seen in the smokes. Memory-mapped `load_file` + one
+  `clone()` per tensor: **0.44 s** serial, bit-identical tensors. Applied in `online_activations._generate` (file
+  still removed after the copy); `test_online_campaign` + `test_activation_store`: 28 passed. Also speeds up the
+  prompt-summary phase (same path). The full run's training process starts after packaging, so it uses this code.
