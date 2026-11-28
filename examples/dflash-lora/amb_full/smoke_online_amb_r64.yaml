@@ -1,0 +1,47 @@
+# SMOKE ONLY (online check, 2026-11-28): the AMB smoke (newmix/smoke_amb_r64_24k.yaml) with ONLINE activations:
+# no activation store; every row is extracted on the fly by a running vLLM verifier (launch_vllm.py train, endpoint
+# online.endpoint, transient files in online.shared_dir). Same rows, seed and schedule as the offline smoke, so its
+# validation at update 0 / 30 / 60 must reproduce 0.4447 / 0.4448 / 0.4487 (dflash_port/amb/PROGRESS.md).
+# AMB (user 2026-11-21): core-matrix generator dW = (alpha/r) * B @ M(x) @ A on NEWMIX 24K, 3 epochs.
+# A, B (r 64, all q/k/v/o of the 5 drafter layers) are trained static parameters shared by all prompts (float32
+# masters); the generator emits only M(x) = I + g(x), 64 x 64 per module, from one zero-initialised head per module
+# type (per_type), so training starts as a plain static LoRA. Trunk as the NEWMIX generator r64 (decoder 256,
+# condition 32). Everything else (data, schedule, loss, eval rows, store) is identical to
+# generator_pt256_kl_r64_24k.yaml, so the comparison with static r64 and generator r64 is matched. Plan:
+# dflash_port/amb/PLAN.md. Train only on the user's go.
+extends: ../common.yaml
+name: smoke-amb-attn-r64-online
+family: modules
+arm: generator
+repo_id: erdem-erdem/dyn-spec-dflash-smoke-amb-attn-r64-online
+training_recipe: newmix/training_recipe_kl_r64.yaml  # paths resolve from common.yaml
+trajectory_recipe: newmix/trajectory_recipe.yaml
+trajectories_path: datasets/dyn-spec-qwen3-8b-trajectories-v2
+categories: [math, code, science, chat, roleplay, formal]
+expected_validation_examples: 50
+wandb:
+  name_prefix: dflash-
+evaluation_rows:
+  rows_per_subset: 50
+  seed: 20261120
+  test_subset: null
+  donor_subset: null
+pool:
+  train_subsets: [math-00000, math-00001, math-00002, math-00003, code-00000, code-00001, code-00002, code-00003, science-00000, science-00001, science-00002, science-00003, chat-00000, chat-00001, chat-00002, chat-00003, roleplay-00000, roleplay-00001, roleplay-00002, roleplay-00003, formal-00000, formal-00001, formal-00002, formal-00003]
+  validation_subsets: [math-00000, math-00002, code-00000, code-00002, science-00000, science-00002, chat-00000, chat-00002, roleplay-00000, roleplay-00002, formal-00000, formal-00002]
+  test_subsets: [math-00001, math-00003, code-00001, code-00003, science-00001, science-00003, chat-00001, chat-00003, roleplay-00001, roleplay-00003, formal-00001, formal-00003]
+  rows: examples/dflash-lora/newmix/eval_splits.json
+optimization:
+  pretraining_updates: 60  # smoke
+  pretraining_validation_interval: 30
+architecture:
+  decoder_width: 256
+  condition_dim: 32
+  parameterization: core
+online:
+  activation_store: null  # online: extract from vLLM, never a store
+  shared_dir: /tmp/speculators-dflash-online-amb-full
+# Written by the extractor launch (launch_vllm.py --provenance-dir), next to the run.
+provenance_dir: /workspace/yusuf/runs/amb_full/smoke_online/provenance/vllm
+adapter:
+  head_sharing: per_type
