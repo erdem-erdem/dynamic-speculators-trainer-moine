@@ -30,6 +30,11 @@ TRAIN_GPU="${TRAIN_GPU:-0}"
 EXTRACT_GPU="${EXTRACT_GPU:-1}"
 PORT="${PORT:-8000}"
 MAX_ATTEMPTS="${MAX_ATTEMPTS:-30}"
+# Extractor on its own GPU (PLAN §4): the store-fill flags used 0.40 / 128 / 8193 next to a training process; with a
+# dedicated GPU more KV cache, sequences and batched tokens keep it busy. Not part of the run identity.
+EXTRACT_MEM="${EXTRACT_MEM:-0.85}"
+EXTRACT_SEQS="${EXTRACT_SEQS:-256}"
+EXTRACT_BATCH_TOKENS="${EXTRACT_BATCH_TOKENS:-16384}"
 RELEASE=n0002-full
 WORK="output/dflash-lora/newmix/release-work/$RELEASE"
 RELEASE_DIR="datasets/dyn-spec-qwen3-8b-trajectories-v2/releases/$RELEASE"
@@ -38,11 +43,13 @@ if [ "$KIND" = full ]; then
   MATRIX=examples/dflash-lora/matrices/amb_full_r64.yaml
   GENDIAG_INTERVAL_DEFAULT=250
   GENDIAG_SNAPSHOTS_DEFAULT=2500,10000,25000,50000,75000,100000,125000,150000,175000
+  HUB_EVERY=5000; HUB_POLL=900
 else
   RECIPE=examples/dflash-lora/amb_full/smoke_launcher_amb_r64.yaml
   MATRIX=examples/dflash-lora/matrices/amb_full_smoke.yaml
   GENDIAG_INTERVAL_DEFAULT=20
   GENDIAG_SNAPSHOTS_DEFAULT=40,80
+  HUB_EVERY=40; HUB_POLL=60
 fi
 PY=.venv/bin/python
 EXTRACTOR_PID="$DIR/extractor.pid"
@@ -194,8 +201,8 @@ PY
     --hidden-states-backend file --hidden-states-path "$SHARED" \
     --strict-provenance --provenance-dir "$PROV" \
     -- --served-model-name "$SERVED" --host 127.0.0.1 --port "$PORT" --dtype bfloat16 \
-    --max-model-len 8193 --max-num-batched-tokens 8193 --max-num-seqs 128 \
-    --gpu-memory-utilization 0.40 --enforce-eager \
+    --max-model-len 8193 --max-num-batched-tokens "$EXTRACT_BATCH_TOKENS" --max-num-seqs "$EXTRACT_SEQS" \
+    --gpu-memory-utilization "$EXTRACT_MEM" --enforce-eager \
     --no-enable-prefix-caching --no-enable-chunked-prefill > "$elog" 2>&1 9>&- &
   echo $! > "$EXTRACTOR_PID"
   deadline=$((SECONDS + 2400))
@@ -207,12 +214,31 @@ PY
   log "extractor ready"
 }
 
+# ---------------------------------------------------------------------------------------------------- 4. HF snapshots
+start_hub_sync() {
+  if [ -s "$DIR/hub_sync.pid" ] && kill -0 "$(cat "$DIR/hub_sync.pid")" 2>/dev/null; then return; fi
+  name=$(grep -m1 '^name:' "$RECIPE" | awk '{print $2}'); tier=$(grep -m1 '^tier:' "$MATRIX" | awk '{print $2}')
+  repo=$(grep -m1 '^repo_id:' "$RECIPE" | awk '{print $2}')
+  run_dir="$RUN_ROOT/$tier/$name/pretraining/$name"
+  mkdir -p "$run_dir"
+  prov=$(grep -m1 '^provenance_dir:' "$RECIPE" | awk '{print $2}')
+  setsid $PY scripts/dflash_port/amb_full/hub_sync.py "$run_dir" "$repo" --every-updates "$HUB_EVERY" \
+    --poll "$HUB_POLL" --extra "$GENDIAG_DIR" "$prov" >> "$DIR/hub_sync.log" 2>&1 9>&- &
+  echo $! > "$DIR/hub_sync.pid"
+  log "hub_sync started (every $HUB_EVERY updates -> $repo/training-snapshot)"
+}
+
+stop_hub_sync() {
+  if [ -s "$DIR/hub_sync.pid" ]; then kill "$(cat "$DIR/hub_sync.pid")" 2>/dev/null; rm -f "$DIR/hub_sync.pid"; fi
+}
+
 # ---------------------------------------------------------------------------------------------------- 4. training
 train_loop() {
   export GENDIAG_DIR="${GENDIAG_DIR:-$DIR/gendiag}"
   export GENDIAG_INTERVAL="${GENDIAG_INTERVAL:-$GENDIAG_INTERVAL_DEFAULT}"
   export GENDIAG_SNAPSHOTS="${GENDIAG_SNAPSHOTS:-$GENDIAG_SNAPSHOTS_DEFAULT}"
   mkdir -p "$GENDIAG_DIR"
+  start_hub_sync
   stuck=0
   for attempt in $(seq "$MAX_ATTEMPTS"); do
     saved_before=$(grep -c "local checkpoint saved" "$DIR/matrix.log" 2>/dev/null)
@@ -220,7 +246,8 @@ train_loop() {
       log "extractor start failed (attempt $attempt); retrying in 120 s"; stop_extractor; sleep 120; continue
     fi
     log "matrix attempt $attempt: $MATRIX on GPU $TRAIN_GPU (GENDIAG every $GENDIAG_INTERVAL)"
-    CUDA_VISIBLE_DEVICES="$TRAIN_GPU" $PY scripts/dflash_port/run_matrix.py "$MATRIX" --output-root "$RUN_ROOT" \
+    # --no-hub: the trainer's own Hub backup needs a DFlash serving bundle (not implemented); hub_sync uploads.
+    CUDA_VISIBLE_DEVICES="$TRAIN_GPU" $PY scripts/dflash_port/run_matrix.py "$MATRIX" --output-root "$RUN_ROOT" --no-hub \
       > >(tee -a "$DIR/matrix.log") 2>&1 &
     mpid=$!; echo "$mpid" > "$DIR/matrix.pid"
     wait "$mpid"; rc=$?
@@ -241,6 +268,12 @@ train_loop() {
 
 # ---------------------------------------------------------------------------------------------------- 5. after
 after() {
+  # Final snapshot (training finished) before stopping the uploader.
+  name=$(grep -m1 '^name:' "$RECIPE" | awk '{print $2}'); tier=$(grep -m1 '^tier:' "$MATRIX" | awk '{print $2}')
+  repo=$(grep -m1 '^repo_id:' "$RECIPE" | awk '{print $2}')
+  stop_hub_sync
+  $PY scripts/dflash_port/amb_full/hub_sync.py "$RUN_ROOT/$tier/$name/pretraining/$name" "$repo" --once \
+    --extra "$GENDIAG_DIR" >> "$DIR/hub_sync.log" 2>&1 || log "WARNING: final snapshot failed"
   stop_extractor
   log "publishing (private)"
   $PY scripts/dflash_port/push_matrix.py "$MATRIX" --visibility private --output-root "$RUN_ROOT" \

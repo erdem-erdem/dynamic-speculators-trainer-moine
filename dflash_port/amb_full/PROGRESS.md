@@ -47,3 +47,43 @@ request timing) — record this as a property of online runs.
 
 Not yet checked: throughput at scale (this smoke reads 24K-pool rows with a 120 GiB RAM cache; RSS reached 97 GiB in
 60 updates as the cache filled), resume after killing the trainer / extractor mid-run, W&B / HF, long-run stability.
+
+## 2026-11-28 (later) — user: generate all responses, train 3 epochs on 1.2M online, unattended
+
+Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (one command, resumes every phase).
+
+- **Responses did not exist** beyond n0001-102k (107,100 rows): the HF dataset `dyn-spec-train-1.4M-decontaminated`
+  holds user turns only (checked `messages` roles); trajectories-v2 on HF holds only `releases/n0001-102k`.
+- **Credentials:** the W&B key and HF token the user pasted equal the ones already in `~/.netrc` /
+  `~/.cache/huggingface/token` (compared without printing); nothing new written. Both verified (W&B viewer, HF
+  `erdem-erdem`).
+- **Selection `n0002-full`** (`build_full_release.py select`, 4 min): 1,195,092 train + 5,100 held-out rows;
+  1,213 subsets (math 296, code 235, science 175, chat 198, roleplay 160, formal 134); train ∩ held-out: 0 ids,
+  0 identical `messages`; **all 107,100 n0001 rows identical** (subset, membership, prompt tokens, max_tokens).
+- **Reusing the 102K responses is safe:** same model files, same vLLM (0.31.0 then and now), same decoding
+  (`sample`, seed 0 per request), same prompt tokens and caps (checked row by row); a regeneration would differ only
+  by bf16 batch effects, as any two generations do. Seeded 107,100 responses (`seed`; n0001's dir also held answers to
+  its discarded first held-out draw, filtered out). **To generate: 1,093,092** (math 278,907, code 217,029,
+  chat 180,446, science 157,008, roleplay 143,000, formal 116,702).
+- **Package + loader test** (`pkgtest`: n0001 rows packaged by the new code, subset 16 cut to 500 train / 0 held-out):
+  packaged parquet **byte-identical** to n0001 (4 files checked); 1 min 48 s for 104K rows (full ≈ 20 min).
+- **Launcher smoke findings (each fixed, then re-smoked):**
+  1. loader: the trajectory recipe's `hub` block must equal the training recipe's → per-release copies of both.
+  2. loader + campaign required 1,000 train + 50 held-out rows in every subset → a release may now declare
+     `expected_counts` per subset (package does it for the 1,213 − 1,020 irregular ones); undeclared releases are
+     checked as before. Tests: `test_local_input_{rejects_undeclared,accepts_declared}_irregular_subset`.
+     CPU load of the test release: 103,800 rows in 17 s, 3.5 GiB.
+  3. the launcher would retry a deterministic error 30 times → stops after 3 failures without a new checkpoint.
+  4. the trainer's periodic Hub backup fails for DFlash (`serving/bundle.py`: serving export not implemented) →
+     trainer runs `--no-hub`; `hub_sync.py` uploads checkpoint + provenance + GENDIAG to the private repo
+     (`training-snapshot/`) every 5,000 updates; final publish `push_matrix.py --visibility private`.
+- **Measured in smoke v2 (store-fill extractor flags 0.40 / 128 seqs, client 128 / 256 / lookahead 2):**
+  prompt summaries chat 14 s, code 22 s, formal 54 s per 1,000-row subset (extractor GPU mostly idle, trainer
+  process ~500 % CPU: client-bound) → full release ≈ 7 h once (cached on disk afterwards); updates 10–30:
+  wall 3.6–4.4 s, data wait 1.1–1.6 s (early updates also pay kernel compilation: drafter fwd 540 → 1,446 ms).
+  Update-0 validation completed (162 s, 600 rows); W&B logging live; GENDIAG `diag.jsonl` + snapshots written.
+- Online settings and extractor flags are **not part of the run identity** (checked `resolved_experiment.json`), so
+  they can be tuned on resume. Smoke v3 uses: client concurrency 256, buffered 512, lookahead 8; extractor
+  0.85 GPU memory, 256 seqs, 16,384 batched tokens.
+- Unit tests: generator suite 568 passed / 13 skipped (before the loader edit); after it, related files
+  (`test_online_campaign`, `test_structure_study`, `test_epoch_training`, `test_validation_sampling`): 44 passed.
