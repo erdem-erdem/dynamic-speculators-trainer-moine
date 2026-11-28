@@ -58,7 +58,7 @@ Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (
   `~/.cache/huggingface/token` (compared without printing); nothing new written. Both verified (W&B viewer, HF
   `erdem-erdem`).
 - **Selection `n0002-full`** (`build_full_release.py select`, 4 min): 1,195,092 train + 5,100 held-out rows;
-  1,213 subsets (math 296, code 235, science 175, chat 198, roleplay 160, formal 134); train ∩ held-out: 0 ids,
+  1,198 subsets (math 296, code 235, science 175, chat 198, roleplay 160, formal 134); train ∩ held-out: 0 ids,
   0 identical `messages`; **all 107,100 n0001 rows identical** (subset, membership, prompt tokens, max_tokens).
 - **Reusing the 102K responses is safe:** same model files, same vLLM (0.31.0 then and now), same decoding
   (`sample`, seed 0 per request), same prompt tokens and caps (checked row by row); a regeneration would differ only
@@ -70,7 +70,7 @@ Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (
 - **Launcher smoke findings (each fixed, then re-smoked):**
   1. loader: the trajectory recipe's `hub` block must equal the training recipe's → per-release copies of both.
   2. loader + campaign required 1,000 train + 50 held-out rows in every subset → a release may now declare
-     `expected_counts` per subset (package does it for the 1,213 − 1,020 irregular ones); undeclared releases are
+     `expected_counts` per subset (package does it for the irregular ones); undeclared releases are
      checked as before. Tests: `test_local_input_{rejects_undeclared,accepts_declared}_irregular_subset`.
      CPU load of the test release: 103,800 rows in 17 s, 3.5 GiB.
   3. the launcher would retry a deterministic error 30 times → stops after 3 failures without a new checkpoint.

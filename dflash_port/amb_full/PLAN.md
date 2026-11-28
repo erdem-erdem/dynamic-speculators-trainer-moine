@@ -14,7 +14,7 @@ training without further prompting once responses are done. Evidence and status:
 |---|---|---|
 | prompts | `erdem-erdem/dyn-spec-train-1.4M-decontaminated` @ `ecc8ccf` (v4; local copy `new_training_resources/data/final/v4_refined_pool`): train 1,195,092 / validation 18,000 / test 18,000 | split counts read 2026-11-28 |
 | responses | did not exist beyond NEWMIX `n0001-102k` (107,100 rows); HF dataset has user turns only | `messages` roles = (`user`,) on all rows checked |
-| new release | `n0002-full` = every train row, 1,000-row subsets in dataset `sample_order` (formal round-robin SQL/Lean/TikZ), last subset per category partial; 1,213 subsets | `scripts/dflash_port/amb_full/build_full_release.py` |
+| new release | `n0002-full` = every train row, 1,000-row subsets in dataset `sample_order` (formal round-robin SQL/Lean/TikZ), last subset per category partial; 1,198 subsets | `scripts/dflash_port/amb_full/build_full_release.py` |
 | reuse | subsets 0–16 (train + 50 held-out each) identical to n0001 row by row (ids, membership, prompt tokens, caps; packaged parquet byte-identical) → all 107,100 n0001 responses reused, 1,093,092 generated | `select` + `pkgtest` checks |
 | validation / test | the NEWMIX rows (`newmix/eval_splits.json`: validation subsets {0,2}, test {1,3}, 100 + 100 per category), so results compare with NEWMIX 24K/102K and AMB | same pool block as `amb_r64_24k.yaml` |
 | disjointness | train vs validation/test: 0 shared ids, 0 identical `messages` over all 1,195,092 train rows | `select` log |
