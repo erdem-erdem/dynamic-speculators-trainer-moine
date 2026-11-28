@@ -107,3 +107,63 @@ def test_probe_helpers():
         rank = 2
 
     assert probes.key_groups(Gen()).tolist() == [0, 0, 1, 1, 2, 2]
+
+
+# ---------------------------------------------------------------- posthoc_dynamics (2026-11-28)
+import posthoc_dynamics as ph  # noqa: E402
+
+
+def _token_gen():
+    from speculators.generator.backbones import TokenLoRAGenerator
+    from speculators.generator.config import Architecture
+
+    torch.manual_seed(0)
+    shapes = {f"l{l}_{t}": (16, 8) for l in range(2) for t in "qv"}
+    layout = {f"l{l}_{t}": (t, l) for l in range(2) for t in "qv"}
+    return TokenLoRAGenerator(80, shapes, 2, Architecture(backbone="mlp", width=16, depth=1, heads=2), 1, layout=layout)
+
+
+def test_roles_cover_every_parameter_for_token_and_legacy_generators():
+    from speculators.generator.config import Architecture
+    from speculators.generator.model import LoRAGenerator
+
+    gen = _token_gen()
+    assert set(ph.roles(gen).values()) == {"reading", "trunk", "writing", "static"}
+    legacy = LoRAGenerator(6, {"a": (4, 4)}, 2, Architecture(encoder_hidden=4, example_dim=4, condition_dim=4,
+                                                             descriptor_dim=2, decoder_width=4), 1)
+    r = ph.roles(legacy)
+    assert r["encoder.0.weight"] == "reading" and r["decoder.0.weight"] == "trunk"
+    assert r["heads.a.A.weight"] == "writing" and r["heads.a.A.bias"] == "static"
+
+
+def test_shapley_split_is_exact_with_interactions():
+    gen = _token_gen()
+    init = {n: torch.zeros_like(p) for n, p in gen.named_parameters()}
+    role = ph.roles(gen)
+    on = lambda g, r: float(sum(p.abs().sum() for n, p in g.named_parameters() if role[n] == r) > 0)  # noqa: E731
+
+    def metric(g, _runtime, _rows):  # additive terms + a reading x writing interaction
+        return 1.0 * on(g, "static") + 2.0 * on(g, "trunk") + 3.0 * on(g, "reading") * on(g, "writing")
+
+    out = ph.shapley_attribution(gen, init, None, [], metric)
+    assert abs(out["residual"]) < 1e-12 and out["change"] == 6.0
+    assert out["attribution"]["static"] == 1.0 and out["attribution"]["trunk"] == 2.0
+    assert out["attribution"]["reading"] == 1.5 and out["attribution"]["writing"] == 1.5  # interaction split equally
+    assert out["alone"]["reading"] == 0.0 and out["alone"]["writing"] == 0.0
+    assert all(torch.equal(p, q) for p, q in zip(gen.parameters(), _token_gen().parameters()))  # restored
+
+
+def test_participation_ratio_rho_and_domain_probe():
+    eig = torch.tensor([1.0, 1.0, 1.0, 0.0])
+    assert abs(ph.pr_of(eig) - 3.0) < 1e-12 and ph.pr_of(torch.zeros(3)) == 0.0
+    fs = factors(10, shared=2.0)
+    g = sum(gram([f[k] for f in fs], SCALES[k]) for k in LAYOUT)
+    x = dense(fs, list(LAYOUT))
+    want = (x - x.mean(0)).pow(2).sum(1).mean() / x.mean(0).pow(2).sum()
+    assert abs(ph.rho_sq(g) - float(want)) < 1e-6 * float(want)  # dense reference is float32
+    torch.manual_seed(1)
+    centres = torch.randn(3, 8) * 10
+    pts = torch.cat([c + 0.1 * torch.randn(5, 8) for c in centres])
+    labels = [str(i) for i in range(3) for _ in range(5)]
+    geo = ph.geometry(pts, labels)
+    assert geo["centroid_accuracy"] == 1.0 and abs(geo["chance"] - 1 / 3) < 1e-12 and 1.5 < geo["pr"] < 2.5

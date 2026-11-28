@@ -34,6 +34,36 @@ def thin(points, n=160):
     return [[p[0], r(p[1], 5)] for p in points[::step]]
 
 
+POSTHOC = ROOT / "output/dflash-lora/backbones/posthoc"
+AKEY = {"big": "generator_pt256_kl_r64_24k", "amb": "amb_r64_24k", "M": "mlp", "A1": "attn_self", "A2": "attn_cross",
+        "A3": "attn_crossonly", "D3": "denoise", "C1": "conv1d", "C2": "conv2d", "C3": "hyperconv",
+        "CT1": "contr0p1", "CT05": "contr0p05"}
+# Values the generator writes per request (prompt-dependent outputs): A and B in full (8,519,680 at r64 over the 20
+# modules) for the legacy factor heads and the token arms (1,280 tokens x (in + out)); 20 x 64 x 64 for A·M·B.
+GENERATED = {"amb": 81_920}
+
+
+def posthoc(key):
+    path = POSTHOC / f"posthoc_{AKEY.get(key, '')}.json"
+    if key not in AKEY or not path.exists():
+        return None
+    d = json.loads(path.read_text())
+    cap, info, la, mv = d["rho_capacity"], d["prompt_info"], d["loss_attribution"], d["movement"]
+    return {
+        "rho": {t: r(v["rho"], 5) for t, v in cap["per_type"].items()},
+        "pr_type": {t: r(v["pr"], 3) for t, v in cap["per_type"].items()},
+        "pr": r(cap["pr_pooled"], 3), "available": cap["available"], "limit": cap["design_limit"],
+        "util": r(cap["utilisation_pooled"], 4), "generated": GENERATED.get(key, 8_519_680),
+        "gaps": {k: r(info[f"gap_{k}"], 5) for k in ("same", "cross", "null")}, "loss_own": r(info["loss_own"], 5),
+        "cond": {k: r(v, 4) for k, v in info["condition"].items()},
+        **{f"{tag}": {"attr": {k: r(v, 6) for k, v in la[key]["attribution"].items()}, "change": r(la[key]["change"], 6),
+                      "init": r(la[key]["init"], 5), "final": r(la[key]["final"], 5),
+                      "alone": {k: r(v, 6) for k, v in la[key]["alone"].items()}, "rows": la[key]["rows"]}
+           for tag, key in (("split_tau", "tau_validation"), ("split_obj", "objective_train"))},
+        "move": {k: ({kk: r(vv, 6) for kk, vv in v.items()} if isinstance(v, dict) else r(v, 5)) for k, v in mv.items()},
+    }
+
+
 def arm_data(a):
     perf = a["performance"]
     out = {
@@ -71,6 +101,9 @@ def arm_data(a):
     secs = (a.get("cost") or {}).get("train_seconds")
     if secs:
         out.setdefault("cost", {})["hours"] = r(secs / 3600, 2)
+    ph = posthoc(a["key"])
+    if ph:
+        out["posthoc"] = ph
     if a["family"] == "contrastive":
         s = w.get("series", {})
         out["contrastive"] = {k: thin(s[k]) for k in ("contrastive_gap_same", "contrastive_gap_cross",

@@ -119,7 +119,7 @@ a { color: var(--accent); }
   <nav class="toc" aria-label="Sections">
     <a href="#findings">Findings</a><a href="#methods">Methods</a><a href="#performance">Performance</a>
     <a href="#comparisons">Comparisons</a><a href="#curves">Training</a><a href="#reading">Reading</a>
-    <a href="#dynamism">Dynamism</a><a href="#knockouts">Knockouts</a><a href="#mechanisms">Mechanisms</a>
+    <a href="#dynamism">Dynamism</a><a href="#knockouts">Knockouts</a><a href="#mechanisms">Mechanisms</a><a href="#learning">Where the learning went</a>
     <a href="#contrastive">Contrastive</a><a href="#cost">Cost</a><a href="#caveats">Comparability</a><a href="#next">Next</a>
   </nav>
 </header>
@@ -293,6 +293,77 @@ L_total  = L_KL + λ · L_contr,   λ ∈ {0.1, 0.05}   gradient flows into θ�
   <figure><div class="fig-title">D3: noise seeds and refinement steps</div><div class="scroll"><table id="d3-table"></table></div>
     <figcaption>Same prompt, three noise seeds: the LoRA spread (relative to ‖ΔW‖) equals the spread across prompts, and τ
     does not move. Evaluating with K = 1 or 2 steps instead of the trained 4 changes τ by less than 0.003.</figcaption></figure>
+</section>
+
+<section id="learning">
+  <h2>Where the learning went</h2>
+  <div class="prose"><p>Validation τ says whether an arm helps. These measurements say why: whether the adapter depends on
+  the prompt, how much of its capacity it uses, what prompt information it uses, which part of the generator lowered
+  the loss, and whether the reading side is starved. All 12 generators (the 10 new runs, the big generator and A·M·B)
+  are measured the same way, after training, from the final checkpoint and the exactly rebuilt initial generator
+  (same seed and construction as training). The static LoRA has nothing to measure.</p></div>
+  <h3>How we measure</h3>
+  <div class="arms" id="measure-cards"></div>
+  <div class="callout"><b>What is post hoc here.</b> No per-update snapshots were logged during these runs, so two
+  quantities are end-of-training only: ρ over training, and the update ratio per 250-update window. The split of the gain
+  is an exact Shapley split between the initial and final weights, not loss-change allocation along the training
+  trajectory. Getting the trajectory versions needs the 12 runs retrained with
+  per-update logging.</div>
+
+  <h3>Does the adapter depend on the prompt?</h3>
+  <figure><div class="fig-title">Prompt dependence ρ per projection at the end of training (0 = static adapter)</div>
+    <div class="scroll"><table id="ph-rho"></table></div>
+    <figcaption>ρ = mean ‖ΔWᵢ − ΔW̄‖² / ‖ΔW̄‖² over 600 validation rows, one LoRA per row (exact Gram matrices). ρ = 0.6
+    means the prompt-specific part has about 60 % of the energy of the shared part.</figcaption></figure>
+
+  <h3>How much of its capacity does each arm use?</h3>
+  <div class="prose"><p>Two separate questions: <b>how far</b> the adapters move between prompts (ρ, above) and <b>in how
+  many independent directions</b> they move. Generating fewer values limits only the second.</p></div>
+  <figure><div class="fig-title">Directions used against directions available</div>
+    <div class="scroll"><table id="ph-cap"></table></div>
+    <figcaption>Participation ratio PR = (Σλ)² / Σλ² of the centred Gram of the 600 per-row ΔW (1 ≈ one dominant direction,
+    k ≈ k equally used directions). Available = min(599, design limit): the probe can show at most 599 centred
+    directions; A·M·B's ΔW is linear in a 256-wide decoded vector (limit 256); the factor-writing designs are bilinear and
+    not limited below 599.</figcaption></figure>
+
+  <h3>What prompt information does it use?</h3>
+  <figure><div class="fig-title">Validation-loss increase when the adapter is built from the wrong input, and condition geometry</div>
+    <div class="scroll"><table id="ph-info"></table></div>
+    <figcaption>Loss gap = mean validation loss with the LoRA from another input − with the row's own LoRA (600 rows).
+    same / other domain: another row's prompt; null: zero summary and length 1. A large other-domain gap with a small
+    same-domain gap means the generator mainly identifies the domain. Condition: the vector the reading side produces
+    (legacy: the 32-d condition z; token arms: the 6 condition tokens; C3: channel means after its reading ramp), its
+    participation ratio and the leave-one-out nearest-centroid domain accuracy (chance 0.167).</figcaption></figure>
+
+  <h3>Which part of the generator lowered the loss?</h3>
+  <div class="callout"><b>Loss and τ disagree in this setup.</b> The drafter's own loss (the training objective,
+  KL + D-PACE) is <i>higher</i> after training than for the base drafter on held-out and on training rows, for every arm
+  including the static LoRA (logged validation loss 0.471 → 0.482–0.485), while τ rises by 0.23–0.30. A split of "the
+  loss drop" would describe a drop that did not happen, so the main split below is of the τ gain; the split of the
+  objective is shown next to it.</div>
+  <figure><div class="fig-title">Share of the τ gain per component (120 validation rows)</div>
+    <div class="scroll"><svg id="ph-attr" role="img" aria-label="τ-gain share per component"></svg></div>
+    <div class="legend" id="ph-attr-legend"></div>
+    <figcaption>Exact Shapley split over 4 role groups: τ is measured with every subset of groups at their trained
+    weights and the rest at their initial weights (16 evaluations); each group gets its average marginal effect, and
+    the parts add up to the total gain. Trunk and writing are shown together: they only act jointly (zero-initialised
+    writing weights silence the trunk; trained heads on an untrained trunk collapse τ), so their individual Shapley
+    values (in the table below) split a joint effect arbitrarily. Reading = prompt → condition; trunk = decoder or backbone body; writing = head or
+    unembedding weights; static = parts equal for every prompt (head biases, A·M·B's A/B, the token arms' A0/B0). For the
+    big generator the head weights also carry a static part (their response to the average prompt), so its writing
+    share is an upper bound on dynamic learning. This is a post-hoc split between the initial and final weights, not
+    loss-change allocation along the training trajectory.</figcaption></figure>
+  <figure><div class="fig-title">The same split for the training objective (60 training rows) and for τ</div>
+    <div class="scroll"><table id="ph-obj"></table></div>
+    <figcaption>Objective: KL + D-PACE in training mode with anchors fixed per row (negative = lowers the loss). τ: the
+    split above in τ units. "Alone" = the change when only that group is switched to its trained weights.</figcaption></figure>
+
+  <h3>Is the reading side starved?</h3>
+  <figure><div class="fig-title">How fast the reading side moves compared with the writing side</div>
+    <div class="scroll"><table id="ph-move"></table></div>
+    <figcaption>Final update: the size of the last AdamW update from the saved optimizer moments, ‖Δθ‖/‖θ‖ per group.
+    Moved: ‖θ_final − θ_init‖ / ‖θ_final‖. Ratio = reading ÷ writing; below 1 the encoder moves more slowly than the part
+    that writes the adapter.</figcaption></figure>
 </section>
 
 <section id="contrastive">
@@ -703,6 +774,61 @@ L_total  = L_KL + λ · L_contr,   λ ∈ {0.1, 0.05}   gradient flows into θ�
     const lg = document.getElementById("smoke-legend");
     S.forEach(([k, name, c, dash]) => { const g = D.smoke[k].grad; el("path", { d: g.map((p, i) => `${i ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(""), fill: "none", stroke: c, "stroke-width": 1.6, "stroke-dasharray": dash }, s);
       lg.insertAdjacentHTML("beforeend", `<span><span class="swatch" style="background:${c}"></span>${name}: ${(D.smoke[k].clipped * 100).toFixed(0)} % clipped</span>`); });
+  })();
+
+  // ---------- where the learning went (post hoc)
+  (function () {
+    const ph = order.filter(k => byKey[k].posthoc); if (!ph.length) return;
+    const MC = [["Prompt dependence ρ", "One LoRA per validation row (600). ρ = mean ‖ΔWᵢ − ΔW̄‖² / ‖ΔW̄‖², from exact Gram matrices, per projection."],
+      ["Participation ratio", "Eigenvalues λ of the centred Gram: PR = (Σλ)² / Σλ². Counts how many independent directions the adapters vary in."],
+      ["Swap gaps", "Score each row with a LoRA built from a different input (same-domain prompt, other-domain prompt, null condition). The loss increase is the value of the right input."],
+      ["Condition geometry", "Participation ratio of the reading side's output across rows, and whether a nearest-centroid probe reads the domain from it."],
+      ["Gain split", "Exact Shapley values over 4 role groups: every subset of groups at trained weights, the rest at initial weights. Adds up to the total change (τ, and the training objective)."],
+      ["Update ratio", "How far a group's weights move per update relative to their size (last AdamW step), and in total since initialisation."]];
+    const mc = document.getElementById("measure-cards");
+    MC.forEach(([n, t]) => { const d = document.createElement("div"); d.className = "arm"; d.innerHTML = `<h4>${n}</h4><p>${t}</p>`; mc.appendChild(d); });
+    const T4 = ["q_proj", "k_proj", "v_proj", "o_proj"];
+    const rmax = Math.max(...ph.flatMap(k => T4.map(t => byKey[k].posthoc.rho[t] || 0)));
+    const rshade = v => { const r = v / rmax; return `var(--heat-${r > .75 ? 4 : r > .5 ? 3 : r > .25 ? 2 : r > .05 ? 1 : 0})`; };
+    let h = `<tr><th>Arm</th>${T4.map(t => `<th>ρ ${t[0]}</th>`).join("")}</tr>`;
+    ph.forEach(k => { const a = byKey[k], p = a.posthoc;
+      h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td>${T4.map(t => { const v = p.rho[t]; return `<td class="num" style="background:${rshade(v)};${v / rmax > .5 ? "color:var(--heat-ink)" : ""}">${v < 0.001 ? v.toExponential(1) : v.toFixed(3)}</td>`; }).join("")}</tr>`; });
+    document.getElementById("ph-rho").innerHTML = h;
+    h = `<tr><th>Arm</th><th>values generated / request</th><th>design limit</th><th>available</th><th>PR (pooled)</th><th>used / available</th>${T4.map(t => `<th>PR ${t[0]}</th>`).join("")}<th>ρ v</th></tr>`;
+    ph.forEach(k => { const a = byKey[k], p = a.posthoc;
+      h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td><td class="num">${p.generated.toLocaleString("en")}</td><td class="num">${p.limit ?? "> 599"}</td><td class="num">${p.available}</td><td class="num">${fmt(p.pr, 2)}</td><td class="num">${(p.util * 100).toFixed(2)} %</td>${T4.map(t => `<td class="num">${fmt(p.pr_type[t], 2)}</td>`).join("")}<td class="num">${fmt(p.rho.v_proj, 3)}</td></tr>`; });
+    document.getElementById("ph-cap").innerHTML = h;
+    h = `<tr><th>Arm</th><th>own loss</th><th>same domain</th><th>other domain</th><th>null</th><th>condition dim</th><th>condition PR</th><th>domain probe</th></tr>`;
+    ph.forEach(k => { const a = byKey[k], p = a.posthoc;
+      h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td><td class="num">${fmt(p.loss_own, 4)}</td><td class="num">${sgn(p.gaps.same, 4)}</td><td class="num">${sgn(p.gaps.cross, 4)}</td><td class="num">${sgn(p.gaps.null, 4)}</td><td class="num">${p.cond.dim}</td><td class="num">${fmt(p.cond.pr, 2)}</td><td class="num">${fmt(p.cond.centroid_accuracy, 3)}</td></tr>`; });
+    document.getElementById("ph-info").innerHTML = h;
+    // stacked share bars
+    // Trunk and writing only act together (with the writing weights at their zero initialisation the trunk has no
+    // effect; trained heads on an untrained trunk collapse τ), so their Shapley values split a joint effect
+    // arbitrarily. The chart shows their sum; the table keeps the four values.
+    const s = document.getElementById("ph-attr"); const ROLE = [["static", "--fam-ref", "static (prompt-free)"], ["body", "--fam-ct", "trunk + writing (prompt path)"], ["reading", "--fam-bb", "reading"]];
+    const W = 980, rowH = 26, top = 10, left = 190, right = 230, H = top + ph.length * rowH + 30; s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.setAttribute("width", W);
+    ph.forEach(k => { const t = byKey[k].posthoc.split_tau; t.attr.body = (t.attr.trunk ?? 0) + (t.attr.writing ?? 0); });
+    const shares = ph.map(k => { const p = byKey[k].posthoc.split_tau; return Object.fromEntries(ROLE.map(([r]) => [r, p.change ? (p.attr[r] ?? 0) / p.change : 0])); });
+    const lo = Math.min(0, ...shares.map(sh => Object.values(sh).filter(v => v < 0).reduce((a, b) => a + b, 0))), hi = Math.max(1, ...shares.map(sh => Object.values(sh).filter(v => v > 0).reduce((a, b) => a + b, 0)));
+    const x = v => left + (v - lo) / (hi - lo) * (W - left - right);
+    ticks(lo, hi, 6).forEach(v => { el("line", { x1: x(v), x2: x(v), y1: top, y2: H - 22, class: "grid" }, s); txt(s, x(v), H - 6, Math.round(v * 100) + " %", { "text-anchor": "middle", class: "mono" }); });
+    el("line", { x1: x(0), x2: x(0), y1: top, y2: H - 22, class: "zero" }, s);
+    ph.forEach((k, i) => { const a = byKey[k], p = a.posthoc.split_tau, sh = shares[i], y = top + i * rowH + 5; txt(s, left - 10, y + 12, a.short, { "text-anchor": "end", class: "lab" });
+      let pos = 0, neg = 0; ROLE.forEach(([r, c]) => { const v = sh[r]; const x0 = v >= 0 ? x(pos) : x(neg + v), w = Math.abs(x(v) - x(0));
+        const rect = el("rect", { x: x0, y, width: Math.max(0, w - 1), height: 16, fill: `var(${c})` }, s); if (v >= 0) pos += v; else neg += v;
+        hover(rect, `<b>${a.name}: ${r}</b><br><span class="num">${(v * 100).toFixed(1)} % of the τ gain<br>Δτ ${sgn(p.attr[r] ?? 0, 4)}</span>`); });
+      txt(s, W - right + 10, y + 12, `τ ${p.init.toFixed(3)} → ${p.final.toFixed(3)} (${sgn(p.change, 3)})`, { class: "mono" }); });
+    const RL = ["reading", "trunk", "writing", "static"];
+    h = `<tr><th>Arm</th><th>objective init → final</th>${RL.map(r => `<th>obj: ${r}</th>`).join("")}<th>τ init → final</th>${RL.map(r => `<th>τ: ${r}</th>`).join("")}${RL.map(r => `<th>τ alone: ${r}</th>`).join("")}</tr>`;
+    ph.forEach(k => { const a = byKey[k], o = a.posthoc.split_obj, t = a.posthoc.split_tau; const c = (x, n) => x == null ? "–" : sgn(x, n);
+      h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td><td class="num">${o.init.toFixed(4)} → ${o.final.toFixed(4)}</td>${RL.map(r => `<td class="num">${c(o.attr[r], 4)}</td>`).join("")}<td class="num">${t.init.toFixed(3)} → ${t.final.toFixed(3)}</td>${RL.map(r => `<td class="num">${c(t.attr[r], 3)}</td>`).join("")}${RL.map(r => `<td class="num">${c(t.alone[r], 3)}</td>`).join("")}</tr>`; });
+    document.getElementById("ph-obj").innerHTML = h;
+    document.getElementById("ph-attr-legend").innerHTML = ROLE.map(([r, c, n]) => `<span><span class="swatch" style="background:var(${c})"></span>${n}</span>`).join("");
+    h = `<tr><th>Arm</th><th>reading: final update</th><th>writing: final update</th><th>ratio</th><th>reading: moved</th><th>writing: moved</th><th>ratio</th><th>reading params</th></tr>`;
+    ph.forEach(k => { const a = byKey[k], m = a.posthoc.move; const R = m.reading || {}, Wr = m.writing || {}; const e = v => v == null ? "–" : v.toExponential(2);
+      h += `<tr><td><span class="swatch" style="background:${famColor(a)}"></span>${a.name}</td><td class="num">${e(R.update_ratio)}</td><td class="num">${e(Wr.update_ratio)}</td><td class="num">${fmt(m.reading_over_writing_update_ratio, 3)}</td><td class="num">${e(R.moved_ratio)}</td><td class="num">${e(Wr.moved_ratio)}</td><td class="num">${fmt(m.reading_over_writing_moved_ratio, 3)}</td><td class="num">${R.numel ? (R.numel / 1e6).toFixed(1) + "M" : "–"}</td></tr>`; });
+    document.getElementById("ph-move").innerHTML = h;
   })();
 
   document.getElementById("foot").textContent = `Data generated ${D.generated} from report.json (export_report.py). 10 new runs trained 2026-11-26 15:40 → 2026-11-27 12:06 UTC on two H100s.`;
