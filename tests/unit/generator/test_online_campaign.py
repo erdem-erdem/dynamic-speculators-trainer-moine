@@ -250,6 +250,36 @@ def test_local_input_rejects_changed_membership(online_campaign):
         load_local_inputs(cfg)
 
 
+def _shrink_last_subset(cfg, declare):
+    """Partial last subset without held-out rows (release n0002-full, 2026-11-28)."""
+    path = cfg.trajectories_path / "releases/r0001/math/data.json"
+    record = json.loads(path.read_text())
+    subset = record["manifest"]["subsets"][-1]
+    keep = len(subset["train_indices"]) // 2
+    subset["train_indices"] = subset["train_indices"][:keep]
+    subset["train_ids"] = subset["train_ids"][:keep]
+    subset["validation_indices"], subset["validation_ids"] = [], []
+    if declare:
+        subset["expected_counts"] = {"train": keep, "validation": 0}
+    write_json(path, record)
+    return subset["id"], keep
+
+
+def test_local_input_rejects_undeclared_irregular_subset(online_campaign):
+    cfg, _, _ = online_campaign
+    _shrink_last_subset(cfg, declare=False)
+    with pytest.raises(ValueError, match="Unexpected train membership"):
+        load_local_inputs(cfg)
+
+
+def test_local_input_accepts_declared_irregular_subset(online_campaign):
+    cfg, _, _ = online_campaign
+    name, keep = _shrink_last_subset(cfg, declare=True)
+    inputs = load_local_inputs(cfg)
+    assert len(inputs.subsets[name]["train_indices"]) == keep
+    assert inputs.subsets[name]["validation_indices"] == []
+
+
 def test_parquet_only_download_reports_metadata_repair_command(online_campaign):
     cfg, downloads, requests = online_campaign
     (cfg.trajectories_path / "releases/r0001/math/data.json").unlink()

@@ -17,7 +17,7 @@ from pathlib import Path
 import torch
 
 REPO = Path(__file__).resolve().parents[3]
-RUNS = Path("/workspace/yusuf/runs/dflash")
+RUNS = Path(os.environ.get("GENDIAG_RUNS_ROOT", "/workspace/yusuf/runs/dflash"))  # amb_full: its own root
 OUT = RUNS / "gendiag"
 sys.path.insert(0, str(REPO / "scripts/dflash_port"))
 

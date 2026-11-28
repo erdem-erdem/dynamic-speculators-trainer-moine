@@ -255,9 +255,14 @@ def run_one(  # noqa: C901 -- shared online/offline run lifecycle
             if online
             else CampaignCorpus(local_cfg, bank, cache)
         )
+        declared = (
+            {n: v.get("expected_counts", {}) for n, v in local_inputs.subsets.items()}
+            if online
+            else {}
+        )
         for name in job["subsets"]:
             expected = job.get("training_counts", {}).get(
-                name, cfg.expected_train_examples
+                name, declared.get(name, {}).get("train", cfg.expected_train_examples)
             )
             if len(corpus.indices(name)) != expected:
                 raise ValueError(f"Unexpected training membership size: {name}")

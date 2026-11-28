@@ -116,10 +116,14 @@ def read_trajectories(cfg, banks):  # noqa: C901 -- local membership validation
                 ("train", cfg.expected_train_examples),
                 ("validation", cfg.expected_validation_examples),
             ):
+                # A release may declare irregular subsets itself (n0002-full,
+                # 2026-11-28: partial last subset, no held-out rows); others
+                # must have the configured sizes, as before.
+                count = subset.get("expected_counts", {}).get(split, count)
                 indices = subset[f"{split}_indices"]
                 if len(indices) != count or len(set(indices)) != len(indices):
                     raise ValueError(f"Unexpected {split} membership: {name}")
-                if min(indices) < 0 or max(indices) >= len(rows):
+                if indices and (min(indices) < 0 or max(indices) >= len(rows)):
                     raise ValueError(f"Out-of-range {split} indices: {name}")
                 expected_ids = subset.get(f"{split}_ids")
                 if (
