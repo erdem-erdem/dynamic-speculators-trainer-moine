@@ -166,6 +166,9 @@ architecture:
 online:
   activation_store: null
   shared_dir: /tmp/speculators-dflash-online-smoke-amb-full-launcher
+  concurrency: 256
+  buffered_examples: 512
+  lookahead_updates: 8
 provenance_dir: /workspace/yusuf/runs/amb_full/smoke_launcher/provenance/vllm
 adapter:
   head_sharing: per_type
