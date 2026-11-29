@@ -134,3 +134,11 @@ Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (
   started; 03:20–03:29 extractor (GPU 1); **03:29 matrix attempt 1** (train on GPU 0, GENDIAG every 250).
 - Data load ≈ 7 min (RSS 27 GiB). Prompt summaries started 03:36: chat ≈ 13.5 s per 1,000 rows (as in the smoke;
   the mmap change does not move short-prompt summaries) → ≈ 7 h, training expected ≈ 10:30–11:00 UTC.
+- **Prompt summaries done 08:35** (17,984 s ≈ 5.0 h, faster than the 7 h estimate). **Training running since ≈ 08:35:**
+  - update-0 validation **0.444684** (= the online/base value of the smokes; 600 rows, 124 s);
+  - updates 40–110: wall 2.56–3.28 s, data wait 0.63–1.44 s (smoke v3 before the mmap fix: 3.62 / 1.17 s mean);
+    trainer ETA at update 110: **177 h (≈ 7.4 days → ≈ 2026-12-06 10:00 UTC)**, plus eval/test/OOD/analyses;
+  - memory: trainer RSS ≈ 245 GiB = activation cache at its 120 GiB cap + ≈ 98 GB prompt-summary vectors
+    (1.2M × 20,480 fp32) + data; cgroup anon 265 GiB of 512 (watched; alert at 420);
+  - W&B run `dflash-newmixfull-amb-attn-r64-3ep-kl-pt256-gseed42` (id 74951b22e5d1ea86, project dyn-spec-dflash-v1);
+    GENDIAG `diag.jsonl` writing; hub_sync waiting for update 5,000.
