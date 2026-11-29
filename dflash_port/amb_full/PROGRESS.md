@@ -123,3 +123,14 @@ Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (
   `clone()` per tensor: **0.44 s** serial, bit-identical tensors. Applied in `online_activations._generate` (file
   still removed after the copy); `test_online_campaign` + `test_activation_store`: 28 passed. Also speeds up the
   prompt-summary phase (same path). The full run's training process starts after packaging, so it uses this code.
+
+## 2026-11-29 — responses done, training started
+
+- **Responses:** both shards `SHARD DONE` (12:35 → ≈ 03:07, ≈ 14.5 h, no retry); 1,200,192 response lines.
+- **Package** 03:07–03:16: release `n0002-full` = 1,200,192 rows (math 296,757, code 234,879, science 174,858,
+  chat 198,296, roleplay 160,850, formal 134,552, incl. the 5,100 held-out); 30,950 answers hit the length cap
+  (2.6 %; n0001 2.4 %). `datasets/dyn-spec-qwen3-8b-trajectories-v2/releases/n0002-full/release_stats.json`.
+- 03:18 recipes + private HF repo `erdem-erdem/dyn-spec-dflash-newmixfull-amb-attn-r64-3ep-kl-pt256`; hub_sync
+  started; 03:20–03:29 extractor (GPU 1); **03:29 matrix attempt 1** (train on GPU 0, GENDIAG every 250).
+- Data load ≈ 7 min (RSS 27 GiB). Prompt summaries started 03:36: chat ≈ 13.5 s per 1,000 rows (as in the smoke;
+  the mmap change does not move short-prompt summaries) → ≈ 7 h, training expected ≈ 10:30–11:00 UTC.
