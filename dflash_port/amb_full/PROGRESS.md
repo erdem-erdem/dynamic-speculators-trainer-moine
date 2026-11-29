@@ -142,3 +142,8 @@ Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (
     (1.2M × 20,480 fp32) + data; cgroup anon 265 GiB of 512 (watched; alert at 420);
   - W&B run `dflash-newmixfull-amb-attn-r64-3ep-kl-pt256-gseed42` (id 74951b22e5d1ea86, project dyn-spec-dflash-v1);
     GENDIAG `diag.jsonl` writing; hub_sync waiting for update 5,000.
+- **Update 5,000 at 12:32** (13,781 s of training → **2.76 s/update**; trainer ETA 152 h → ≈ 2026-12-05 21:00 UTC).
+  Validation (600 rows, pooled full_acc): 0.44468 (0) → **0.45592 (2,500) → 0.45808 (5,000)**; per domain at
+  5,000: chat 0.283, code 0.572, formal 0.524, math 0.686, roleplay 0.220, science 0.463 (all above update 0).
+  Same updates in AMB 100K: 0.45612 / 0.45762 (best 0.46136 at 15,500); AMB 24K: 0.4559 at 2,500 (best 0.45709).
+  hub_sync: snapshots at update 0 (08:49) and 5,000 (12:34:57) in the private repo. cgroup anon stable ≈ 268 GiB.
