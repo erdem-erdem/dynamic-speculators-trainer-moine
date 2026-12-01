@@ -65,7 +65,7 @@ do not ask for confirmation between steps unless something below says to.
 - Activation stores (verifier hidden states, already extracted; training reads them with
   `online.activation_store.mode: read`, so vLLM is never contacted):
   - 24K: `erdem-erdem/dyn-spec-dflash-store-qwen3-8b-newmix24k` (≈ 1.4 TB) — 4,000 updates = 3 epochs, ≈ 2.5 h at r64;
-  - 100K: `erdem-erdem/dyn-spec-dflash-store-qwen3-8b-newmix100k` (≈ 5–6 TB) — 17,000 updates = 3 epochs,
+  - 100K: `erdem-erdem/dyn-spec-dflash-store-qwen3-8b-newmix100k` (5.5 TB on disk) — 17,000 updates = 3 epochs,
     ≈ 10 h at r64 (2.14 s/update).
   Fetch with `scripts/dflash_port/setup.sh --fetch-store` (see QUICKSTART). **Default: the 100K store** (the
   question is about capacity; 24K overfits early — AMB 24K peaked at update 3,500). Use 24K only if the disk
