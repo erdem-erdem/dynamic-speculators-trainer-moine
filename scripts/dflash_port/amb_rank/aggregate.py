@@ -30,6 +30,7 @@ from compare_arms import load_rows  # noqa: E402
 
 RUNS = Path("/workspace/yusuf/runs/dflash/newmix100k")
 GENDIAG = Path("/workspace/yusuf/runs/amb_rank/gendiag")
+BESTVAL = Path("/workspace/yusuf/runs/amb_rank/bestval")
 OUT = ROOT / "output/dflash-lora/amb_rank"
 RANKS = (4, 8, 16, 32, 128, 256, 512, 1024)
 REFS = {
@@ -133,6 +134,7 @@ def gendiag(rank):
             probes.append({
                 "update": x["update"], "dyn_ratio": v["dW"].get("dyn_ratio"), "eta2": v["dW"].get("eta2"),
                 "effective_rank": v["dW"].get("effective_rank"), "mean_norm": v["dW"].get("mean_norm"),
+                "centroid_accuracy": v["dW"].get("centroid_accuracy"), "cos_gap": v["dW"].get("cos_gap"),
                 "M_spread": v.get("M", {}).get("spread"), "z_eta2": v.get("z", {}).get("eta2"),
                 "zgrad_shared": x.get("zgrad", {}).get("shared_share"),
             })
@@ -206,6 +208,14 @@ def main():
             if not args.allow_missing:
                 raise
             missing.append(f"{key}: {exc}")
+            if key.startswith("amb_r") and key != "amb_r64":  # in progress: live curve + GENDIAG only
+                try:
+                    g = gendiag(rank)
+                    result["arms"][key] = {"name": name, "rank": rank, "quality": None, "curve": curve(run),
+                                           "cost": None, "gendiag": g, "controls": None, "posthoc": None,
+                                           "params": param_counts(rank, (g or {}).get("groups", {}))}
+                except (FileNotFoundError, StopIteration, ValueError, KeyError):
+                    pass
             continue
         if key.startswith("amb_r"):
             g = gendiag(rank) if key != "amb_r64" else None
@@ -222,6 +232,31 @@ def main():
                     **paired_ci(rows[key][s], rows[ref][s], args.resamples)}
                 for s in SPLITS
             }
+    result["bestval"] = {}
+    for key, (name, rank) in arms().items():  # test / OOD at the best-validation snapshot (bestval_eval.sh)
+        a = result["arms"].get(key)
+        if not a or a["quality"] is None or key in REFS:
+            continue
+        u = a["curve"]["best"]["update"]
+        run = BESTVAL / f"u{u:05d}" / "newmix100k" / name
+        if u == a["curve"]["final"]["update"] or not run.exists():
+            continue
+        try:
+            b = {s: matrix(load_rows(run, s, VARIANT)) for s in ("test", "ood")}
+        except (FileNotFoundError, StopIteration, ValueError, KeyError) as exc:
+            missing.append(f"bestval {key}: {exc}")
+            continue
+        entry = {"update": u}
+        for s in ("test", "ood"):
+            q = macro(b[s])
+            c = paired_ci(b[s], rows[key][s], args.resamples)
+            entry[s] = q["tau"]
+            entry[f"{s}_full_acc"] = q["full_acc"]
+            entry[f"{s}_vs_final"] = [q["tau"] - a["quality"][s]["tau"], *c["tau_ci"]]
+            if "static_r64" in rows:
+                cs = paired_ci(b[s], rows["static_r64"][s], args.resamples)
+                entry[f"{s}_vs_static"] = [q["tau"] - result["arms"]["static_r64"]["quality"][s]["tau"], *cs["tau_ci"]]
+        result["bestval"][key] = entry
     result["missing"] = missing
     result["resamples"] = args.resamples
     (OUT / "aggregate.json").write_text(json.dumps(result, indent=1, default=float))
@@ -240,7 +275,7 @@ def write_markdown(res):
     lines = ["| arm | val τ | test τ | OOD τ | Δτ test vs AMB r64 [95 % CI] | Δτ test vs static r64 [95 % CI] | best val full_acc (update) | final val full_acc | train h | s/upd | peak GPU GiB |",
              "|---|---|---|---|---|---|---|---|---|---|---|"]
     for k in order:
-        if k not in A:
+        if k not in A or A[k]["quality"] is None:
             lines.append(f"| {k} | not available | | | | | | | | | |")
             continue
         a = A[k]
@@ -266,7 +301,7 @@ def plot(res):
         print("matplotlib not available: no plot")
         return
     A = res["arms"]
-    ks = sorted((a["rank"], k) for k, a in A.items() if k.startswith("amb_r"))
+    ks = sorted((a["rank"], k) for k, a in A.items() if k.startswith("amb_r") and a["quality"] is not None)
     fig, axes = plt.subplots(1, 3, figsize=(14, 4))
     for ax, s in zip(axes, SPLITS, strict=True):
         xs = [r for r, _ in ks]

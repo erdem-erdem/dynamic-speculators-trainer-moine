@@ -63,3 +63,17 @@ alone on its GPU; eval 0.14 h, test 0.03 h, OOD 0.03 h). Smoke outputs: `/worksp
   module clash in combined runs (pass alone), 1 activation-cache LRU test that fails at 2947bf8 too).
 - Analysis queue (`scripts/dflash_port/amb_rank/analysis_queue.sh`, log `/workspace/yusuf/runs/amb_rank/analysis/`):
   per rank after its lane: controls (600 val rows) + posthoc; AMB r64 posthoc on GPU 0 after r4.
+
+### Waiting on the lanes (15:00–16:00 UTC)
+- At 15:06 UTC: r4–r512 at update ≈ 4,230, r1024 at 3,500; ≈ 2.37 s/update (r4–r512) and 2.86 (r1024) averaged
+  since launch → training ends ≈ 23:30 UTC (r1024 ≈ 02:00 UTC, 2026-12-02).
+- Live GENDIAG check (r4 / r128 / r1024): probes and trajectory windows finite and populated; ρ (pooled, probe) rises
+  with training; the writing share of the first-order loss drop grows with r; reading/writing relative step 0.2–0.45.
+- `bestval_eval.sh RECIPE UPDATE GPU`: test + OOD at a GENDIAG snapshot through `run_arm --checkpoint-from` on a
+  pseudo run root (symlinks; snapshot keys = checkpoint keys, checked); outputs in `/workspace/yusuf/runs/amb_rank/bestval/`.
+  Dry run on AMB r64: equality checks pass, `"unresolved": []`.
+- `bestval_queue.sh` (running; log `analysis/bestval_queue.log`): per rank after its posthoc; plus a path check that
+  AMB r64's final checkpoint via the same route reproduces its test τ.
+- `aggregate.py`: live mode (curves + GENDIAG for running arms), best-validation entries with paired CIs vs final and vs
+  static r64. `build_page.py` + `reporting/dflash/pages/amb_rank/template.html`: the page (checked headless with mock
+  post-hoc data: no script errors, no horizontal overflow at 400 px).

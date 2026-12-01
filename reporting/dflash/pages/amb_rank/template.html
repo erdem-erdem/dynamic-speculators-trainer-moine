@@ -1,0 +1,592 @@
+<title>AMB Rank Sweep</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one centred reading column on black (the look of the EAGLE3 dynamics page, as asked); every chart is a
+   full-column plate. Colour is fixed per meaning across the page: rank = one blue ramp (darker = smaller r),
+   AMB r64 reference = yellow, static r64 = grey, roles = orange / aqua / violet / amber. Deliberately single-theme. */
+:root{
+  color-scheme: dark;
+  --bg:#000000; --plate:#0b0b0d; --line:#26262b; --grid:#1a1a1f; --dim:#8b8b95; --ink:#f4f1ea; --soft:#c9c6bf;
+  --static:#9aa7b8; --ref:#ffd23f;
+  --r4:#0052a6; --r8:#0068b5; --r16:#347ec4; --r32:#5594d2; --r128:#73a9e1; --r256:#91bff0; --r512:#afd5fe; --r1024:#cdecff;
+  --reading:#e76624; --trunk:#00a888; --writing:#9887ef; --staticrole:#d28e05;
+  --good:#7dff5a; --bad:#ff5a5a;
+  --f-display:"Fraunces", "Iowan Old Style", Georgia, serif;
+  --f-body:"Source Serif 4", "Iowan Old Style", Georgia, serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:18px;line-height:1.62;margin:0;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));padding-block:0 5rem}
+.col{max-width:960px;margin:0 auto;display:flex;flex-direction:column;align-items:center;text-align:center}
+.prose{max-width:64ch;text-align:center;display:flex;flex-direction:column;gap:.8rem}
+.prose.left{text-align:left}
+h1,h2,h3{font-family:var(--f-display);font-weight:600;text-wrap:balance;margin:0;line-height:1.1}
+h1{font-size:clamp(2.6rem,7vw,4.6rem);font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(1.7rem,4vw,2.4rem)}
+h3{font-size:1.2rem}
+p{margin:0}
+a{color:#7db5ee} a:focus-visible,button:focus-visible{outline:2px solid #7db5ee;outline-offset:3px}
+.kicker{font-family:var(--f-mono);font-size:.74rem;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+.mono{font-family:var(--f-mono);font-size:.82em}
+.dim{color:var(--dim)} .soft{color:var(--soft)}
+section{width:100%;padding-block:4.5rem 0;display:flex;flex-direction:column;align-items:center;gap:1.4rem}
+.rule{width:64px;height:2px;background:var(--ref);margin:0 auto}
+.hero{padding-block:4.5rem 1rem;gap:1.3rem}
+.hero .lede{font-size:1.22rem;color:var(--soft)}
+.chips{display:flex;flex-wrap:wrap;gap:.45rem;justify-content:center}
+.chip{font-family:var(--f-mono);font-size:.72rem;padding:.2rem .6rem;border:1px solid var(--line);border-radius:99px;color:var(--soft);white-space:nowrap}
+.chip i{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;margin-right:.4rem;vertical-align:0}
+.plate{width:100%;background:var(--plate);border:1px solid var(--line);border-radius:14px;padding:1.4rem 1.2rem;display:flex;flex-direction:column;gap:.8rem;align-items:center;min-width:0}
+.plate h3{font-size:1.1rem}
+.plate .cap{font-size:.92rem;color:var(--dim);max-width:72ch}
+.scroll{width:100%;overflow-x:auto}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:var(--f-mono);fill:var(--dim);font-size:11px}
+.grid2{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:1.2rem}
+.grid4{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:.8rem}
+.formula{font-family:var(--f-mono);font-size:.9rem;padding:.45rem .9rem;border:1px solid var(--line);border-radius:8px;color:var(--ink);white-space:nowrap;overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;font-size:.86rem;margin:0 auto}
+th,td{padding:.42rem .6rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+th{font-family:var(--f-mono);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:400}
+td.l,th.l{text-align:left} td{text-align:right}
+tr.ref td{color:var(--ref)} tr.st td{color:var(--static)}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.find{width:100%;display:grid;gap:1.2rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.f{border-top:2px solid var(--fc,var(--ref));padding-top:.8rem;text-align:left;display:flex;flex-direction:column;gap:.4rem}
+.f b{font-family:var(--f-display);font-size:1.12rem;font-weight:600}
+.f p{font-size:.95rem;color:var(--soft)}
+.legend{display:flex;flex-wrap:wrap;gap:.3rem 1rem;justify-content:center;font-family:var(--f-mono);font-size:.74rem;color:var(--soft)}
+.legend span i{display:inline-block;width:14px;height:3px;margin-right:.35rem;vertical-align:3px}
+.legend span i.sq{height:10px;width:10px;vertical-align:0;border-radius:2px}
+.tabs{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:center}
+.tabs button{font-family:var(--f-mono);font-size:.74rem;background:transparent;color:var(--soft);border:1px solid var(--line);border-radius:99px;padding:.3rem .8rem;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:#000;border-color:var(--ink)}
+.tiles{width:100%;display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.tile{border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;text-align:left;display:flex;flex-direction:column;gap:.15rem}
+.tile .v{font-family:var(--f-display);font-size:1.9rem;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .k{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.tile .s{font-size:.85rem;color:var(--soft)}
+.note{border:1px dashed var(--line);border-radius:10px;padding:.8rem 1rem;font-size:.92rem;color:var(--soft);text-align:left;max-width:72ch}
+#tip{position:fixed;z-index:20;pointer-events:none;background:#16161a;border:1px solid #3a3a42;border-radius:8px;padding:.45rem .6rem;font-family:var(--f-mono);font-size:.74rem;color:var(--ink);line-height:1.45;max-width:320px}
+footer{margin-top:4rem;font-size:.85rem;color:var(--dim);max-width:72ch;text-align:center}
+@media (prefers-reduced-motion: no-preference){ .plate{transition:border-color .2s} .plate:hover{border-color:#34343b} }
+</style>
+
+<div id="tip" hidden></div>
+<main class="col">
+
+<section class="hero">
+  <span class="kicker">Dyn-Spec · DFlash drafter · Qwen3-8B target · NEWMIX 100K · 3 epochs</span>
+  <h1>AMB Rank Sweep</h1>
+  <div class="rule"></div>
+  <p class="lede prose" id="lede"><!--LEDE--></p>
+  <div class="chips" id="chips"></div>
+</section>
+
+<section>
+  <span class="kicker">The setup</span>
+  <h2>One generator, eight ranks</h2>
+  <div class="prose">
+    <p>AMB builds the drafter's LoRA update from the prompt through a small r×r core. A and B are learned once and shared by
+    every prompt. Only the core M(x) depends on the prompt, so its size grows with r², while A and B grow with r.</p>
+  </div>
+  <div class="formula">ΔW(x) = (α/r) · B · M(x) · A,  M(x) = I + g(x) ∈ ℝ<sup>r×r</sup>,  α/r = 2</div>
+  <div class="plate">
+    <h3>What changes with r</h3>
+    <div class="scroll"><table id="setup-table"></table></div>
+    <p class="cap">Everything else is copied from the AMB r64 recipe: q/k/v/o of the drafter's 5 layers, KL + D-PACE loss,
+    learning rate 1e-4, 18 single-row episodes per update, 17,000 updates (3 epochs of NEWMIX 100K). One run per H100, all
+    eight at once. r64 is the existing reference and was not rerun; r2048 was dropped before launch.</p>
+  </div>
+</section>
+
+<section>
+  <span class="kicker">Result 1 · offline acceptance</span>
+  <h2>Quality against rank</h2>
+  <div class="prose"><p id="r1-text"><!--R1--></p></div>
+  <div class="tabs" id="split-tabs"></div>
+  <div class="grid2">
+    <div class="plate">
+      <h3>Acceptance length τ by rank</h3>
+      <div class="scroll"><svg id="q-rank"></svg></div>
+      <div class="legend" id="q-rank-legend"></div>
+      <p class="cap">Macro average over the six categories, τ counts the bonus token. The x-axis is log₂ r. Yellow is the AMB r64
+      reference, the dashed line static r64.</p>
+    </div>
+    <div class="plate">
+      <h3>Gap over a reference, 95 % CI</h3>
+      <div class="tabs" id="ref-tabs"></div>
+      <div class="scroll"><svg id="q-delta"></svg></div>
+      <p class="cap">Paired stratified bootstrap over prompts (<span id="resamples"></span> resamples), the same definition as
+      compare_arms. A whisker that crosses zero is not a measured difference.</p>
+    </div>
+  </div>
+  <div class="plate">
+    <h3>All numbers</h3>
+    <div class="scroll"><table id="q-table"></table></div>
+    <p class="cap" id="q-table-cap">Δ columns are against static r64 and AMB r64 on the selected split. Best validation is the
+    highest validation full-sequence acceptance over the 35 validation points.</p>
+  </div>
+</section>
+
+<section>
+  <span class="kicker">Result 2 · training</span>
+  <h2>How each rank learned</h2>
+  <div class="prose"><p id="r2-text"><!--R2--></p></div>
+  <div class="plate">
+    <h3>Validation τ every 500 updates</h3>
+    <div class="tabs" id="curve-tabs"></div>
+    <div class="scroll"><svg id="curves"></svg></div>
+    <div class="legend" id="curve-legend"></div>
+    <p class="cap">600 validation rows. Dots mark each run's best validation point. The gap view subtracts static r64 at the
+    same update.</p>
+  </div>
+</section>
+
+<section>
+  <span class="kicker">Result 3 · training dynamics</span>
+  <h2>Where the learning went</h2>
+  <div class="prose"><p>Five questions from the analysis protocol, asked of every rank: does the adapter depend on the prompt,
+  how many directions does it use, does it carry prompt information, which part of the generator lowered the loss, and is the
+  reading side starved.</p></div>
+
+  <h3>Does the adapter depend on the prompt?</h3>
+  <div class="prose"><p id="rho-text"><!--RHO--></p></div>
+  <div class="grid2">
+    <div class="plate">
+      <h3>ρ at the end, per projection</h3>
+      <div class="scroll"><svg id="rho-final"></svg></div>
+      <div class="legend" id="rho-final-legend"></div>
+      <p class="cap">ρ = mean ‖ΔWᵢ − ΔW̄‖² / ‖ΔW̄‖² over 600 validation prompts, one LoRA per prompt. ρ = 0 is a static adapter.</p>
+    </div>
+    <div class="plate">
+      <h3>ρ over training</h3>
+      <div class="scroll"><svg id="rho-train"></svg></div>
+      <div class="legend" id="rank-legend-1"></div>
+      <p class="cap">Pooled over the four projections, measured during training every 250 updates on 96 fixed validation prompts
+      (16 per category), from ρ = dyn/(1 − dyn).</p>
+    </div>
+  </div>
+
+  <h3>How many directions does it use?</h3>
+  <div class="grid2">
+    <div class="plate">
+      <h3>Directions used vs available</h3>
+      <div class="scroll"><svg id="capacity"></svg></div>
+      <div class="legend" id="cap-legend"></div>
+      <p class="cap">Participation ratio PR = (Σλ)² / Σλ² of the centred ΔW Gram over 600 prompts, pooled over projections.
+      Available = min(rows − 1, design limit).</p>
+    </div>
+    <div class="plate">
+      <h3>Directions used over training</h3>
+      <div class="scroll"><svg id="pr-train"></svg></div>
+      <div class="legend" id="rank-legend-2"></div>
+      <p class="cap">Same measure on the 96 probe prompts during training.</p>
+    </div>
+  </div>
+
+  <h3>Does it carry prompt information?</h3>
+  <div class="grid2">
+    <div class="plate">
+      <h3>Loss increase with the wrong input</h3>
+      <div class="scroll"><svg id="gaps"></svg></div>
+      <div class="legend" id="gaps-legend"></div>
+      <p class="cap">Training objective on validation rows when the LoRA is built from another prompt of the same domain, of
+      another domain, or from the null condition, minus the loss with the row's own prompt. Above zero means the prompt helps.</p>
+    </div>
+    <div class="plate">
+      <h3>Domain in the condition</h3>
+      <div class="scroll"><svg id="centroid"></svg></div>
+      <div class="legend" id="centroid-legend"></div>
+      <p class="cap">Leave-one-out nearest-centroid domain accuracy of the condition vectors (chance 1/6), at the end and over
+      training (ΔW probe, 96 prompts).</p>
+    </div>
+  </div>
+
+  <h3>Which part lowered the loss?</h3>
+  <div class="prose"><p id="lca-text"><!--LCA--></p></div>
+  <div class="grid2">
+    <div class="plate">
+      <h3>τ gain split by role (Shapley)</h3>
+      <div class="scroll"><svg id="shapley"></svg></div>
+      <div class="legend" id="role-legend-1"></div>
+      <p class="cap">Exact Shapley split of validation τ(final) − τ(init) over the four roles: each role switched between its
+      initial and final weights in every combination.</p>
+    </div>
+    <div class="plate">
+      <h3>Loss drop along the real path</h3>
+      <div class="scroll"><svg id="lca"></svg></div>
+      <div class="legend" id="role-legend-2"></div>
+      <p class="cap">Share of the summed first-order loss change Σₜ gₜ·Δθₜ per role over all 17,000 updates (trapezoid of the
+      in-batch and next-batch gradient), logged during training.</p>
+    </div>
+  </div>
+  <div class="plate">
+    <h3>Loss-change allocation per 250-update window</h3>
+    <div class="tabs" id="lca-tabs"></div>
+    <div class="scroll"><svg id="lca-time"></svg></div>
+    <div class="legend" id="role-legend-3"></div>
+    <p class="cap">Per window, the first-order loss change attributed to each role (negative = lowered the loss). Static =
+    A, B and the head biases; writing = the M head weights; reading = encoder and condition layers; trunk = decoder body.</p>
+  </div>
+
+  <h3>Is the reading side starved?</h3>
+  <div class="prose"><p id="starve-text"><!--STARVE--></p></div>
+  <div class="grid2">
+    <div class="plate">
+      <h3>Reading / writing step size over training</h3>
+      <div class="scroll"><svg id="ratio"></svg></div>
+      <div class="legend" id="rank-legend-3"></div>
+      <p class="cap">Window mean of ‖Δθ‖/‖θ‖ for the reading side over the same for the writing side, every 250 updates.
+      1 means both sides move at the same relative speed.</p>
+    </div>
+    <div class="plate">
+      <h3>Relative step per role, whole run</h3>
+      <div class="scroll"><svg id="relstep"></svg></div>
+      <div class="legend" id="role-legend-4"></div>
+      <p class="cap">Mean ‖Δθ‖/‖θ‖ per update over all windows, per role (log scale).</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="kicker">Result 4 · reading controls</span>
+  <h2>What happens when the input is wrong</h2>
+  <div class="prose"><p id="ctl-text"><!--CTL--></p></div>
+  <div class="plate">
+    <h3>τ lost against the row's own adapter</h3>
+    <div class="scroll"><svg id="controls"></svg></div>
+    <div class="legend" id="ctl-legend"></div>
+    <p class="cap">600 validation rows. swap: adapter built from another prompt (same or other domain); z̄: the mean condition;
+    bias only: the generator's prompt-independent part. Paired bootstrap 95 % CI.</p>
+  </div>
+</section>
+
+<section>
+  <span class="kicker">Result 5 · cost</span>
+  <h2>Size, time and memory</h2>
+  <div class="grid2">
+    <div class="plate">
+      <h3>Trainable parameters</h3>
+      <div class="scroll"><svg id="params"></svg></div>
+      <div class="legend" id="params-legend"></div>
+      <p class="cap">M heads grow with r² (4 × 257 × r²), A and B with r (133,120 × r); the reading side and trunk stay fixed.</p>
+    </div>
+    <div class="plate">
+      <h3>Training hours</h3>
+      <div class="scroll"><svg id="hours"></svg></div>
+      <p class="cap">Wall time of the training stage, eight runs sharing one 8 × H100 node and its file system. AMB r64 and
+      static r64 ran earlier on a less loaded node.</p>
+    </div>
+  </div>
+  <div class="plate"><div class="scroll"><table id="cost-table"></table></div></div>
+</section>
+
+<section>
+  <span class="kicker">Reading the results</span>
+  <h2>What we can say so far</h2>
+  <div class="find" id="findings"><!--FINDINGS--></div>
+  <h3>Open questions</h3>
+  <div class="prose left" id="open"><!--OPEN--></div>
+</section>
+
+<section>
+  <span class="kicker">Runs</span>
+  <h2>Where each run stands</h2>
+  <div class="plate"><div class="scroll"><table id="runs-table"></table></div></div>
+  <footer>Data: <span class="mono">output/dflash-lora/amb_rank/aggregate.json</span> (scripts/dflash_port/amb_rank/aggregate.py,
+  build_page.py). Report: <span class="mono">reporting/dflash/AMB_RANK.md</span>. Models: private Hub repos
+  <span class="mono">erdem-erdem/dyn-spec-dflash-newmix100k-amb-attn-r&lt;r&gt;-3ep-kl-pt256</span>, W&amp;B project
+  <span class="mono">dyn-spec-dflash-v1</span>.</footer>
+</section>
+</main>
+
+<script>
+const D = /*DATA*/{}/*END*/;
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  const RANKS = [4, 8, 16, 32, 128, 256, 512, 1024];
+  const ROLES = ["reading", "trunk", "writing", "static"];
+  const ROLEC = {reading: css("--reading"), trunk: css("--trunk"), writing: css("--writing"), static: css("--staticrole")};
+  const RC = r => r === 64 ? css("--ref") : css("--r" + r);
+  const A = D.arms;
+  const key = r => "amb_r" + r;
+  const have = RANKS.filter(r => A[key(r)]);
+  const done = RANKS.filter(r => A[key(r)] && A[key(r)].q);
+  const SPL = {validation: "validation", test: "test", ood: "OOD v4"};
+  const f = (x, n = 3) => x == null || isNaN(x) ? "–" : (+x).toFixed(n);
+  const sg = (x, n = 3) => x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(n);
+  const tip = document.getElementById("tip");
+  function showTip(e, h) { tip.innerHTML = h; tip.hidden = false; moveTip(e); }
+  function moveTip(e) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY + 14;
+    if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y + h > innerHeight - 8) y = e.clientY - h - 14; tip.style.left = x + "px"; tip.style.top = y + "px"; }
+  function hideTip() { tip.hidden = true; }
+  function el(tag, attrs = {}, parent) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; }
+  function txt(p, x, y, s, a = {}) { const t = el("text", {x, y, ...a}, p); t.textContent = s; return t; }
+  function hover(n, h) { n.addEventListener("mousemove", e => showTip(e, h)); n.addEventListener("mouseleave", hideTip); n.style.cursor = "default"; }
+  function tabs(id, opts, init, cb) { const box = document.getElementById(id); box.innerHTML = ""; let cur = init;
+    opts.forEach(([v, label]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.setAttribute("aria-pressed", v === cur);
+      b.onclick = () => { cur = v; [...box.children].forEach(c => c.setAttribute("aria-pressed", c === b)); cb(v); }; box.appendChild(b); }); cb(init); }
+  function legend(id, items) { const b = document.getElementById(id); if (!b) return; b.innerHTML = items.map(([c, l, kind]) =>
+    `<span><i class="${kind === "sq" ? "sq" : ""}" style="background:${kind === "dash" ? "repeating-linear-gradient(90deg," + c + " 0 4px,transparent 4px 7px)" : c}"></i>${l}</span>`).join(""); }
+  function ticks(lo, hi, n = 5) { const span = hi - lo || 1, s0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(s0)));
+    const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= s0) || 10 * mag; const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-12; v += step) out.push(+v.toPrecision(12)); return out; }
+  function lext(vals) { vals = vals.filter(v => v != null && isFinite(v) && v > 0); return [Math.min(...vals) / 1.6, Math.max(...vals) * 1.6]; }
+  function ext(vals, pad = 0.06) { vals = vals.filter(v => v != null && isFinite(v)); let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (lo === hi) { lo -= 1; hi += 1; } const p = (hi - lo) * pad; return [lo - p, hi + p]; }
+
+  // Generic frame: x scale (lin / log2 / log10), y scale (lin / log10), grid, axes labels.
+  function frame(svg, o) {
+    const W = o.W || 520, H = o.H || 320, l = o.l || 56, r = o.r || 24, t = o.t || 14, b = o.b || 44;
+    svg.innerHTML = ""; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img"); if (o.label) svg.setAttribute("aria-label", o.label);
+    const fx = o.xlog === 2 ? Math.log2 : o.xlog === 10 ? Math.log10 : (v => v), fy = o.ylog ? Math.log10 : (v => v);
+    const [x0, x1] = o.xr, [y0, y1] = o.yr;
+    const X = v => l + (fx(v) - fx(x0)) / (fx(x1) - fx(x0)) * (W - l - r);
+    const Y = v => H - b - (fy(v) - fy(y0)) / (fy(y1) - fy(y0)) * (H - t - b);
+    const g = el("g", {}, svg);
+    const yt = o.yticks || (o.ylog ? (() => { const a = []; for (let e = Math.floor(Math.log10(y0)); e <= Math.ceil(Math.log10(y1)); e++) [1, 3].forEach(m => { const v = m * 10 ** e; if (v >= y0 && v <= y1) a.push(v); }); return a; })() : ticks(y0, y1, o.ny || 5));
+    yt.forEach(v => { el("line", {x1: l, x2: W - r, y1: Y(v), y2: Y(v), stroke: css("--grid"), "stroke-width": 1}, g);
+      txt(g, l - 8, Y(v) + 4, o.yfmt ? o.yfmt(v) : String(v), {"text-anchor": "end"}); });
+    const xt = o.xticks || ticks(x0, x1, o.nx || 6);
+    xt.forEach(v => { el("line", {x1: X(v), x2: X(v), y1: H - b, y2: H - b + 4, stroke: css("--line")}, g);
+      txt(g, X(v), H - b + 17, o.xfmt ? o.xfmt(v) : String(v), {"text-anchor": "middle"}); });
+    el("line", {x1: l, x2: W - r, y1: H - b, y2: H - b, stroke: css("--line")}, g);
+    if (o.xlabel) txt(g, (l + W - r) / 2, H - 6, o.xlabel, {"text-anchor": "middle"});
+    if (o.ylabel) txt(g, 12, t + (H - t - b) / 2, o.ylabel, {"text-anchor": "middle", transform: `rotate(-90 12 ${t + (H - t - b) / 2})`});
+    if (o.zero != null && y0 < o.zero && y1 > o.zero) el("line", {x1: l, x2: W - r, y1: Y(o.zero), y2: Y(o.zero), stroke: css("--soft"), "stroke-width": 1, "stroke-dasharray": "2 3"}, g);
+    return {X, Y, W, H, l, r, t, b, g};
+  }
+  function path(pts, X, Y) { return pts.filter(p => p[1] != null && isFinite(p[1])).map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(""); }
+  function dot(g, x, y, c, h, rr = 4.5, shape) {
+    const n = shape === "sq" ? el("rect", {x: x - rr, y: y - rr, width: 2 * rr, height: 2 * rr, rx: 1.5, fill: c, stroke: css("--plate"), "stroke-width": 2}, g)
+      : el("circle", {cx: x, cy: y, r: rr, fill: c, stroke: css("--plate"), "stroke-width": 2}, g);
+    if (h) { const hit = el("circle", {cx: x, cy: y, r: 11, fill: "transparent"}, g); hover(hit, h); } return n; }
+  const rankX = {xr: [3, 1400], xlog: 2, xticks: [4, 8, 16, 32, 64, 128, 256, 512, 1024], xlabel: "LoRA rank r (log₂)"};
+  const RL = have.map(r => [RC(r), "r" + r]).concat([[css("--ref"), "AMB r64"]]);
+  ["rank-legend-1", "rank-legend-2", "rank-legend-3"].forEach(id => legend(id, have.map(r => [RC(r), "r" + r])));
+  const roleLegend = ROLES.map(k => [ROLEC[k], k, "sq"]);
+  ["role-legend-1", "role-legend-2", "role-legend-3", "role-legend-4"].forEach(id => legend(id, roleLegend));
+
+  // ---------------- hero chips
+  document.getElementById("chips").innerHTML = RANKS.map(r => `<span class="chip"><i style="background:${RC(r)}"></i>r${r}${A[key(r)] && A[key(r)].q ? "" : " · running"}</span>`).join("")
+    + `<span class="chip"><i style="background:${css("--ref")}"></i>AMB r64 reference</span><span class="chip"><i style="background:${css("--static")}"></i>static r64</span>`;
+
+  // ---------------- setup table
+  (function () {
+    const rows = RANKS.slice(0, 4).concat([64], RANKS.slice(4)).map(r => { const heads = 4 * 257 * r * r, ab = 133120 * r;
+      return `<tr class="${r === 64 ? "ref" : ""}"><td class="l">r${r}${r === 64 ? " (reference)" : ""}</td><td>${2 * r}</td><td>${(heads / 1e6).toFixed(heads < 1e6 ? 3 : 1)} M</td><td>${(ab / 1e6).toFixed(2)} M</td><td>${(20 * r * r).toLocaleString()}</td></tr>`; });
+    document.getElementById("setup-table").innerHTML = `<tr><th class="l">rank</th><th>α</th><th>M heads (r²)</th><th>A, B (r)</th><th>prompt-dependent values</th></tr>` + rows.join("");
+  })();
+
+  // ---------------- Result 1
+  let split = "test", ref = "static";
+  document.getElementById("resamples").textContent = (D.resamples || 0).toLocaleString();
+  function drawQ() {
+    const svg = document.getElementById("q-rank");
+    const ys = done.map(r => A[key(r)].q[split][0]).concat([A.amb_r64.q[split][0], A.static_r64.q[split][0]]);
+    const F = frame(svg, {...rankX, yr: ext(ys, 0.25), ylabel: "τ (" + SPL[split] + ")", yfmt: v => v.toFixed(2), label: "tau by rank"});
+    const st = A.static_r64.q[split][0];
+    el("line", {x1: F.l, x2: F.W - F.r, y1: F.Y(st), y2: F.Y(st), stroke: css("--static"), "stroke-dasharray": "6 4", "stroke-width": 1.5}, F.g);
+    txt(F.g, F.W - F.r, F.Y(st) - 6, "static r64 " + f(st), {"text-anchor": "end", style: "fill:" + css("--static")});
+    const pts = done.map(r => [r, A[key(r)].q[split][0]]);
+    el("path", {d: path(pts, F.X, F.Y), fill: "none", stroke: css("--r128"), "stroke-width": 2}, F.g);
+    done.forEach(r => { const a = A[key(r)], c = a.vs_static && a.vs_static[split];
+      dot(F.g, F.X(r), F.Y(a.q[split][0]), RC(r), `<b>AMB r${r}</b><br>τ ${f(a.q[split][0])} · full acc ${f(a.q[split][1], 4)}<br>vs static r64 ${c ? sg(c[0]) + " [" + sg(c[1]) + ", " + sg(c[2]) + "]" : "–"}`); });
+    dot(F.g, F.X(64), F.Y(A.amb_r64.q[split][0]), css("--ref"), `<b>AMB r64 (reference)</b><br>τ ${f(A.amb_r64.q[split][0])}`, 6, "sq");
+    legend("q-rank-legend", [[css("--r128"), "AMB, rank sweep"], [css("--ref"), "AMB r64 reference", "sq"], [css("--static"), "static r64", "dash"]]);
+  }
+  function drawDelta() {
+    const svg = document.getElementById("q-delta"), field = ref === "static" ? "vs_static" : "vs_amb";
+    const items = done.map(r => [r, A[key(r)][field] && A[key(r)][field][split]]).filter(x => x[1]);
+    if (ref === "static" && A.amb_r64.vs_static) items.push([64, A.amb_r64.vs_static[split]]);
+    const ys = items.flatMap(([, c]) => [c[1], c[2]]).concat([0]);
+    const F = frame(svg, {...rankX, yr: ext(ys, 0.12), zero: 0, ylabel: "Δτ vs " + (ref === "static" ? "static r64" : "AMB r64"), yfmt: v => sg(v, 2), label: "delta tau with CI"});
+    items.forEach(([r, c]) => { const x = F.X(r);
+      el("line", {x1: x, x2: x, y1: F.Y(c[1]), y2: F.Y(c[2]), stroke: RC(r), "stroke-width": 2}, F.g);
+      [c[1], c[2]].forEach(v => el("line", {x1: x - 5, x2: x + 5, y1: F.Y(v), y2: F.Y(v), stroke: RC(r), "stroke-width": 2}, F.g));
+      dot(F.g, x, F.Y(c[0]), RC(r), `<b>${r === 64 ? "AMB r64" : "AMB r" + r}</b> − ${ref === "static" ? "static r64" : "AMB r64"}<br>${SPL[split]} Δτ ${sg(c[0])} [${sg(c[1])}, ${sg(c[2])}]<br>Δ full acc ${sg(c[3], 4)} [${sg(c[4], 4)}, ${sg(c[5], 4)}]`, 4.5, r === 64 ? "sq" : null); });
+  }
+  function drawQTable() {
+    const head = `<tr><th class="l">arm</th><th>val τ</th><th>test τ</th><th>OOD τ</th><th>Δτ vs static r64</th><th>Δτ vs AMB r64</th><th>best val full acc (update)</th><th>final val full acc</th></tr>`;
+    const order = [4, 8, 16, 32, 64, 128, 256, 512, 1024];
+    const cell = c => c ? `<span class="${c[1] > 0 ? "pos" : c[2] < 0 ? "neg" : ""}">${sg(c[0])} [${sg(c[1])}, ${sg(c[2])}]</span>` : "–";
+    const rows = order.map(r => { const a = A[key(r)]; if (!a) return ""; if (!a.q) return `<tr><td class="l">AMB r${r}</td><td colspan="7" class="l dim">training (update ${a.curve[a.curve.length - 1][0].toLocaleString()} of 17,000)</td></tr>`;
+      return `<tr class="${r === 64 ? "ref" : ""}"><td class="l">AMB r${r}${r === 64 ? " (ref.)" : ""}</td><td>${f(a.q.validation[0])}</td><td>${f(a.q.test[0])}</td><td>${f(a.q.ood[0])}</td><td>${cell(a.vs_static && a.vs_static[split])}</td><td>${r === 64 ? "–" : cell(a.vs_amb && a.vs_amb[split])}</td><td>${f(a.best[2], 4)} (${a.best[0].toLocaleString()})</td><td>${f(a.curve[a.curve.length - 1][2], 4)}</td></tr>`; });
+    const s = A.static_r64;
+    rows.push(`<tr class="st"><td class="l">static r64</td><td>${f(s.q.validation[0])}</td><td>${f(s.q.test[0])}</td><td>${f(s.q.ood[0])}</td><td>–</td><td>${cell(s.vs_amb && s.vs_amb[split])}</td><td>${f(s.best[2], 4)} (${s.best[0].toLocaleString()})</td><td>${f(s.curve[s.curve.length - 1][2], 4)}</td></tr>`);
+    document.getElementById("q-table").innerHTML = head + rows.join("");
+    const bv = done.filter(r => A[key(r)].bestval);
+    if (bv.length) document.getElementById("q-table-cap").innerHTML += " At the best-validation update: " + bv.map(r => { const b = A[key(r)].bestval;
+      return `r${r} (u${b.update.toLocaleString()}) test τ ${f(b.test)}, OOD τ ${f(b.ood)}`; }).join("; ") + ".";
+  }
+  function drawR1() { drawQ(); drawDelta(); drawQTable(); }
+  tabs("split-tabs", [["validation", "validation"], ["test", "test"], ["ood", "OOD v4"]], "test", v => { split = v; drawR1(); });
+  tabs("ref-tabs", [["static", "vs static r64"], ["amb", "vs AMB r64"]], "static", v => { ref = v; drawDelta(); });
+
+  // ---------------- Result 2: curves
+  tabs("curve-tabs", [["abs", "absolute τ"], ["gap", "gap over static r64"]], "abs", mode => {
+    const svg = document.getElementById("curves");
+    const stat = new Map(A.static_r64.curve.map(p => [p[0], p[1]]));
+    const val = p => mode === "abs" ? p[1] : (stat.has(p[0]) ? p[1] - stat.get(p[0]) : null);
+    const series = have.map(r => [r, A[key(r)]]).concat([[64, A.amb_r64]]);
+    const all = series.flatMap(([, a]) => a.curve.map(val)).concat(mode === "abs" ? A.static_r64.curve.map(p => p[1]) : [0]);
+    const F = frame(svg, {W: 940, H: 380, xr: [0, 17000], xticks: [0, 2500, 5000, 7500, 10000, 12500, 15000, 17000], xfmt: v => v ? (v / 1000) + "k" : "0",
+      yr: ext(all, 0.04), zero: mode === "gap" ? 0 : null, xlabel: "update", ylabel: mode === "abs" ? "validation τ" : "τ − static r64", yfmt: v => mode === "abs" ? v.toFixed(2) : sg(v, 2), label: "validation curves"});
+    if (mode === "abs") el("path", {d: path(A.static_r64.curve.map(p => [p[0], p[1]]), F.X, F.Y), fill: "none", stroke: css("--static"), "stroke-width": 1.5, "stroke-dasharray": "6 4"}, F.g);
+    const ends = [];
+    series.forEach(([r, a]) => { const pts = a.curve.map(p => [p[0], val(p)]);
+      el("path", {d: path(pts, F.X, F.Y), fill: "none", stroke: RC(r), "stroke-width": r === 64 ? 2.5 : 2}, F.g);
+      const b = a.curve.find(p => p[0] === a.best[0]); if (b && val(b) != null) dot(F.g, F.X(b[0]), F.Y(val(b)), RC(r), `<b>${r === 64 ? "AMB r64" : "r" + r}</b> best validation<br>update ${b[0].toLocaleString()} · τ ${f(b[1])} · full acc ${f(b[2], 4)}`, 4, r === 64 ? "sq" : null);
+      const last = pts.filter(p => p[1] != null).slice(-1)[0]; if (last) ends.push([F.X(last[0]) + 6, F.Y(last[1]) + 4, r === 64 ? "r64" : "r" + r, RC(r)]); });
+    ends.sort((a, b) => a[1] - b[1]); for (let i = 1; i < ends.length; i++) if (Math.abs(ends[i][0] - ends[i - 1][0]) < 40 && ends[i][1] - ends[i - 1][1] < 11) ends[i][1] = ends[i - 1][1] + 11;
+    ends.forEach(([x, y, s, c]) => txt(F.g, x, y, s, {style: "fill:" + c}));
+    // crosshair
+    const hit = el("rect", {x: F.l, y: F.t, width: F.W - F.l - F.r, height: F.H - F.t - F.b, fill: "transparent"}, F.g);
+    const cross = el("line", {y1: F.t, y2: F.H - F.b, stroke: css("--soft"), "stroke-width": 1, opacity: 0}, F.g);
+    hit.addEventListener("mousemove", e => { const box = svg.getBoundingClientRect(); const xv = ((e.clientX - box.left) / box.width * F.W - F.l) / (F.W - F.l - F.r) * 17000;
+      const u = Math.max(0, Math.min(17000, Math.round(xv / 500) * 500)); cross.setAttribute("x1", F.X(u)); cross.setAttribute("x2", F.X(u)); cross.setAttribute("opacity", 0.5);
+      const rows = series.map(([r, a]) => { const p = a.curve.find(q => q[0] === u); return p ? `<span style="color:${RC(r)}">■</span> ${r === 64 ? "r64 ref" : "r" + r} ${mode === "abs" ? f(p[1]) : sg(val(p))}` : null; }).filter(Boolean);
+      if (mode === "abs" && stat.has(u)) rows.push(`<span style="color:${css("--static")}">■</span> static r64 ${f(stat.get(u))}`);
+      showTip(e, `<b>update ${u.toLocaleString()}</b><br>` + rows.join("<br>")); });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); hideTip(); });
+    legend("curve-legend", RL.concat([[css("--static"), "static r64", "dash"]]));
+  });
+
+  // ---------------- Result 3 helpers
+  function overTraining(id, idx, o) {
+    const svg = document.getElementById(id); const sers = have.filter(r => A[key(r)].probes || A[key(r)].windows).map(r => [r, (o.src(A[key(r)]) || []).map(p => [p[0], o.tf ? o.tf(p[idx]) : p[idx]])]);
+    const ys = sers.flatMap(([, p]) => p.map(q => q[1])).concat(o.extra || []);
+    const F = frame(svg, {xr: [0, 17000], xticks: [0, 5000, 10000, 15000], xfmt: v => v ? (v / 1000) + "k" : "0", yr: o.yr || (o.ylog ? lext(ys) : ext(ys, 0.06)), ylog: o.ylog, xlabel: "update", ylabel: o.ylabel, yfmt: o.yfmt, label: o.ylabel});
+    if (o.refline != null) el("line", {x1: F.l, x2: F.W - F.r, y1: F.Y(o.refline), y2: F.Y(o.refline), stroke: css("--soft"), "stroke-dasharray": "2 3"}, F.g);
+    sers.forEach(([r, p]) => { el("path", {d: path(p, F.X, F.Y), fill: "none", stroke: RC(r), "stroke-width": 1.75}, F.g);
+      const last = p.filter(q => q[1] != null).slice(-1)[0]; if (last) dot(F.g, F.X(last[0]), F.Y(last[1]), RC(r), `<b>r${r}</b> at update ${last[0].toLocaleString()}<br>${o.ylabel} ${o.yfmt ? o.yfmt(last[1]) : f(last[1], 4)}`, 3.5); });
+    return F;
+  }
+  const probes = a => a.probes, wins = a => a.windows;
+  overTraining("rho-train", 1, {src: probes, ylabel: "ρ (pooled)", yfmt: v => v.toFixed(2)});
+  overTraining("pr-train", 3, {src: probes, ylabel: "PR of ΔW", yfmt: v => v.toFixed(1)});
+  overTraining("ratio", 5, {src: wins, ylabel: "reading / writing step", yfmt: v => v.toFixed(2), refline: 1});
+
+  const post = [4, 8, 16, 32, 64, 128, 256, 512, 1024].filter(r => A[key(r)] && A[key(r)].posthoc);
+  function rankLines(id, series, o) {
+    const svg = document.getElementById(id); const ys = series.flatMap(s => s.pts.map(p => p[1])).concat(o.extra || []);
+    const F = frame(svg, {...rankX, yr: o.yr || (o.ylog ? lext(ys) : ext(ys, 0.1)), ylog: o.ylog, ylabel: o.ylabel, yfmt: o.yfmt, zero: o.zero, label: o.ylabel});
+    series.forEach(s => { el("path", {d: path(s.pts, F.X, F.Y), fill: "none", stroke: s.c, "stroke-width": 2, "stroke-dasharray": s.dash || ""}, F.g);
+      s.pts.forEach(p => dot(F.g, F.X(p[0]), F.Y(p[1]), p[0] === 64 ? css("--ref") : s.c, `<b>${p[0] === 64 ? "AMB r64 (ref.)" : "r" + p[0]}</b> · ${s.name}<br>${o.yfmt ? o.yfmt(p[1]) : f(p[1], 4)}${s.extra ? "<br>" + s.extra(p[0]) : ""}`, p[0] === 64 ? 5 : 4, p[0] === 64 ? "sq" : null)); });
+    return F;
+  }
+  const PROJ = [["q", css("--reading")], ["k", css("--trunk")], ["v", css("--writing")], ["o", css("--staticrole")]];
+  if (post.length) {
+    rankLines("rho-final", PROJ.map(([t, c]) => ({name: t + "_proj", c, pts: post.map(r => [r, A[key(r)].posthoc.rho[t]])})), {ylabel: "ρ", ylog: true, yfmt: v => v < 0.01 ? v.toExponential(0) : v.toPrecision(2)});
+    legend("rho-final-legend", PROJ.map(([t, c]) => [c, t + "_proj"]).concat([[css("--ref"), "r64 reference point", "sq"]]));
+    rankLines("capacity", [{name: "PR used", c: css("--r128"), pts: post.map(r => [r, A[key(r)].posthoc.pr_pooled]), extra: r => "utilisation " + (100 * A[key(r)].posthoc.util).toFixed(2) + " %"},
+      {name: "available", c: css("--static"), dash: "6 4", pts: post.map(r => [r, A[key(r)].posthoc.available])}], {ylabel: "directions", ylog: true, yfmt: v => v >= 1 ? String(+v.toPrecision(3)) : v.toPrecision(2)});
+    legend("cap-legend", [[css("--r128"), "directions used (PR)"], [css("--static"), "available", "dash"]]);
+    const GP = [["cross", "other domain", css("--reading")], ["same", "same domain", css("--trunk")], ["null", "null condition", css("--writing")]];
+    rankLines("gaps", GP.map(([k, n, c]) => ({name: n, c, pts: post.map(r => [r, A[key(r)].posthoc.gaps[k]])})), {ylabel: "loss(wrong) − loss(own)", zero: 0, yfmt: v => v.toExponential(1), extra: [0]});
+    legend("gaps-legend", GP.map(([, n, c]) => [c, n]));
+    rankLines("centroid", [{name: "condition, end", c: css("--r128"), pts: post.map(r => [r, A[key(r)].posthoc.centroid])},
+      {name: "ΔW probe, end", c: css("--trunk"), dash: "5 3", pts: post.filter(r => A[key(r)].probes).map(r => { const p = A[key(r)].probes; return [r, p[p.length - 1][4]]; })}], {ylabel: "domain accuracy", yr: [0, 1], yfmt: v => (100 * v).toFixed(0) + "%"});
+    legend("centroid-legend", [[css("--r128"), "condition vectors (600 rows)"], [css("--trunk"), "ΔW, 96 probe rows", "dash"]]);
+  } else {
+    ["rho-final", "capacity", "gaps", "centroid"].forEach(id => { const s = document.getElementById(id); s.setAttribute("viewBox", "0 0 520 80"); s.innerHTML = ""; txt(s, 260, 44, "post-hoc analysis runs after each training run", {"text-anchor": "middle"}); });
+  }
+
+  // stacked bars by rank (signed, by role)
+  function stacked(id, cols, get, o) {
+    const svg = document.getElementById(id); svg.innerHTML = "";
+    const vals = cols.map(r => ROLES.map(k => get(r)[k] || 0));
+    const pos = vals.map(v => v.filter(x => x > 0).reduce((a, b) => a + b, 0)), neg = vals.map(v => v.filter(x => x < 0).reduce((a, b) => a + b, 0));
+    const W = 520, H = 320, l = 58, r = 16, t = 14, b = 44; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const [y0, y1] = ext(pos.concat(neg, [0]), 0.06); const Y = v => H - b - (v - y0) / (y1 - y0) * (H - t - b);
+    const g = el("g", {}, svg); ticks(y0, y1, 5).forEach(v => { el("line", {x1: l, x2: W - r, y1: Y(v), y2: Y(v), stroke: css("--grid")}, g); txt(g, l - 8, Y(v) + 4, o.yfmt(v), {"text-anchor": "end"}); });
+    el("line", {x1: l, x2: W - r, y1: Y(0), y2: Y(0), stroke: css("--soft")}, g);
+    txt(g, 12, t + (H - t - b) / 2, o.ylabel, {"text-anchor": "middle", transform: `rotate(-90 12 ${t + (H - t - b) / 2})`});
+    const bw = (W - l - r) / cols.length;
+    cols.forEach((rk, i) => { let up = 0, dn = 0; const x = l + i * bw + bw * 0.2, w = bw * 0.6;
+      ROLES.forEach((k, j) => { const v = vals[i][j]; if (!v) return; const a = v > 0 ? up : dn, bb = a + v; if (v > 0) up = bb; else dn = bb;
+        const yA = Y(Math.max(a, bb)), h = Math.max(1, Math.abs(Y(a) - Y(bb)) - 2);
+        const rc = el("rect", {x, y: yA + 1, width: w, height: h, rx: 2, fill: ROLEC[k]}, g); hover(rc, `<b>${rk === 64 ? "AMB r64 (ref.)" : "r" + rk}</b> · ${k}<br>${o.tipfmt(v, rk, k)}`); });
+      txt(g, x + w / 2, H - b + 17, "r" + rk, {"text-anchor": "middle", style: rk === 64 ? "fill:" + css("--ref") : ""}); });
+    txt(g, (l + W - r) / 2, H - 6, o.xlabel || "rank", {"text-anchor": "middle"});
+  }
+  if (post.length) stacked("shapley", post, r => A[key(r)].posthoc.shap_tau, {ylabel: "τ gain (validation)", yfmt: v => sg(v, 2),
+    tipfmt: (v, r, k) => { const p = A[key(r)].posthoc, tot = p.tau_final - p.tau_init; return `${sg(v, 4)} τ (${(100 * v / tot).toFixed(1)} % of ${sg(tot)})<br>this role alone: ${sg(p.alone_tau[k], 4)}`; }});
+  const lcaR = have.filter(r => A[key(r)].lca);
+  if (lcaR.length) stacked("lca", lcaR, r => { const L = A[key(r)].lca, tot = ROLES.reduce((s, k) => s + (L[k] || 0), 0); return Object.fromEntries(ROLES.map(k => [k, 100 * (L[k] || 0) / tot])); },
+    {ylabel: "share of loss drop (%)", yfmt: v => v.toFixed(0), tipfmt: (v, r) => `${v.toFixed(1)} % of the first-order loss drop<br>(sum ${f(A[key(r)].lca[ROLES[0]] != null ? ROLES.reduce((s, k) => s + A[key(r)].lca[k], 0) : null, 3)} over ${A[key(r)].windows.slice(-1)[0][0].toLocaleString()} updates)`});
+  tabs("lca-tabs", lcaR.map(r => [r, "r" + r]), lcaR.includes(128) ? 128 : lcaR[0], rk => {
+    const w = A[key(rk)].windows, svg = document.getElementById("lca-time");
+    const ys = w.flatMap(x => x.slice(6, 10));
+    const F = frame(svg, {W: 940, H: 320, xr: [0, 17000], xticks: [0, 2500, 5000, 7500, 10000, 12500, 15000, 17000], xfmt: v => v ? (v / 1000) + "k" : "0", yr: ext(ys.concat([0]), 0.06), zero: 0, xlabel: "update", ylabel: "Σ g·Δθ per window", yfmt: v => sg(v, 2), label: "loss change allocation over time"});
+    ROLES.forEach((k, j) => { const pts = w.map(x => [x[0], x[6 + j]]); el("path", {d: path(pts, F.X, F.Y), fill: "none", stroke: ROLEC[k], "stroke-width": 2}, F.g);
+      pts.forEach(p => dot(F.g, F.X(p[0]), F.Y(p[1]), ROLEC[k], `<b>r${rk}</b> · ${k}<br>window ending ${p[0].toLocaleString()}: ${sg(p[1], 4)}`, 2.5)); });
+  });
+  (function () { // relative step per role: dot plot by rank, log y
+    const svg = document.getElementById("relstep"); if (!lcaR.length) return;
+    const mean = (r, j) => { const w = A[key(r)].windows.map(x => x[1 + j]).filter(v => v != null); return w.reduce((a, b) => a + b, 0) / w.length; };
+    const series = ROLES.map((k, j) => ({name: k, c: ROLEC[k], pts: lcaR.map(r => [r, mean(r, j)])}));
+    const ys = series.flatMap(s => s.pts.map(p => p[1]));
+    const F = frame(svg, {...rankX, yr: [Math.min(...ys) / 1.5, Math.max(...ys) * 1.5], ylog: true, ylabel: "mean ‖Δθ‖/‖θ‖", yfmt: v => v.toExponential(0), label: "relative step per role"});
+    series.forEach(s => { el("path", {d: path(s.pts, F.X, F.Y), fill: "none", stroke: s.c, "stroke-width": 2}, F.g); s.pts.forEach(p => dot(F.g, F.X(p[0]), F.Y(p[1]), s.c, `<b>r${p[0]}</b> · ${s.name}<br>${p[1].toExponential(2)} per update`, 3.5)); });
+  })();
+
+  // ---------------- Result 4: controls
+  (function () {
+    const cr = [4, 8, 16, 32, 64, 128, 256, 512, 1024].filter(r => A[key(r)] && A[key(r)].controls);
+    const V = [["swap_cross", "swap, other domain", css("--reading")], ["swap_same", "swap, same domain", css("--trunk")], ["zbar", "mean condition z̄", css("--writing")], ["bias_only", "bias only", css("--staticrole")]];
+    const svg = document.getElementById("controls");
+    if (!cr.length) { svg.setAttribute("viewBox", "0 0 940 80"); txt(svg, 470, 44, "controls run after each training run", {"text-anchor": "middle"}); return; }
+    const ys = cr.flatMap(r => V.map(([k]) => A[key(r)].controls[k]).filter(Boolean).flatMap(c => [c[2], c[3]])).concat([0]);
+    const F = frame(svg, {...rankX, W: 940, H: 340, yr: ext(ys, 0.08), zero: 0, ylabel: "Δτ vs own adapter", yfmt: v => sg(v, 2), label: "reading controls"});
+    V.forEach(([k, n, c], j) => { const off = (j - 1.5) * 0.06; const pts = cr.filter(r => A[key(r)].controls[k]).map(r => [r * Math.pow(2, off), A[key(r)].controls[k]]);
+      el("path", {d: path(pts.map(p => [p[0], p[1][1]]), F.X, F.Y), fill: "none", stroke: c, "stroke-width": 1.5, opacity: 0.8}, F.g);
+      pts.forEach(([x, v]) => { el("line", {x1: F.X(x), x2: F.X(x), y1: F.Y(v[2]), y2: F.Y(v[3]), stroke: c, "stroke-width": 2}, F.g);
+        const r = Math.round(x / Math.pow(2, off)); dot(F.g, F.X(x), F.Y(v[1]), c, `<b>${r === 64 ? "AMB r64 (ref.)" : "r" + r}</b> · ${n}<br>τ ${f(v[0])} · Δ ${sg(v[1])} [${sg(v[2])}, ${sg(v[3])}]`, 3.5); }); });
+    legend("ctl-legend", V.map(([, n, c]) => [c, n]));
+  })();
+
+  // ---------------- Result 5: cost
+  (function () {
+    const all = [4, 8, 16, 32, 64, 128, 256, 512, 1024];
+    rankLines("params", [{name: "M heads", c: css("--writing"), pts: all.map(r => [r, 4 * 257 * r * r])}, {name: "A, B", c: css("--staticrole"), pts: all.map(r => [r, 133120 * r])},
+      {name: "reading + trunk", c: css("--reading"), dash: "6 4", pts: have.filter(r => A[key(r)].params && A[key(r)].params.trunk).map(r => [r, A[key(r)].params.trunk])}],
+      {ylabel: "parameters", ylog: true, yfmt: v => v >= 1e9 ? (v / 1e9) + "B" : v >= 1e6 ? (v / 1e6) + "M" : v >= 1e3 ? (v / 1e3) + "k" : String(v)});
+    legend("params-legend", [[css("--writing"), "M heads (∝ r²)"], [css("--staticrole"), "A, B (∝ r)"], [css("--reading"), "reading + trunk", "dash"]]);
+    const hr = all.filter(r => A[key(r)] && A[key(r)].cost);
+    const svg = document.getElementById("hours");
+    if (hr.length) { const W = 520, H = 320, l = 50, r = 16, t = 14, b = 44; svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = "";
+      const cols = hr.concat(["static"]); const hv = c => c === "static" ? A.static_r64.cost.train_hours : A[key(c)].cost.train_hours;
+      const y1 = Math.max(...cols.map(hv)) * 1.12, Y = v => H - b - v / y1 * (H - t - b), g = el("g", {}, svg);
+      ticks(0, y1, 5).forEach(v => { el("line", {x1: l, x2: W - r, y1: Y(v), y2: Y(v), stroke: css("--grid")}, g); txt(g, l - 8, Y(v) + 4, v + " h", {"text-anchor": "end"}); });
+      const bw = (W - l - r) / cols.length;
+      cols.forEach((c, i) => { const v = hv(c), x = l + i * bw + bw * 0.2, w = bw * 0.6, col = c === "static" ? css("--static") : RC(c);
+        const rc = el("path", {d: `M${x},${Y(0)}V${Y(v) + 4}q0,-4 4,-4h${w - 8}q4,0 4,4V${Y(0)}Z`, fill: col}, g);
+        const cs = c === "static" ? A.static_r64.cost : A[key(c)].cost;
+        hover(rc, `<b>${c === "static" ? "static r64" : c === 64 ? "AMB r64 (ref.)" : "AMB r" + c}</b><br>${f(v, 2)} h · ${f(cs.s_per_update_mean, 2)} s/update<br>peak GPU ${f(cs.peak_gpu_allocated_gib, 1)} GiB`);
+        txt(g, x + w / 2, Y(v) - 5, f(v, 1), {"text-anchor": "middle"}); txt(g, x + w / 2, H - b + 17, c === "static" ? "st64" : "r" + c, {"text-anchor": "middle"}); });
+      el("line", {x1: l, x2: W - r, y1: Y(0), y2: Y(0), stroke: css("--line")}, g);
+    }
+    const trunk = (have.map(r => A[key(r)].params && A[key(r)].params.trunk).find(Boolean)) || null;
+    const rows = hr.map(r => { const c = A[key(r)].cost, p = A[key(r)].params || {}; if (!p.total && trunk) p.total = 4 * 257 * r * r + 133120 * r + trunk;
+      return `<tr class="${r === 64 ? "ref" : ""}"><td class="l">AMB r${r}</td><td>${p.total ? (p.total / 1e6).toFixed(1) + " M" : "–"}</td><td>${f(c.train_hours, 2)}</td><td>${f(c.s_per_update_mean, 2)}</td><td>${f(c.peak_gpu_allocated_gib, 1)}</td><td>${f(c.peak_gpu_reserved_gib, 1)}</td><td>${f(c.peak_host_rss_gib, 0)}</td></tr>`; });
+    const s = A.static_r64.cost; rows.push(`<tr class="st"><td class="l">static r64</td><td>–</td><td>${f(s.train_hours, 2)}</td><td>${f(s.s_per_update_mean, 2)}</td><td>${f(s.peak_gpu_allocated_gib, 1)}</td><td>${f(s.peak_gpu_reserved_gib, 1)}</td><td>${f(s.peak_host_rss_gib, 0)}</td></tr>`);
+    document.getElementById("cost-table").innerHTML = `<tr><th class="l">arm</th><th>trainable params</th><th>train h</th><th>s / update</th><th>peak GPU alloc GiB</th><th>reserved GiB</th><th>host RSS GiB</th></tr>` + rows.join("");
+  })();
+
+  // ---------------- runs
+  (function () {
+    const rows = RANKS.map(r => { const a = A[key(r)]; const st = !a ? "not started" : a.q ? "trained · evaluated" : `training, update ${a.curve.slice(-1)[0][0].toLocaleString()}`;
+      return `<tr><td class="l">AMB r${r}</td><td class="l">${st}</td><td>${a && a.posthoc ? "✓" : "–"}</td><td>${a && a.controls ? "✓" : "–"}</td><td class="l mono">newmix100k-amb-attn-r${r}-3ep-kl-pt256</td></tr>`; });
+    rows.push(`<tr class="ref"><td class="l">AMB r64</td><td class="l">reference (AMB.md), not rerun</td><td>${A.amb_r64.posthoc ? "✓" : "–"}</td><td>${A.amb_r64.controls ? "✓" : "–"}</td><td class="l mono">newmix100k-amb-attn-r64-3ep-kl-pt256</td></tr>`);
+    rows.push(`<tr><td class="l dim">AMB r2048</td><td class="l dim" colspan="4">not run: removed from the sweep before launch</td></tr>`);
+    document.getElementById("runs-table").innerHTML = `<tr><th class="l">arm</th><th class="l">status</th><th>post-hoc</th><th>controls</th><th class="l">run / Hub repo name</th></tr>` + rows.join("");
+  })();
+})();
+</script>
