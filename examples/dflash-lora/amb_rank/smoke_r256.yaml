@@ -1,4 +1,4 @@
-# SMOKE ONLY (AMB rank sweep, 2026-12-01): 40 updates, validation at 0/20/40, no hub / W&B.
+# SMOKE ONLY (AMB rank sweep, 2026-12-01): 100 updates, validation at 0/50/100, no hub / W&B.
 # AMB rank sweep (user 2026-12-01, dflash_port/amb_rank/PLAN.md): copy of newmix/amb_r64_100k.yaml at rank 256
 # (alpha 512, alpha/r = 2); only name, repo_id and training_recipe differ from the r64 reference.
 # AMB (user 2026-11-21): core-matrix generator dW = (alpha/r) * B @ M(x) @ A on NEWMIX 102K, 3 epochs.
@@ -31,14 +31,14 @@ pool:
   test_subsets: [math-00001, math-00003, code-00001, code-00003, science-00001, science-00003, chat-00001, chat-00003, roleplay-00001, roleplay-00003, formal-00001, formal-00003]
   rows: examples/dflash-lora/newmix/eval_splits.json
 optimization:
-  pretraining_updates: 40  # smoke
-  pretraining_validation_interval: 20  # smoke
+  pretraining_updates: 100  # smoke
+  pretraining_validation_interval: 50  # smoke
 architecture:
   decoder_width: 256
   condition_dim: 32
   parameterization: core
 online:
-  ram_cache_gib: 48  # smoke: measure host RSS before sizing 8 parallel runs
+  ram_cache_gib: 72  # smoke: production value (1 TiB cgroup, 8 runs)
   activation_store:
     path: output/dflash-lora/activation-store-newmix100k
     mode: read

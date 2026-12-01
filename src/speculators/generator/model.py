@@ -211,6 +211,13 @@ class LoRAGenerator(nn.Module):
             b.view(*leading, out_features, self.rank),
         )
 
+    def head_factors_core_m(self, name, decoded):
+        """Core generators: M = I + g(x) for key `name`, shape (*leading, r, r),
+        float32 (the matrix `head_factors` multiplies into B)."""
+        leading = decoded.shape[:-1]
+        g = self.heads[self.head_key(name)]["M"](decoded).view(*leading, self.rank, self.rank)
+        return g.float() + self.core_eye
+
     def prompt_free_factors(self):
         """Factors with the head weights ignored (a zero decoder output): the
         heads' static part. For a core generator, (A, B @ (I + c))."""

@@ -37,6 +37,7 @@ architecture:
   condition_dim: 32
   parameterization: core
 online:
+  ram_cache_gib: 72  # host budget: 8 parallel runs in a 1 TiB cgroup (smoke: anon peak 779 GiB); r64 used 120
   activation_store:
     path: output/dflash-lora/activation-store-newmix100k
     mode: read

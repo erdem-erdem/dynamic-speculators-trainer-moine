@@ -130,3 +130,63 @@ def test_centred_heads_put_the_shared_part_in_the_biases():
         assert torch.allclose(out[key][0], again[key][0], atol=1e-5)
     assert "decoded_mean__l0_q" in gen.state_dict()
     assert "head_centering" not in Architecture().model_dump(mode="json")
+
+
+def test_core_probe_grams_match_explicit_factors():
+    """amb_rank (2026-12-01): r×r Grams equal the per-row factor computation."""
+    from speculators.generator.diagnostics import core_probe_grams, spread_from_gram
+    from speculators.generator.offline_eval import gram
+
+    torch.manual_seed(0)
+    n, r = 5, 3
+    shapes = {"q": (7, 6), "v": (7, 2)}  # name: (in, out)
+    core_m = {k: torch.eye(r) + 0.3 * torch.randn(n, r, r) for k in shapes}
+    core_a = {k: torch.randn(r, i) for k, (i, _) in shapes.items()}
+    core_b = {k: torch.randn(o, r) for k, (_, o) in shapes.items()}
+    scales = {"q": 2.0, "v": 0.5}
+    grams = core_probe_grams(core_m, core_a, core_b, scales)
+    labels = ["a", "a", "b", "b", "b"]
+    explicit_dw = sum(
+        gram([(core_a[k], core_b[k] @ core_m[k][i]) for i in range(n)], scales[k]) for k in shapes
+    )
+    torch.testing.assert_close(grams["dW"], explicit_dw, rtol=1e-6, atol=1e-6)
+    b_rows = torch.cat([(core_b[k] @ core_m[k]).reshape(n, -1) for k in shapes], 1).double()
+    torch.testing.assert_close(grams["B"], b_rows @ b_rows.T, rtol=1e-6, atol=1e-6)
+    a_rows = torch.cat([core_a[k].expand(n, -1, -1).reshape(n, -1) for k in shapes], 1).double()
+    torch.testing.assert_close(grams["A"], a_rows @ a_rows.T, rtol=1e-6, atol=1e-6)
+    m_rows = torch.cat([core_m[k].reshape(n, -1) for k in shapes], 1).double()
+    assert spread_from_gram(grams["M"], labels) == pytest.approx(spread_stats(m_rows, labels), rel=1e-5)
+
+
+def test_trajectory_windows_observe_without_changing_training(tmp_path, monkeypatch):
+    """GENDIAG_TRAJECTORY=1: per-update windows; checkpoint and history unchanged."""
+    results = {}
+    for mode in ("plain", "traj"):
+        root = tmp_path / mode
+        root.mkdir()
+        if mode == "traj":
+            monkeypatch.setenv("GENDIAG_DIR", str(root / "gendiag"))
+            monkeypatch.setenv("GENDIAG_INTERVAL", "2")
+            monkeypatch.setenv("GENDIAG_SNAPSHOTS", "")
+            monkeypatch.setenv("GENDIAG_PROBE_PER_CATEGORY", "2")
+            monkeypatch.setenv("GENDIAG_TRAJECTORY", "1")
+        else:
+            monkeypatch.delenv("GENDIAG_DIR", raising=False)
+        cfg, _ = build_tiny_campaign(root, monkeypatch, "dflash", [])
+        results[mode] = campaign.run_one(cfg, campaign.jobs(cfg)[0])
+    plain, traj = (_checkpoint(results[m]) for m in ("plain", "traj"))
+    for key in plain:
+        assert torch.equal(plain[key], traj[key]), key
+    lines = [json.loads(x) for x in (tmp_path / "traj/gendiag/diag.jsonl").read_text().splitlines()]
+    windows = [x for x in lines if x["kind"] == "window"]
+    updates = results["traj"]["updates"] if "updates" in results["traj"] else None
+    assert windows and all(w["updates"] >= 1 for w in windows)
+    if updates is not None:
+        assert sum(w["updates"] for w in windows) == updates - updates % 2
+    first = windows[0]["groups"]
+    assert first["headB_w"]["step_sq_sum"] > 0 and first["headB_w"]["rel_step_mean"] > 0
+    # A descent step lowers its own batch loss to first order: Σ g·Δθ < 0 overall.
+    assert sum(g["in_batch"] for g in first.values()) < 0
+    for w in windows:
+        for g in w["groups"].values():
+            assert all(v == v for v in g.values())  # finite, no NaN

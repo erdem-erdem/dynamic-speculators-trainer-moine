@@ -75,8 +75,46 @@ def spread_stats(x: torch.Tensor, labels: list[str]) -> dict:
     """Between-row statistics of a (n, d) matrix, from row Gram matrices
     (fp32 products accumulated into float64 n×n; no d-sized float64 copies)."""
     x = x.float().reshape(x.shape[0], -1)
-    n = x.shape[0]
-    gram = (x @ x.T).double()
+    return spread_from_gram((x @ x.T).double(), labels)
+
+
+def core_probe_grams(core_m, core_a, core_b, scales):
+    """AMB probe Grams without per-row factors (amb_rank, 2026-12-01).
+
+    For a core generator every row's factors are (A, B·M_i) with A, B shared,
+    so the row Grams follow from r×r products: <B M_i, B M_j> = <M_i, BᵀB M_j>
+    and <ΔW_i, ΔW_j> = s² <M_i, BᵀB M_j AAᵀ>. Materialising (A, B·M_i) per row
+    costs 133,120·r floats per row (≈ 0.5 GB at r 1024) and ran the r 1024
+    probe out of GPU memory. Same values as `gram`/`spread_stats` on the
+    explicit factors (unit test), float64.
+
+    core_m: {name: (n, r, r) M = I + g(x)}; core_a: {name: (r, in)};
+    core_b: {name: (out, r)}. Returns Grams for A (constant), B·M, M, ΔW.
+    """
+    grams = {}
+    for name, m in core_m.items():
+        n = m.shape[0]
+        md = m.double()
+        a, b = core_a[name].double(), core_b[name].double()
+        ga, gb = a @ a.T, b.T @ b
+        gbm = gb @ md  # (n, r, r)
+        flat = md.reshape(n, -1)
+        parts = {
+            "A": torch.full((n, n), float(a.pow(2).sum()), dtype=md.dtype, device=md.device),
+            "B": flat @ gbm.reshape(n, -1).T,
+            "M": flat @ flat.T,
+            "dW": scales[name] ** 2 * (flat @ (gbm @ ga).reshape(n, -1).T),
+        }
+        del gbm
+        for key, value in parts.items():
+            grams[key] = grams[key] + value if key in grams else value
+    return grams
+
+
+def spread_from_gram(gram: torch.Tensor, labels: list[str]) -> dict:
+    """`spread_stats` from a float64 row Gram matrix (n×n)."""
+    n = gram.shape[0]
+    x = gram
     mean_sq = gram.sum() / n**2  # ‖mean‖²
     h = torch.eye(n, dtype=gram.dtype, device=gram.device) - 1.0 / n
     centred = h @ gram @ h  # Gram of the centred rows
@@ -108,7 +146,9 @@ def spread_stats(x: torch.Tensor, labels: list[str]) -> dict:
 class GeneratorDiagnostics:
     """See the module docstring."""
 
-    def __init__(self, runtime, generator, job, directory, *, interval, snapshots, per_category):
+    def __init__(
+        self, runtime, generator, job, directory, *, interval, snapshots, per_category, trajectory=False
+    ):
         self.runtime, self.generator, self.job = runtime, generator, job
         self.dir = Path(directory)
         (self.dir / "snapshots").mkdir(parents=True, exist_ok=True)
@@ -127,6 +167,12 @@ class GeneratorDiagnostics:
         self.before: dict | None = None
         self.previous_probe: dict | None = None
         self.zgrads: list[torch.Tensor] = []
+        # Per-update trajectory accumulator (GENDIAG_TRAJECTORY=1, amb_rank 2026-12-01).
+        self.trajectory = trajectory
+        self.update = 0
+        self.traj_buffers: dict[str, torch.Tensor] | None = None
+        self.traj_has_delta = False
+        self.traj_window: dict = {}
         self._probe_rows(per_category)
         self._hooks()
         self.out = (self.dir / "diag.jsonl").open("a")
@@ -135,6 +181,7 @@ class GeneratorDiagnostics:
             "label": job["label"],
             "interval": interval,
             "snapshots": sorted(self.snapshots),
+            "trajectory": trajectory,
             "probe": {k: len(v) for k, v in self.probe.items()},
             "groups": {
                 g: sum(p.numel() for n, p in self.params.items() if self.groups[n] == g)
@@ -156,9 +203,10 @@ class GeneratorDiagnostics:
         snaps = os.environ.get("GENDIAG_SNAPSHOTS", "")
         snapshots = [int(s) for s in snaps.split(",") if s.strip()]
         per_category = int(os.environ.get("GENDIAG_PROBE_PER_CATEGORY", "16"))
+        trajectory = os.environ.get("GENDIAG_TRAJECTORY", "0") == "1"
         return cls(
             runtime, generator, job, directory,
-            interval=interval, snapshots=snapshots, per_category=per_category,
+            interval=interval, snapshots=snapshots, per_category=per_category, trajectory=trajectory,
         )
 
     # ------------------------------------------------------------------ setup
@@ -284,6 +332,98 @@ class GeneratorDiagnostics:
         self.nonzero = None
         self.active = False
 
+    # --------------------------------------------- per-update trajectory
+    # Every update (not only diagnostic ones), per parameter group, in float64:
+    #   in_batch   Σ_t g_t · Δθ_t       (g_t: pre-clip gradient of update t's own batch loss)
+    #   next_batch Σ_t g_{t+1} · Δθ_t   (gradient of the NEXT, independent batch at θ_{t+1})
+    # Their mean is the trapezoid estimate of the loss change each group caused along the
+    # actual training path (loss-change allocation, first order in Δθ); next_batch measures
+    # it on data the step did not see. Also Σ_t ‖Δθ_t‖/‖θ_t‖ (window mean of the relative
+    # step, for "is the reading side starved"), Σ ‖g_t‖², Σ ‖Δθ_t‖². Written once per
+    # window of `interval` updates as {"kind": "window"} lines. One float32 buffer the size
+    # of the generator; observation only. A window's next_batch covers steps
+    # first-1 .. last-1 (the next gradient arrives in the following update); the run total
+    # misses only the final step's term. After a resume the first step has no next term.
+    def traj_before(self):
+        if self.traj_buffers is None:
+            self.traj_buffers = {
+                n: torch.zeros_like(p, dtype=torch.float32) for n, p in self.params.items()
+            }
+        w = self.traj_window
+        groups = {}
+        with torch.no_grad():
+            for n, p in self.params.items():
+                g = p.grad
+                e = groups.setdefault(self.groups[n], {"grad_sq": 0.0, "next": 0.0})
+                if g is not None:
+                    gf = g.float()
+                    e["grad_sq"] += float(gf.pow(2).sum(dtype=torch.float64))
+                    if self.traj_has_delta:
+                        e["next"] += float((gf * self.traj_buffers[n]).sum(dtype=torch.float64))
+                    del gf
+                self.traj_buffers[n].copy_(p.detach())
+        for g, e in groups.items():
+            acc = w.setdefault(g, {"in_batch": 0.0, "next_batch": 0.0, "grad_sq": 0.0,
+                                   "step_sq": 0.0, "rel_step": 0.0, "param_sq_last": 0.0})
+            acc["grad_sq"] += e["grad_sq"]
+            acc["next_batch"] += e["next"]
+        w["_next_updates"] = w.get("_next_updates", 0) + int(self.traj_has_delta)
+
+    def traj_after(self, clip_info):
+        scale = float(clip_info.get("train/clip_scale", 1.0)) or 1.0
+        groups = {}
+        with torch.no_grad():
+            for n, p in self.params.items():
+                buf = self.traj_buffers[n]
+                torch.sub(p.detach().float(), buf, out=buf)  # buffer now holds Δθ_t (float32)
+                e = groups.setdefault(self.groups[n], {"dot": 0.0, "step_sq": 0.0, "param_sq": 0.0})
+                if p.grad is not None:  # clipped in place: g_pre = g / clip_scale
+                    e["dot"] += float((p.grad.float() * buf).sum(dtype=torch.float64)) / scale
+                e["step_sq"] += float(buf.pow(2).sum(dtype=torch.float64))
+                e["param_sq"] += float(p.detach().float().pow(2).sum(dtype=torch.float64))
+        self.traj_has_delta = True
+        w = self.traj_window
+        for g, e in groups.items():
+            acc = w[g]
+            acc["in_batch"] += e["dot"]
+            acc["step_sq"] += e["step_sq"]
+            acc["rel_step"] += (e["step_sq"] / e["param_sq"]) ** 0.5 if e["param_sq"] > 0 else 0.0
+            acc["param_sq_last"] = e["param_sq"]
+        w["_updates"] = w.get("_updates", 0) + 1
+        w.setdefault("_first", self.update)
+        w["_clipped"] = w.get("_clipped", 0) + int(scale < 1.0)
+        if self.update % self.interval == 0:
+            self.flush_window()
+
+    def flush_window(self):
+        w = self.traj_window
+        if not w.get("_updates"):
+            return
+        k = w["_updates"]
+        groups = {
+            g: {
+                "in_batch": v["in_batch"],
+                "next_batch": v["next_batch"],
+                "trapezoid": 0.5 * (v["in_batch"] + v["next_batch"]),
+                "grad_sq_mean": v["grad_sq"] / k,
+                "step_sq_sum": v["step_sq"],
+                "rel_step_mean": v["rel_step"] / k,
+                "param_norm": v["param_sq_last"] ** 0.5,
+            }
+            for g, v in w.items()
+            if not g.startswith("_")
+        }
+        record = {
+            "kind": "window", "first": w["_first"], "last": self.update, "updates": k,
+            "next_batch_updates": w.get("_next_updates", 0), "clipped": w.get("_clipped", 0),
+            "groups": groups, "time": time.time(),
+        }
+        if torch.cuda.is_available():
+            record["cuda_max_allocated_gib"] = torch.cuda.max_memory_allocated() / 2**30
+            record["cuda_max_reserved_gib"] = torch.cuda.max_memory_reserved() / 2**30
+        self._write(record)
+        self.traj_window = {}
+
     # ------------------------------------------------------------- probe
     @torch.no_grad()
     def capture(self, rows):
@@ -304,7 +444,7 @@ class GeneratorDiagnostics:
         stages["z"] = z.float()
         enc_hidden = torch.stack([gen.encoder[1](gen.encoder[0](gen.encoder_input(*c)))[0] for c in contexts])
         stages["enc_hidden"] = enc_hidden.float()
-        decoded, heads_out = {}, {}
+        decoded, heads_out, core_m = {}, {}, {}
         n = len(rows)
         for name in gen.shapes:
             module_type, layer = gen.layout[name]
@@ -329,10 +469,18 @@ class GeneratorDiagnostics:
                 bias = lin.bias if lin.bias is not None else gen.biases[f"{name}__{part}"]
                 static = (dbar @ lin.weight.T).float() + bias.float()
                 dynamic = ((d - dbar) @ lin.weight.T).float()
+                if getattr(gen, "core", False):
+                    # Only Σ_j dynamic² per row is used; keep that (n, 1) instead of n·r² floats.
+                    dynamic = dynamic.pow(2).sum(1, keepdim=True).sqrt()
                 heads_out[name][part] = (static[0], dynamic, bias.float())
+            if getattr(gen, "core", False):
+                core_m[name] = gen.head_factors_core_m(name, d)
         stages["decoded"] = decoded
         stages["heads"] = heads_out
-        stages["factors"] = gen.forward_cohorts(contexts)
+        if getattr(gen, "core", False):
+            stages["core_m"] = core_m
+        else:
+            stages["factors"] = gen.forward_cohorts(contexts)
         if was_training:
             gen.train()
         return stages
@@ -431,6 +579,22 @@ class GeneratorDiagnostics:
                     "dynamic_over_static": (dyn_sq / max(st_sq, 1e-300)) ** 0.5,
                     "bias_norm": bias_sq**0.5,
                 }
+            if st.get("core_m") is not None:  # AMB: r×r Grams, no per-row factors
+                gen = self.generator
+                core_a = {k: gen.core_a[k].detach() for k in st["core_m"]}
+                core_b = {k: gen.core_b[k].detach() for k in st["core_m"]}
+                grams = core_probe_grams(st["core_m"], core_a, core_b, scales)
+                for key in ("A", "B", "M"):
+                    res[key] = spread_from_gram(grams[key], labels)
+                geo = geometry(grams["dW"], labels)
+                res["dW"] = {k: _f(v) for k, v in geo.items() if isinstance(v, (int, float)) or torch.is_tensor(v) and v.numel() == 1}
+                res["dW"]["mean_norm"] = _f(grams["dW"].diagonal().mean().sqrt())
+                result[split] = res
+                factors_by_split[split] = {
+                    k: (core_a[k][None].float(), (core_b[k] @ m.mean(0))[None].float())
+                    for k, m in st["core_m"].items()
+                }  # one "row" whose ΔW is the mean ΔW = s·B·mean(M)·A (linear in M)
+                continue
             # factors and ΔW geometry
             facs = {k: (a.float(), b.float()) for k, (a, b) in st["factors"].items()}
             factors_by_split[split] = facs
