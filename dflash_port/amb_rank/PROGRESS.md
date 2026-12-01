@@ -48,3 +48,18 @@ Update-0 validation equals the base value (0.44469) for every rank; losses finit
 at its 72 GiB cap), cgroup anon peak 779 / 1024 GiB. Validation ≈ 40 s (600 rows) after the first. Estimate =
 17,000 × mean s/update + 34 validations + checkpoint saves + startup + ≈ 0.25 h evals (r64 reference: train 10.55 h
 alone on its GPU; eval 0.14 h, test 0.03 h, OOD 0.03 h). Smoke outputs: `/workspace/yusuf/runs/amb_rank/smoke/`.
+
+### Launch (12:19 UTC)
+- `WANDB_API_KEY=… HF_TOKEN=… scripts/dflash_port/amb_rank/launch.sh` (commit 89db57f); lanes in
+  `/workspace/yusuf/runs/amb_rank/lanes/`, GENDIAG in `/workspace/yusuf/runs/amb_rank/gendiag/r<r>/`, runs in
+  `/workspace/yusuf/runs/dflash/newmix100k/newmix100k-amb-attn-r<r>-3ep-kl-pt256/`. W&B project dyn-spec-dflash-v1.
+- At update 500 (all 8): 2.14–2.23 s/update (r4–r256), 2.34 (r512), 2.65 (r1024); training ends ≈ 22:30–23:00
+  UTC (r1024 ≈ 01:00 UTC, 2026-12-02), then ≈ 15 min evals.
+- Commit 773fc42: AMB's static A kept once on the host and Gram via <B_i, B_j·AAᵀ> (eval similarity, controls,
+  posthoc). Without it the r1024 eval stage would hold ≈ 327 GB of per-row A copies. Checked on the r1024 smoke:
+  eval reload 0.44830 vs training 0.44829; similarity 600 rows OK; controls (600 rows) 16 min; posthoc (r128) 7.5 min.
+  Host anon peaked 956–957 GiB while those smoke analyses ran beside the 8 lanes: analyses wait for each lane's end.
+- Unit tests: 994 passed, 10 skipped, 9 failed — all pre-existing/environmental (5 `modal`, 3 analysis24k `common`
+  module clash in combined runs (pass alone), 1 activation-cache LRU test that fails at 2947bf8 too).
+- Analysis queue (`scripts/dflash_port/amb_rank/analysis_queue.sh`, log `/workspace/yusuf/runs/amb_rank/analysis/`):
+  per rank after its lane: controls (600 val rows) + posthoc; AMB r64 posthoc on GPU 0 after r4.
