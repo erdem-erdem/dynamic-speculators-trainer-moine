@@ -212,6 +212,7 @@ def collect_factors(runtime, subsets, generator, *, conditioning=None):
     generator.eval()
     size = validation_group_size(runtime)
     samples = []
+    shared: dict = {}
     for subset in subsets:
         indices = runtime.corpus.indices(subset, validation=True)
         cohorts = list(groups(indices, runtime.cfg.seed + 9000, size, size))
@@ -220,13 +221,14 @@ def collect_factors(runtime, subsets, generator, *, conditioning=None):
                 cohort, conditioning, runtime.cfg.seed + 9000 + position
             )
             factors = generator(*runtime.corpus.context(rows, "last", runtime.device))
+            factors = host_factors(factors, shared, generator)
             samples.append(
                 (
                     subset,
                     # Kept on the host in the generator's dtype (exact values;
                     # float32 on GPU needed ~136 GiB at rank 512, ABL24K
                     # 2026-11-14); `gram` moves one module at a time back.
-                    {k: (a.cpu(), b.cpu()) for k, (a, b) in factors.items()},
+                    factors,
                 )
             )
     return samples
@@ -278,9 +280,48 @@ def per_row_table(sweep, metric=PER_ROW_METRIC):
     }
 
 
+def host_factors(factors, cache, generator=None):
+    """Factors moved to the host. For an AMB core generator, A is the static
+    parameter `core_a[key]` returned per row as a view; it is copied once and
+    shared by every row (per-row copies cost 133,120·r floats per row, ≈ 0.5 GB
+    at rank 1024; amb_rank 2026-12-01). Other factors are copied as before."""
+    static = getattr(generator, "core_a", None) if getattr(generator, "core", False) else None
+    out = {}
+    for key, (a, b) in factors.items():
+        param = static[key] if static is not None and key in static else None
+        if param is not None and a.data_ptr() == param.data_ptr() and a.shape[-2:] == param.shape:
+            if key not in cache:
+                cache[key] = param.detach().cpu()
+            out[key] = (cache[key], b.cpu())
+        else:
+            out[key] = (a.cpu(), b.cpu())
+    return out
+
+
+def _gram_shared_a(a, bs, scale, device):
+    """Gram when every row has the same A: <B_i A, B_j A> = <B_i, B_j (A Aᵀ)>."""
+    ga = (a.to(device).double() @ a.to(device).double().T)  # r × r
+    n = len(bs)
+    out_features, rank = bs[0].shape
+    flat = torch.stack([b.reshape(-1) for b in bs]).to(device).float()  # n, out·r
+    chunk = max(1, int(2**31 // (8 * out_features * rank)))
+    out = torch.empty(n, n, dtype=torch.float64, device=flat.device)
+    for start in range(0, n, chunk):
+        i = slice(start, start + chunk)
+        bg = (flat[i].double().view(-1, out_features, rank) @ ga).reshape(-1, out_features * rank)
+        for jstart in range(0, n, chunk):
+            j = slice(jstart, jstart + chunk)
+            out[i, j] = bg @ flat[j].double().T
+        del bg
+    return scale**2 * out
+
+
 def gram(factors_list, scale, device=None):
     """Exact Frobenius Gram of ΔW_i = scale·B_i·A_i (n×n, float64), on `device`
     (default: where the factors are)."""
+    first_a = factors_list[0][0]
+    if all(pair[0] is first_a for pair in factors_list):  # shared A (host_factors)
+        return _gram_shared_a(first_a, [pair[1] for pair in factors_list], scale, device)
     a = torch.stack([pair[0] for pair in factors_list]).to(device).double()  # n, r, in
     b = torch.stack([pair[1] for pair in factors_list]).to(device).double()  # n, out, r
     n, rank = a.shape[0], a.shape[1]

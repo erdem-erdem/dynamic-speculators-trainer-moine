@@ -69,7 +69,9 @@ def donors(rows, seed=0):
 @torch.no_grad()
 def generate(generator, runtime, rows):
     """Per-row factors (CPU, generator dtype), conditions z and decoder outputs."""
-    factors, zs = [], []
+    from speculators.generator.offline_eval import host_factors  # noqa: PLC0415
+
+    factors, zs, shared = [], [], {}  # shared: AMB's static A kept once on the host
     for _, row in rows:
         ctx = runtime.corpus.context([row], "last", runtime.device)
         if not hasattr(generator, "decoder"):  # token backbones (BACKBONES): no z / decoder
@@ -80,7 +82,7 @@ def generate(generator, runtime, rows):
         z = generator.condition(pooled)
         zs.append(z.float())
         out = generator.decode_factors(z, None)
-        factors.append({k: (a.cpu(), b.cpu()) for k, (a, b) in out.items()})
+        factors.append(host_factors(out, shared, generator))
     return factors, (torch.stack(zs) if zs else None)
 
 

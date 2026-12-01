@@ -283,3 +283,28 @@ def test_full_finetune_trains_drafter_weights_and_evaluation_reloads_them(tmp_pa
     assert record["ablations"] == {}
     cohorts = [c for s in record["validation"]["subsets"].values() for c in s["cohorts"]]
     assert cohorts and all("counts" in c and c["primary_ids"] for c in cohorts)  # per-row in real runs (group size 1)
+
+
+def test_host_factors_share_core_a_and_gram_matches_the_general_path():
+    """amb_rank (2026-12-01): one host copy of the static A; shared-A Gram == per-row Gram."""
+    from speculators.generator.offline_eval import gram, host_factors
+
+    gen = _core()
+    with torch.no_grad():
+        for p in gen.parameters():
+            p.add_(0.05 * torch.randn_like(p))  # move B and the M heads off zero
+        cache = {}
+        rows = [host_factors(gen(*ctx), cache, gen) for ctx in _contexts(n=4)]
+    for key in rows[0]:
+        assert all(r[key][0] is rows[0][key][0] for r in rows)  # shared, not copied per row
+        assert torch.equal(rows[0][key][0], gen.core_a[key].detach())
+        shared = gram([r[key] for r in rows], 1.7)
+        general = gram([(r[key][0].clone(), r[key][1]) for r in rows], 1.7)  # distinct objects: old path
+        torch.testing.assert_close(shared, general, rtol=1e-6, atol=1e-9)
+    # A factor generator never shares (per-row A differ).
+    torch.manual_seed(0)
+    legacy = LoRAGenerator(6, SHAPES, RANK, Architecture(**ARCH), 8, layout=LAYOUT, head_sharing="per_type")
+    with torch.no_grad():
+        rows = [host_factors(legacy(*ctx), {}, legacy) for ctx in _contexts(n=2)]
+    key = next(iter(rows[0]))
+    assert rows[0][key][0] is not rows[1][key][0]

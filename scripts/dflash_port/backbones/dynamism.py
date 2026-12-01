@@ -67,12 +67,15 @@ def gram_stats(g, labels, spectrum=0):
 @torch.no_grad()
 def collect(generator, runtime, rows, batch=18):
     """Per-row factors on CPU (float32), batched through forward_cohorts."""
-    factors = []
+    from speculators.generator.offline_eval import host_factors  # noqa: PLC0415
+
+    factors, shared = [], {}
     for start in range(0, len(rows), batch):
         contexts = [runtime.corpus.context([r], "last", runtime.device) for _, r in rows[start:start + batch]]
         out = generator.forward_cohorts(contexts)
         for i in range(len(contexts)):
-            factors.append({k: (a[i].float().cpu(), b[i].float().cpu()) for k, (a, b) in out.items()})
+            # Shared A (AMB core) kept once on the host (amb_rank 2026-12-01).
+            factors.append(host_factors({k: (a[i].float(), b[i].float()) for k, (a, b) in out.items()}, shared, generator))
     return factors
 
 
