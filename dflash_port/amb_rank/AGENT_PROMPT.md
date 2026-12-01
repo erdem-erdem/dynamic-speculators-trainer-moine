@@ -22,7 +22,7 @@ do not ask for confirmation between steps unless something below says to.
   | 8 | 66 K | 1.06 M | |
   | 16 | 263 K | 2.13 M | |
   | 32 | 1.05 M | 4.26 M | |
-  | 64 | 4.21 M | 8.52 M | **existing reference runs** |
+  | 64 | 4.21 M | 8.52 M | **existing reference runs**, so dont rerun it |
   | 128 | 16.8 M | 17.0 M | |
   | 256 | 67.4 M | 34.1 M | |
   | 512 | 269 M | 68.2 M | |

@@ -1,0 +1,47 @@
+# SMOKE ONLY (AMB rank sweep, 2026-12-01): 40 updates, validation at 0/20/40, no hub / W&B.
+# AMB rank sweep (user 2026-12-01, dflash_port/amb_rank/PLAN.md): copy of newmix/amb_r64_100k.yaml at rank 16
+# (alpha 32, alpha/r = 2); only name, repo_id and training_recipe differ from the r64 reference.
+# AMB (user 2026-11-21): core-matrix generator dW = (alpha/r) * B @ M(x) @ A on NEWMIX 102K, 3 epochs.
+# A, B (r 64, all q/k/v/o of the 5 drafter layers) are trained static parameters shared by all prompts (float32
+# masters); the generator emits only M(x) = I + g(x), 64 x 64 per module, from one zero-initialised head per module
+# type (per_type), so training starts as a plain static LoRA. Trunk as the NEWMIX generator r64 (decoder 256,
+# condition 32). Everything else (data, schedule, loss, eval rows, store) is identical to
+# generator_pt256_kl_r64_100k.yaml, so the comparison with static r64 and generator r64 is matched. Plan:
+# dflash_port/amb/PLAN.md. Train only on the user's go.
+extends: ../common.yaml
+name: smoke-amb-rank-r16
+family: modules
+arm: generator
+repo_id: erdem-erdem/dyn-spec-dflash-smoke-amb-rank-r16
+training_recipe: amb_rank/training_recipe_kl_r16.yaml  # rank 16 / alpha 32; paths resolve from common.yaml
+trajectory_recipe: newmix/trajectory_recipe.yaml
+trajectories_path: datasets/dyn-spec-qwen3-8b-trajectories-v2
+categories: [math, code, science, chat, roleplay, formal]
+expected_validation_examples: 50
+wandb:
+  name_prefix: dflash-
+evaluation_rows:
+  rows_per_subset: 50
+  seed: 20261120
+  test_subset: null
+  donor_subset: null
+pool:
+  train_subsets: [math-00000, math-00001, math-00002, math-00003, math-00004, math-00005, math-00006, math-00007, math-00008, math-00009, math-00010, math-00011, math-00012, math-00013, math-00014, math-00015, math-00016, code-00000, code-00001, code-00002, code-00003, code-00004, code-00005, code-00006, code-00007, code-00008, code-00009, code-00010, code-00011, code-00012, code-00013, code-00014, code-00015, code-00016, science-00000, science-00001, science-00002, science-00003, science-00004, science-00005, science-00006, science-00007, science-00008, science-00009, science-00010, science-00011, science-00012, science-00013, science-00014, science-00015, science-00016, chat-00000, chat-00001, chat-00002, chat-00003, chat-00004, chat-00005, chat-00006, chat-00007, chat-00008, chat-00009, chat-00010, chat-00011, chat-00012, chat-00013, chat-00014, chat-00015, chat-00016, roleplay-00000, roleplay-00001, roleplay-00002, roleplay-00003, roleplay-00004, roleplay-00005, roleplay-00006, roleplay-00007, roleplay-00008, roleplay-00009, roleplay-00010, roleplay-00011, roleplay-00012, roleplay-00013, roleplay-00014, roleplay-00015, roleplay-00016, formal-00000, formal-00001, formal-00002, formal-00003, formal-00004, formal-00005, formal-00006, formal-00007, formal-00008, formal-00009, formal-00010, formal-00011, formal-00012, formal-00013, formal-00014, formal-00015, formal-00016]
+  validation_subsets: [math-00000, math-00002, code-00000, code-00002, science-00000, science-00002, chat-00000, chat-00002, roleplay-00000, roleplay-00002, formal-00000, formal-00002]
+  test_subsets: [math-00001, math-00003, code-00001, code-00003, science-00001, science-00003, chat-00001, chat-00003, roleplay-00001, roleplay-00003, formal-00001, formal-00003]
+  rows: examples/dflash-lora/newmix/eval_splits.json
+optimization:
+  pretraining_updates: 40  # smoke
+  pretraining_validation_interval: 20  # smoke
+architecture:
+  decoder_width: 256
+  condition_dim: 32
+  parameterization: core
+online:
+  ram_cache_gib: 48  # smoke: measure host RSS before sizing 8 parallel runs
+  activation_store:
+    path: output/dflash-lora/activation-store-newmix100k
+    mode: read
+provenance_dir: output/dflash-lora/activation-store-newmix100k/provenance/vllm
+adapter:
+  head_sharing: per_type

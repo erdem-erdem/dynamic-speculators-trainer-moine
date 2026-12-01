@@ -1,0 +1,7 @@
+# AMB rank sweep r1024 (user 2026-12-01): train + validation eval + test + OOD v4 (dflash_port/amb_rank/PLAN.md).
+tier: newmix100k
+runs:
+  - {recipe: examples/dflash-lora/amb_rank/amb_r1024_100k.yaml, mode: train}
+  - {recipe: examples/dflash-lora/amb_rank/amb_r1024_100k.yaml, mode: eval}
+  - {recipe: examples/dflash-lora/amb_rank/amb_r1024_100k.yaml, mode: test}
+  - {recipe: examples/dflash-lora/amb_rank/amb_r1024_100k.yaml, mode: ood, ood_set: output/dflash-lora/ood-v4}
