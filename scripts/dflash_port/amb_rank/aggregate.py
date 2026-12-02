@@ -204,7 +204,7 @@ def main():
         try:
             rows[key], q = quality(run, args.resamples)
             entry = {"name": name, "rank": rank, "quality": q, "curve": curve(run), "cost": cost(run)}
-        except (FileNotFoundError, StopIteration, ValueError, KeyError) as exc:
+        except (FileNotFoundError, StopIteration, ValueError, KeyError, IndexError) as exc:
             if not args.allow_missing:
                 raise
             missing.append(f"{key}: {exc}")
@@ -232,6 +232,13 @@ def main():
                     **paired_ci(rows[key][s], rows[ref][s], args.resamples)}
                 for s in SPLITS
             }
+    ladder = [k for k in ("amb_r4", "amb_r8", "amb_r16", "amb_r32", "amb_r64", "amb_r128", "amb_r256", "amb_r512",
+                          "amb_r1024") if k in rows]
+    result["adjacent"] = {  # each rank vs the next lower one (does doubling r still help?)
+        f"{hi}__vs__{lo}": {
+            s: {"delta_tau": result["arms"][hi]["quality"][s]["tau"] - result["arms"][lo]["quality"][s]["tau"],
+                **paired_ci(rows[hi][s], rows[lo][s], args.resamples)} for s in SPLITS}
+        for lo, hi in zip(ladder, ladder[1:])}
     result["bestval"] = {}
     for key, (name, rank) in arms().items():  # test / OOD at the best-validation snapshot (bestval_eval.sh)
         a = result["arms"].get(key)
@@ -243,7 +250,7 @@ def main():
             continue
         try:
             b = {s: matrix(load_rows(run, s, VARIANT)) for s in ("test", "ood")}
-        except (FileNotFoundError, StopIteration, ValueError, KeyError) as exc:
+        except (FileNotFoundError, StopIteration, ValueError, KeyError, IndexError) as exc:
             missing.append(f"bestval {key}: {exc}")
             continue
         entry = {"update": u}

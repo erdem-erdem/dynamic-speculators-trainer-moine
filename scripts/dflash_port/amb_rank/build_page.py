@@ -78,7 +78,9 @@ def main():
     agg = json.loads(AGG.read_text())
     bestval = agg.get("bestval", {})
     data = {"arms": {k: arm(k, a, agg["comparisons"], bestval) for k, a in agg["arms"].items()},
-            "resamples": agg["resamples"], "missing": agg["missing"]}
+            "resamples": agg["resamples"], "missing": agg["missing"],
+            "adjacent": {k: {s: [r(c[s]["delta_tau"], 4), r(c[s]["tau_ci"][0], 4), r(c[s]["tau_ci"][1], 4)] for s in SPLITS}
+                         for k, c in agg.get("adjacent", {}).items()}}
     blob = json.dumps(data, separators=(",", ":"))
     (PAGE / "data.json").write_text(json.dumps(data, indent=1))
     tpl = (PAGE / "template.html").read_text()

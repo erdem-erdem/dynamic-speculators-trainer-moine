@@ -50,6 +50,7 @@ svg text{font-family:var(--f-mono);fill:var(--dim);font-size:11px}
 .grid4{width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:.8rem}
 .formula{font-family:var(--f-mono);font-size:.9rem;padding:.45rem .9rem;border:1px solid var(--line);border-radius:8px;color:var(--ink);white-space:nowrap;overflow-x:auto;max-width:100%}
 table{border-collapse:collapse;font-size:.86rem;margin:0 auto}
+th .g{text-transform:none}
 th,td{padding:.42rem .6rem;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
 th{font-family:var(--f-mono);font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:400}
 td.l,th.l{text-align:left} td{text-align:right}
@@ -83,7 +84,7 @@ footer{margin-top:4rem;font-size:.85rem;color:var(--dim);max-width:72ch;text-ali
   <span class="kicker">Dyn-Spec · DFlash drafter · Qwen3-8B target · NEWMIX 100K · 3 epochs</span>
   <h1>AMB Rank Sweep</h1>
   <div class="rule"></div>
-  <p class="lede prose" id="lede"><!--LEDE--></p>
+  <p class="lede prose" id="lede">Eight ranks of the AMB core generator, r = 4 to 1024, each trained on NEWMIX 100K for 17,000 updates with everything else copied from AMB r64. Test τ rises with every doubling up to r256, levels off at r512 and does not move at r1024: both reach 6.272, +0.135 over static r64 and +0.054 over AMB r64. One seed per rank.</p>
   <div class="chips" id="chips"></div>
 </section>
 
@@ -107,7 +108,7 @@ footer{margin-top:4rem;font-size:.85rem;color:var(--dim);max-width:72ch;text-ali
 <section>
   <span class="kicker">Result 1 · offline acceptance</span>
   <h2>Quality against rank</h2>
-  <div class="prose"><p id="r1-text"><!--R1--></p></div>
+  <div class="prose left"><p id="r1-text"><b>Per doubling (test, paired 95 % CI):</b> from r4 to r256 each doubling adds +0.016 to +0.029 τ, every interval above zero. r256 → r512 adds +0.009 [−0.005, +0.022] (validation +0.018 [+0.007, +0.029]); r512 → r1024 adds +0.000 [−0.014, +0.013]. r4 is below static r64 (−0.015 [−0.028, −0.002]) and r8 ties it. <b>OOD v4:</b> the gap over static goes from −0.026 at r4 to +0.022 / +0.025 / +0.030 at r128 / r256 / r512 (all three intervals above zero) and +0.016 [−0.005, +0.038] at r1024. Testing each run's best-validation snapshot instead of the final one changes test τ by at most ±0.004, except r256 (−0.012 [−0.021, −0.002], the snapshot is worse), so the final checkpoints are used. The snapshot route reproduces AMB r64's published test τ within 0.002 (6.2168 vs 6.2184).</p></div>
   <div class="tabs" id="split-tabs"></div>
   <div class="grid2">
     <div class="plate">
@@ -136,7 +137,7 @@ footer{margin-top:4rem;font-size:.85rem;color:var(--dim);max-width:72ch;text-ali
 <section>
   <span class="kicker">Result 2 · training</span>
   <h2>How each rank learned</h2>
-  <div class="prose"><p id="r2-text"><!--R2--></p></div>
+  <div class="prose left"><p id="r2-text">The order by rank shows from about update 2,500 and holds to the end. No curve turns down late: best validation falls at updates 14,500–17,000 and the last point is within 0.0005 full-sequence acceptance of the best for every rank. r512 and r1024 run on top of each other for the whole second half.</p></div>
   <div class="plate">
     <h3>Validation τ every 500 updates</h3>
     <div class="tabs" id="curve-tabs"></div>
@@ -155,7 +156,7 @@ footer{margin-top:4rem;font-size:.85rem;color:var(--dim);max-width:72ch;text-ali
   reading side starved.</p></div>
 
   <h3>Does the adapter depend on the prompt?</h3>
-  <div class="prose"><p id="rho-text"><!--RHO--></p></div>
+  <div class="prose left"><p id="rho-text"><b>Prompt dependence (ρ) rises with rank up to r128–r256, then falls.</b> Pooled ρ at the end of training on the 96 probe prompts: r4 0.08, r32 0.34, r128 0.44, r256 0.44, r512 0.38, r1024 0.26. o_proj is the most prompt-dependent projection at every rank. <b>The dynamic part stays low-dimensional:</b> the participation ratio of the centred ΔW is 1.0–1.05 up to r32, 1.4 at r64 and 2.1–2.8 from r128, out of 256 available. The condition vectors separate the six domains better at higher rank: nearest-centroid accuracy goes from 66 % at r4 to 89 % at r512/r1024 (chance 17 %), and condition PR from 1.2 to 5.6. Building the LoRA from the null condition costs little up to r512 (≤ 0.006 in training loss) but 0.021 at r1024.</p></div>
   <div class="grid2">
     <div class="plate">
       <h3>ρ at the end, per projection</h3>
@@ -208,7 +209,7 @@ footer{margin-top:4rem;font-size:.85rem;color:var(--dim);max-width:72ch;text-ali
   </div>
 
   <h3>Which part lowered the loss?</h3>
-  <div class="prose"><p id="lca-text"><!--LCA--></p></div>
+  <div class="prose left"><p id="lca-text"><b>Along the real training path, the static part (A, B, head biases) lowers most of the loss at every rank.</b> Its share falls from 98 % at r4 to 83 % at r1024, while the writing heads (the weights that turn the condition into M) rise from 0.8 % to 15.6 %. Reading stays ≤ 1.1 % and trunk ≤ 1.2 %. The Shapley split of the validation τ gain agrees up to r128 (static first, writing second). From r256 on it is dominated by interaction: the trained writing heads only help together with the trained trunk (trunk +0.43 to +1.41 τ, writing −0.19 to −0.83), and no role except static changes τ when switched on alone. At r ≥ 256 the Shapley bars show interaction, not which part owns the gain. A Shapley split of the training objective was also computed, but on 60 rows it is not consistent in sign across ranks and is not shown.</p></div>
   <div class="grid2">
     <div class="plate">
       <h3>τ gain split by role (Shapley)</h3>
@@ -235,7 +236,7 @@ footer{margin-top:4rem;font-size:.85rem;color:var(--dim);max-width:72ch;text-ali
   </div>
 
   <h3>Is the reading side starved?</h3>
-  <div class="prose"><p id="starve-text"><!--STARVE--></p></div>
+  <div class="prose left"><p id="starve-text"><b>The reading side is slower than the writing side, but it is not frozen.</b> In the last ten windows its relative step is 0.43 of the writing side's at r4 and 0.24–0.26 from r32 up. Over the whole run, reading/writing update ratios are 0.41–0.84. Per role, the writing step grows with rank and the reading step does not. Whether a faster reading side (its own learning rate) would raise the per-prompt share is not tested here.</p></div>
   <div class="grid2">
     <div class="plate">
       <h3>Reading / writing step size over training</h3>
@@ -256,7 +257,7 @@ footer{margin-top:4rem;font-size:.85rem;color:var(--dim);max-width:72ch;text-ali
 <section>
   <span class="kicker">Result 4 · reading controls</span>
   <h2>What happens when the input is wrong</h2>
-  <div class="prose"><p id="ctl-text"><!--CTL--></p></div>
+  <div class="prose left"><p id="ctl-text"><b>At every rank AMB mostly routes by domain.</b> An adapter built from another domain's prompt costs more as rank grows: −0.031 at r4, −0.105 at r64, −0.131 at r512, −0.114 at r1024. A same-domain prompt costs only −0.006 to −0.026. Replacing the row's condition with its domain centroid costs ≤ 0.008 τ at every rank, and only r1024's interval (−0.008 [−0.016, −0.001]) excludes zero. The prompt-independent core alone (bias only) loses −0.23 at r4 but only −0.06 at r1024: at high rank most of the gain no longer needs the prompt at all.</p></div>
   <div class="plate">
     <h3>τ lost against the row's own adapter</h3>
     <div class="scroll"><svg id="controls"></svg></div>
@@ -289,9 +290,15 @@ footer{margin-top:4rem;font-size:.85rem;color:var(--dim);max-width:72ch;text-ali
 <section>
   <span class="kicker">Reading the results</span>
   <h2>What we can say so far</h2>
-  <div class="find" id="findings"><!--FINDINGS--></div>
-  <h3>Open questions</h3>
-  <div class="prose left" id="open"><!--OPEN--></div>
+  <div class="find" id="findings"><div class="f" style="--fc:var(--r128)"><b>Quality rises with rank up to r256–r512, then stops</b><p>Each doubling from r4 to r256 adds +0.016 to +0.029 test τ. r512 adds +0.009 (interval includes zero) and r1024 adds 0.000. r512 and r1024 both reach test τ 6.272.</p></div><div class="f" style="--fc:var(--ref)"><b>r512 reaches the big generator's in-domain margin</b><p>AMB r512 − static r64: test +0.135 [+0.116, +0.154]. Big generator − static at 102K (AMB.md): +0.135. Different runs, not a paired test. Trainable parameters: 349M vs 449M. Prompt-dependent values: 5.2M vs 13.1M.</p></div><div class="f" style="--fc:var(--r512)"><b>Small OOD gain at r128–r512</b><p>OOD v4 Δτ vs static: +0.022, +0.025, +0.030, all intervals above zero; at r1024 it is +0.016, with zero inside the interval. AMB r64 (+0.010) and the big generator (+0.020) do not separate from static OOD.</p></div><div class="f" style="--fc:var(--writing)"><b>The dynamic part stays domain-level and low-dimensional</b><p>PR ≤ 2.8 of 256 at every rank. Replacing the condition with its domain centroid costs ≤ 0.008 τ. Prompt dependence (ρ) peaks at r128–r256 and falls at r1024.</p></div><div class="f" style="--fc:var(--staticrole)"><b>The static part does most of the learning</b><p>98 % → 83 % of the along-path loss drop from r4 to r1024. The writing heads take the rest (0.8 % → 15.6 %); reading and trunk stay ≤ 1.2 % each.</p></div><div class="f" style="--fc:var(--static)"><b>Cost is flat to r256</b><p>Train time: r4–r256 at 10.6–10.9 h (r64: 10.55 h). r512: 11.6 h (+10 %). r1024: 13.6 h (+29 %), with 46.5 GiB peak GPU memory (r64: 17.3). All eight shared one node, so times include contention.</p></div></div>
+  <h3 style="margin-top:2rem">Open questions</h3>
+  <div class="prose left" id="open"><ul>
+<li><b>What causes the plateau:</b> capacity, or the schedule? The learning rate is constant at 1e-4 and α/r is fixed at 2, so how hard M is pushed changes with r. A learning-rate or α scan at r512 would separate the two.</li>
+<li><b>Seed noise:</b> one seed per rank. Neighbouring-rank differences of 0.01–0.03 τ are the size of seed-to-seed spreads that have not been measured.</li>
+<li><b>Prompt dependence at r1024:</b> why does ρ fall there while quality holds? Is it the generator's output scale, or the static part absorbing more?</li>
+<li><b>Serving:</b> do the OOD gains at r128–r512 hold in served speculative decoding (vLLM)? Everything here is offline acceptance.</li>
+<li><b>Reading speed:</b> would a separate, larger learning rate for the reading side raise the per-prompt share (same-domain swap and centroid costs)?</li>
+</ul></div>
 </section>
 
 <section>
@@ -413,14 +420,14 @@ const D = /*DATA*/{}/*END*/;
       dot(F.g, x, F.Y(c[0]), RC(r), `<b>${r === 64 ? "AMB r64" : "AMB r" + r}</b> − ${ref === "static" ? "static r64" : "AMB r64"}<br>${SPL[split]} Δτ ${sg(c[0])} [${sg(c[1])}, ${sg(c[2])}]<br>Δ full acc ${sg(c[3], 4)} [${sg(c[4], 4)}, ${sg(c[5], 4)}]`, 4.5, r === 64 ? "sq" : null); });
   }
   function drawQTable() {
-    const head = `<tr><th class="l">arm</th><th>val τ</th><th>test τ</th><th>OOD τ</th><th>Δτ vs static r64</th><th>Δτ vs AMB r64</th><th>best val full acc (update)</th><th>final val full acc</th></tr>`;
+    const head = `<tr><th class="l">arm</th><th>val τ</th><th>test τ</th><th>OOD τ</th><th>Δτ vs static r64</th><th>Δτ vs AMB r64</th><th>best val full acc (update)</th></tr>`;
     const order = [4, 8, 16, 32, 64, 128, 256, 512, 1024];
     const cell = c => c ? `<span class="${c[1] > 0 ? "pos" : c[2] < 0 ? "neg" : ""}">${sg(c[0])} [${sg(c[1])}, ${sg(c[2])}]</span>` : "–";
-    const rows = order.map(r => { const a = A[key(r)]; if (!a) return ""; if (!a.q) return `<tr><td class="l">AMB r${r}</td><td colspan="7" class="l dim">training (update ${a.curve[a.curve.length - 1][0].toLocaleString()} of 17,000)</td></tr>`;
-      return `<tr class="${r === 64 ? "ref" : ""}"><td class="l">AMB r${r}${r === 64 ? " (ref.)" : ""}</td><td>${f(a.q.validation[0])}</td><td>${f(a.q.test[0])}</td><td>${f(a.q.ood[0])}</td><td>${cell(a.vs_static && a.vs_static[split])}</td><td>${r === 64 ? "–" : cell(a.vs_amb && a.vs_amb[split])}</td><td>${f(a.best[2], 4)} (${a.best[0].toLocaleString()})</td><td>${f(a.curve[a.curve.length - 1][2], 4)}</td></tr>`; });
+    const rows = order.map(r => { const a = A[key(r)]; if (!a) return ""; if (!a.q) return `<tr><td class="l">AMB r${r}</td><td colspan="6" class="l dim">training (update ${a.curve[a.curve.length - 1][0].toLocaleString()} of 17,000)</td></tr>`;
+      return `<tr class="${r === 64 ? "ref" : ""}"><td class="l">AMB r${r}${r === 64 ? " (ref.)" : ""}</td><td>${f(a.q.validation[0])}</td><td>${f(a.q.test[0])}</td><td>${f(a.q.ood[0])}</td><td>${cell(a.vs_static && a.vs_static[split])}</td><td>${r === 64 ? "–" : cell(a.vs_amb && a.vs_amb[split])}</td><td>${f(a.best[2], 4)} (${a.best[0].toLocaleString()})</td></tr>`; });
     const s = A.static_r64;
-    rows.push(`<tr class="st"><td class="l">static r64</td><td>${f(s.q.validation[0])}</td><td>${f(s.q.test[0])}</td><td>${f(s.q.ood[0])}</td><td>–</td><td>${cell(s.vs_amb && s.vs_amb[split])}</td><td>${f(s.best[2], 4)} (${s.best[0].toLocaleString()})</td><td>${f(s.curve[s.curve.length - 1][2], 4)}</td></tr>`);
-    document.getElementById("q-table").innerHTML = head + rows.join("");
+    rows.push(`<tr class="st"><td class="l">static r64</td><td>${f(s.q.validation[0])}</td><td>${f(s.q.test[0])}</td><td>${f(s.q.ood[0])}</td><td>–</td><td>${cell(s.vs_amb && s.vs_amb[split])}</td><td>${f(s.best[2], 4)} (${s.best[0].toLocaleString()})</td></tr>`);
+    document.getElementById("q-table").innerHTML = head + rows.join(""); greek();
     const bv = done.filter(r => A[key(r)].bestval);
     if (bv.length) document.getElementById("q-table-cap").innerHTML += " At the best-validation update: " + bv.map(r => { const b = A[key(r)].bestval;
       return `r${r} (u${b.update.toLocaleString()}) test τ ${f(b.test)}, OOD τ ${f(b.ood)}`; }).join("; ") + ".";
@@ -436,7 +443,7 @@ const D = /*DATA*/{}/*END*/;
     const val = p => mode === "abs" ? p[1] : (stat.has(p[0]) ? p[1] - stat.get(p[0]) : null);
     const series = have.map(r => [r, A[key(r)]]).concat([[64, A.amb_r64]]);
     const all = series.flatMap(([, a]) => a.curve.map(val)).concat(mode === "abs" ? A.static_r64.curve.map(p => p[1]) : [0]);
-    const F = frame(svg, {W: 940, H: 380, xr: [0, 17000], xticks: [0, 2500, 5000, 7500, 10000, 12500, 15000, 17000], xfmt: v => v ? (v / 1000) + "k" : "0",
+    const F = frame(svg, {W: 940, H: 380, r: 64, xr: [0, 17000], xticks: [0, 2500, 5000, 7500, 10000, 12500, 15000, 17000], xfmt: v => v ? (v / 1000) + "k" : "0",
       yr: ext(all, 0.04), zero: mode === "gap" ? 0 : null, xlabel: "update", ylabel: mode === "abs" ? "validation τ" : "τ − static r64", yfmt: v => mode === "abs" ? v.toFixed(2) : sg(v, 2), label: "validation curves"});
     if (mode === "abs") el("path", {d: path(A.static_r64.curve.map(p => [p[0], p[1]]), F.X, F.Y), fill: "none", stroke: css("--static"), "stroke-width": 1.5, "stroke-dasharray": "6 4"}, F.g);
     const ends = [];
@@ -589,4 +596,6 @@ const D = /*DATA*/{}/*END*/;
     document.getElementById("runs-table").innerHTML = `<tr><th class="l">arm</th><th class="l">status</th><th>post-hoc</th><th>controls</th><th class="l">run / Hub repo name</th></tr>` + rows.join("");
   })();
 })();
+  function greek() { document.querySelectorAll("th").forEach(t => { if (!t.querySelector(".g")) t.innerHTML = t.innerHTML.replace(/([α-ω])/g, '<span class="g">$1</span>'); }); }
+  greek();
 </script>

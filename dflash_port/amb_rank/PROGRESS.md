@@ -77,3 +77,17 @@ alone on its GPU; eval 0.14 h, test 0.03 h, OOD 0.03 h). Smoke outputs: `/worksp
 - `aggregate.py`: live mode (curves + GENDIAG for running arms), best-validation entries with paired CIs vs final and vs
   static r64. `build_page.py` + `reporting/dflash/pages/amb_rank/template.html`: the page (checked headless with mock
   post-hoc data: no script errors, no horizontal overflow at 400 px).
+
+## Finished (2026-12-02)
+
+- Lanes done: r4 23:14, r8 23:17, r128 23:17, r16 23:18, r32 23:21, r256 23:36 (2026-12-01), r512 00:15, r1024 02:21 UTC.
+  Train hours: 10.63 / 10.69 / 10.71 / 10.74 / 10.69 / 10.92 / 11.58 / 13.57 (r4 … r1024). All HF pushes OK (private).
+- Analysis queue (controls + posthoc, plus posthoc for AMB r64) done 03:00; best-validation queue done 03:13.
+  - Best ≠ final for r4, r8, r128, r256, r512, r1024; at the snapshots, test τ changes ≤ ±0.004, except r256 −0.012.
+  - Path check: AMB r64 final checkpoint via the snapshot route, test 6.2168 vs 6.2184 published (eval noise ≈ 0.002).
+- Fixes: `aggregate.py` now also catches IndexError for in-progress arms (a run with eval but no test record yet), and
+  adds adjacent-rank paired CIs (`adjacent`).
+- `push_analysis.py` added `analysis/` (diag.jsonl, controls, posthoc, best-val records) to each HF repo; the token
+  comes from the environment of the running lane only, and `~/.cache/huggingface/token` is untouched.
+- Result: test τ is monotone in r up to r256, r512 +0.009 (n.s.), r1024 +0.000; r512/r1024 test 6.272 (+0.135 vs static,
+  +0.054 vs AMB r64). Report `reporting/dflash/AMB_RANK.md`; page https://claude.ai/artifact/E1JJncCzaN1juggdxmj81r.
