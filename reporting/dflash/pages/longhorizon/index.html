@@ -1,0 +1,259 @@
+<title>Long-Horizon Drift Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one 880px reading column; charts and the GPU timeline break out to 1080px. */
+:root{
+  --bg:#f7f8fa; --panel:#ffffff; --fg:#1a1d23; --muted:#5d6472; --faint:#e3e6eb; --grid:#eceef2;
+  --nothink:#257de0; --think:#f47230; --accent:#3d4bd6;
+  --gen:#257de0; --data:#00a888; --code:#8a6dde; --train:#f47230; --eval:#d28e05; --back:#9aa3b2;
+  --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14161b; --panel:#1c1f26; --fg:#e9ebef; --muted:#9aa1ad; --faint:#2c3039; --grid:#262a32;
+  --nothink:#338ced; --think:#e76624; --accent:#8d97ff;
+  --gen:#338ced; --data:#00a888; --code:#9887ef; --train:#e76624; --eval:#d28e05; --back:#6b7383; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14161b; --panel:#1c1f26; --fg:#e9ebef; --muted:#9aa1ad; --faint:#2c3039; --grid:#262a32;
+  --nothink:#338ced; --think:#e76624; --accent:#8d97ff;
+  --gen:#338ced; --data:#00a888; --code:#9887ef; --train:#e76624; --eval:#d28e05; --back:#6b7383; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--f-body);}
+.wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 64px;display:flex;flex-direction:column;gap:44px}
+.col{max-width:880px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:2.1rem;font-weight:600}
+h2{font-size:1.4rem;font-weight:600}
+h3{font-size:1.02rem;font-weight:600}
+p{margin:0}
+section{display:flex;flex-direction:column;gap:14px;min-width:0}
+.eyebrow{font:500 .74rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{color:var(--muted);max-width:68ch}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tile{background:var(--panel);border:1px solid var(--faint);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.tile b{font:600 1.5rem/1.2 var(--f-display);font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:.86rem}
+.panel{background:var(--panel);border:1px solid var(--faint);border-radius:8px;padding:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 .82rem var(--f-mono);border:1px solid var(--faint);background:var(--bg);color:var(--fg);border-radius:999px;padding:4px 12px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:.85rem;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.chartbox{position:relative}
+svg text{font-family:var(--f-mono);font-size:11px;fill:var(--muted)}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--faint);border-radius:6px;padding:8px 10px;font:12px/1.45 var(--f-mono);box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--faint);text-align:right;white-space:nowrap}
+th{font:500 .72rem var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+th:first-child,td:first-child{text-align:left}
+td.l,th.l{text-align:left;white-space:normal}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:720px){.two{grid-template-columns:1fr}}
+.two ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.92rem}
+.two .panel{display:flex;flex-direction:column;gap:10px;min-width:0}
+.matrix td{text-align:center;color:var(--muted);font-family:var(--f-mono)}
+.matrix td:first-child{text-align:left;color:var(--fg);font-family:var(--f-body)}
+.note{font-size:.86rem;color:var(--muted);max-width:80ch}
+code{font:.86em var(--f-mono);background:var(--faint);padding:1px 5px;border-radius:4px}
+.gantt text.lane{fill:var(--fg);font-size:12px}
+.gantt text.bar{fill:#fff;font-size:10.5px;font-weight:500}
+.steps{display:flex;flex-direction:column;gap:8px;margin:0;padding-left:22px;font-size:.92rem}
+@media (prefers-reduced-motion:no-preference){.bin{transition:opacity .12s}}
+</style>
+
+<div class="wrap">
+  <header class="col" style="display:flex;flex-direction:column;gap:12px">
+    <div class="eyebrow">DFlash generator · Qwen3-8B · plan, 2026-12-02</div>
+    <h1>Long-Horizon Drift Plan</h1>
+    <p class="lede">Drafters lose acceptance as a thinking trace grows. Test-Time Speculation (TTS, arXiv 2605.09329) adds a rank-16 LoRA to the drafter and trains it with a gradient step after every verification round. We test whether our AMB generator gets the same benefit with no backprop at serving time: it writes the LoRA core from the target's hidden state, and can rewrite it every P tokens. The plan below uses this box's 8 H100s. Lengths come from a measured pilot; durations are estimates.</p>
+  </header>
+
+  <div class="tiles">
+    <div class="tile"><b>702 → 2,706</b><span>median response tokens, no-think (1.2M rows) → thinking (pilot, 2,400 rows)</span></div>
+    <div class="tile"><b>≈ 2,500 tok/s</b><span>per H100 for thinking (KV-cache bound), vs ≈ 10K for no-think</span></div>
+    <div class="tile"><b>≈ 8 h · ≈ 3.9 d</b><span>thinking answers on 8 GPUs: the 102K train prompts · all 1.2M</span></div>
+    <div class="tile"><b>≈ 2 days</b><span>from the go to a filled training × refresh-period matrix</span></div>
+  </div>
+
+  <section>
+    <div class="eyebrow">Measured</div>
+    <h2>How long the answers are</h2>
+    <p class="note col">Blue: the 1.2M no-think answers every run so far trained on (r0001 sampling, 4,096-token cap). Orange: the thinking pilot (T 0.6, top-p 0.95, top-k 20, min-p 0, 32K cap; 400 train prompts per domain spread across sub-domains). Bars show each bin's share of that set's rows. The x axis is log2 with 4 bins per octave; dashed lines mark the two caps.</p>
+    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+      <div class="chips" id="chips" role="group" aria-label="Domain"></div>
+      <div class="legend"><span><i style="background:var(--nothink)"></i>no-think, 4K cap</span><span><i style="background:var(--think)"></i>thinking, 32K cap</span></div>
+      <div class="chartbox" id="chartbox"><svg id="hist" role="img" aria-label="Response length histogram" width="100%"></svg><div class="tip" id="tip" hidden></div></div>
+    </div>
+    <div class="scroll panel" style="padding:4px 8px">
+      <table id="lentable">
+        <thead><tr><th>Domain</th><th>No-think median</th><th>Thinking median</th><th>Thinking p90</th><th>Reasoning / answer median</th><th>&gt; 8K</th><th>&gt; 16K</th><th>32K cap</th><th>Loop</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <ul class="note col" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
+      <li>All of the growth is reasoning. The answer after <code>&lt;/think&gt;</code> stays near 700 tokens in every domain, and 98.9 % of traces close <code>&lt;/think&gt;</code>.</li>
+      <li>Long rows come from math, formal and science. The sub-domains with the longest median answers are Lean (10,980), physics (11,036) and logic puzzles (9,332). Chat and roleplay rarely pass 4K, so late position bins in the metric are mostly math and formal.</li>
+      <li>Only 1.3 % of answers hit the 32K cap and 0.5 % end in a verbatim loop, so the cap rarely binds.</li>
+    </ul>
+  </section>
+
+  <section class="col">
+    <div class="eyebrow">Why it should work</div>
+    <h2>TTS against a generated LoRA</h2>
+    <div class="two">
+      <div class="panel"><h3>Where TTS pays</h3><ul>
+        <li>A backward pass and an Adam step every round. Serving needs a differentiable drafter path and a CPU barrier for CUDA graphs.</li>
+        <li>Cold start: the gain is +15 % over the first 10K tokens and +183 % over tokens 20–30K (AIME24). Short answers gain almost nothing.</li>
+        <li>Implemented in SGLang only; nothing for vLLM.</li>
+        <li>Rank 16 is fixed, with no rank ablation.</li>
+        <li>The stride trades AL for speed: S=1 reaches 1.45× and S=5 1.54×.</li>
+        <li>Memory per request grows with batch: 1.83 GB at BS 64 for r16, plus optimizer state.</li>
+        <li>Each request learns alone: nothing carries over between requests and nothing bounds the adapter.</li>
+      </ul></div>
+      <div class="panel"><h3>What the generator changes</h3><ul>
+        <li>Forward only: one generator call per refresh, with no optimizer state.</li>
+        <li>No cold start: at P = 0 the first LoRA already beats static on 4K answers (AMB r64 +0.082 τ).</li>
+        <li>Small state per request: one 64×64 core per module, 82K numbers in total. A and B stay fixed and shared, which suits batched multi-LoRA serving in vLLM.</li>
+        <li>Amortised over millions of rows instead of learned from a single request.</li>
+        <li>Deterministic and bounded, and it reads the target state that verification already computed.</li>
+        <li>Composable: the generated LoRA can serve as TTS's starting point, and that is one of the measured rows.</li>
+      </ul></div>
+    </div>
+  </section>
+
+  <section class="col">
+    <div class="eyebrow">Outcome</div>
+    <h2>The matrix</h2>
+    <p class="note">τ(t) is the teacher-forced acceptance length of blocks whose anchor falls in 1,024-token position bin t. The gain is g(t) = τ<sub>method</sub>(t) − τ<sub>base drafter</sub>(t). Each cell holds the normalised area (1/T)∫₀ᵀ g(t)dt at T = 8K, 16K and 32K, measured on NEWMIX test (thinking, 600 rows) and OOD v4 (thinking, 1,010 rows). Curves are drawn for all rows and for the rows longer than T, which controls survivorship. Comparisons use paired bootstrap CIs.</p>
+    <div class="scroll panel" style="padding:4px 8px">
+      <table class="matrix">
+        <thead><tr><th>Training \ refresh P</th><th>0</th><th>256</th><th>512</th><th>1024</th><th>2048</th></tr></thead>
+        <tbody>
+          <tr><td>short: AMB r64, NEWMIX 102K (exists)</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td></tr>
+          <tr><td>long: AMB r64, thinking 102K, cut-point objective</td><td>·</td><td>·</td><td>·</td><td>·</td><td>·</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note"><b>Reference rows:</b> base drafter (zero), static r64 short, static r64 long (separates long data from the generator), TTS r16 with stride 1 round and 256 tokens, and AMB-long + TTS. <b>Refresh:</b> at c = kP the generator reads the target's hidden state at c and emits a new core for [c, c+P). DFlash's context K/V go through the adapted k/v, so we evaluate both a stale cache (what serving does without a recompute, the primary setting) and a recompute. <b>Long training:</b> draw P, then a cut point c, condition on the state at c, and apply the loss on [c, c+P). One model covers every column.</p>
+  </section>
+
+  <section>
+    <div class="eyebrow">Orchestration · hours from the go (estimates)</div>
+    <h2>Eight GPUs, phase by phase</h2>
+    <div class="legend" id="glegend"></div>
+    <div class="scroll panel"><svg id="gantt" class="gantt" role="img" aria-label="GPU timeline" width="100%"></svg></div>
+    <ol class="steps col">
+      <li><b>Eval answers first (30 min, all GPUs).</b> NEWMIX val and test plus OOD v4 with thinking, so the premise can be checked while the train set generates.</li>
+      <li><b>Drift gate (GPU 0).</b> Lift the 8,192-token limits, log τ by position, and check that teacher-forced base τ(t) falls with t. If it doesn't, stop and rethink the metric before spending GPU days.</li>
+      <li><b>Train answers (≈ 9 h on 7 GPUs).</b> Thinking answers for the same 107,100 prompts the short model saw, so short versus long is a paired comparison.</li>
+      <li><b>One store, many readers.</b> Store the drafter context after its fixed projection, <code>hidden_norm(fc(aux))</code>, plus layer 36: 16 KB per token instead of 49 KB. 102K rows ≈ 8.8 TB instead of ≈ 27 TB, which would not fit in the 24 TB free on the shared disk.</li>
+      <li><b>Train and evaluate in parallel.</b> AMB-long and static-long train on GPUs 0–1. GPUs 3–7 evaluate the short row across P, plus the TTS baselines, then backfill the rest of the 1.2M thinking answers if a data-scaling run is decided.</li>
+    </ol>
+  </section>
+
+  <section class="col">
+    <div class="eyebrow">Open risks</div>
+    <h2>What could break the plan</h2>
+    <ul class="note" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.92rem;color:var(--fg)">
+      <li><b>Drift may hide under teacher forcing.</b> The drafter's own errors don't compound there. The gate in step 2 tests this first, and the live check in vLLM comes later (DFlash serving export is not built yet).</li>
+      <li><b>The refresh condition may be redundant</b> with what the drafter already attends to. Reading controls per window (own window vs another row's window at the same position) measure this.</li>
+      <li><b>Training cost on long rows is unmeasured.</b> The estimate is 1.5–2.5× the short model's 2.2 s per update, which a smoke will replace.</li>
+      <li><b>Shared disk and host RAM.</b> The full-data AMB run on another box shares /workspace (ETA ≈ Dec 5). 8 lanes peaked at ≈ 950 GiB host memory in the rank sweep.</li>
+    </ul>
+    <p class="note">Working record: <code>dflash_port/longhorizon/PLAN.md</code>. Pilot data: <code>output/dflash-lora/longhorizon/</code>.</p>
+  </section>
+</div>
+
+<script>
+const D = {"edges":[2.0,2.4,2.8,3.4,4.0,4.8,5.7,6.7,8.0,9.5,11.3,13.5,16.0,19.0,22.6,26.9,32.0,38.1,45.3,53.8,64.0,76.1,90.5,107.6,128.0,152.2,181.0,215.3,256.0,304.4,362.0,430.5,512.0,608.9,724.1,861.1,1024.0,1217.7,1448.2,1722.2,2048.0,2435.5,2896.3,3444.3,4096.0,4871.0,5792.6,6888.6,8192.0,9742.0,11585.2,13777.2,16384.0,19484.0,23170.5,27554.5,32768.0,38967.9],"nothink":{"all":{"h":[100,0,158,0,137,196,414,620,1419,1238,1011,816,1413,1075,1273,1313,1763,1852,2360,3843,7449,10194,12164,12852,15616,19148,25866,35670,49910,61786,73065,86966,101224,113503,118778,112785,94052,68484,45453,29435,20830,14869,10535,7598,30959,0,0,0,0,0,0,0,0,0,0,0,0],"s":{"n":1200192,"mean":880.0,"p10":210.0,"p50":676.0,"p90":1677.0,"p99":4096.0,"max":4096},"cap":0.0258},"math":{"h":[0,0,2,0,2,2,0,0,0,2,8,4,48,39,90,140,185,179,166,193,241,313,399,783,1689,3082,5351,8064,11947,15164,17621,19617,20001,20101,20018,19929,19970,18833,17580,15536,13460,10897,8436,6402,20263,0,0,0,0,0,0,0,0,0,0,0,0],"s":{"n":296757,"mean":1295.4,"p10":292.0,"p50":884.0,"p90":3221.0,"p99":4096.0,"max":4096},"cap":0.0683},"code":{"h":[1,0,0,0,0,0,0,0,0,2,0,0,0,0,2,3,2,14,28,33,83,120,250,399,733,1800,4211,8525,14731,19650,23470,26940,29915,30957,27374,20838,13029,6702,2661,1016,408,164,41,13,764,0,0,0,0,0,0,0,0,0,0,0,0],"s":{"n":234879,"mean":631.5,"p10":281.0,"p50":564.0,"p90":1038.0,"p99":1732.0,"max":4096},"cap":0.0033},"science":{"h":[0,0,1,0,0,1,0,0,0,0,11,12,18,32,23,12,18,38,66,105,271,430,587,715,1153,1649,2444,3474,4603,6076,7467,10226,14196,18098,21957,23925,21363,14952,8602,4516,2707,1725,1143,778,1464,0,0,0,0,0,0,0,0,0,0,0,0],"s":{"n":174858,"mean":923.5,"p10":322.0,"p50":822.0,"p90":1532.0,"p99":3822.0,"max":4096},"cap":0.0084},"chat":{"h":[2,0,9,0,16,14,18,26,70,91,107,152,264,219,279,313,409,424,594,865,1444,1735,2215,2740,3737,4647,5454,6081,7425,8349,9404,11121,14647,20338,26175,26377,20806,12683,5720,1788,573,239,103,47,576,0,0,0,0,0,0,0,0,0,0,0,0],"s":{"n":198296,"mean":719.6,"p10":178.0,"p50":702.0,"p90":1242.0,"p99":1912.0499999999884,"max":4096},"cap":0.0029},"roleplay":{"h":[97,0,146,0,119,179,396,594,1349,1143,885,648,1083,785,879,845,1149,1197,1505,2637,5370,7440,8241,7355,7065,6415,6486,7654,9534,10269,10994,11429,11315,9736,7050,5452,4939,4368,2343,985,330,101,31,15,297,0,0,0,0,0,0,0,0,0,0,0,0],"s":{"n":160850,"mean":414.4,"p10":65.0,"p50":301.0,"p90":938.0,"p99":1754.0,"max":4096},"cap":0.0018},"formal":{"h":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,10,40,156,472,860,1239,1555,1920,1872,1670,2278,4109,7633,11150,14273,16204,16264,13945,10946,8547,5594,3352,1743,781,343,7595,0,0,0,0,0,0,0,0,0,0,0,0],"s":{"n":134552,"mean":1133.9,"p10":390.0,"p50":878.0,"p90":2079.0,"p99":4096.0,"max":4096},"cap":0.0564}},"think":{"all":{"h":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,4,5,9,10,18,28,30,58,68,81,119,186,182,177,145,124,136,104,117,104,118,121,87,108,76,54,42,28,18,8,32],"s":{"n":2400,"mean":5080.8,"p10":875.9,"p50":2705.5,"p90":11971.799999999996,"p99":32768.0,"max":32768},"cap":0.0133,"loop":0.0054},"math":{"h":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,9,6,16,27,32,27,34,18,33,25,34,32,24,24,17,13,10,5,10],"s":{"n":400,"mean":9008.3,"p10":2550.5,"p50":6634.0,"p90":18916.300000000003,"p99":32768.0,"max":32768},"cap":0.025,"loop":0.0},"code":{"h":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,5,15,17,21,24,26,20,30,23,35,36,33,37,21,28,10,7,5,4,1,0,1],"s":{"n":400,"mean":5446.1,"p10":1495.6,"p50":4410.0,"p90":10358.300000000001,"p99":19752.839999999986,"max":32768},"cap":0.0025,"loop":0.0025},"science":{"h":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,6,4,10,35,36,39,38,26,24,24,16,23,18,20,16,17,12,14,10,4,6,1,0],"s":{"n":400,"mean":5271.2,"p10":1306.7,"p50":2964.5,"p90":12970.700000000003,"p99":24665.839999999997,"max":32120},"cap":0.0,"loop":0.0},"chat":{"h":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,1,7,7,7,8,14,24,27,62,58,60,39,25,22,5,5,4,6,4,1,3,3,1,0,0,0,0,5],"s":{"n":400,"mean":2448.7,"p10":795.0,"p50":1676.0,"p90":3315.900000000002,"p99":32768.0,"max":32768},"cap":0.0125,"loop":0.01},"roleplay":{"h":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,4,5,6,9,11,20,21,48,37,38,50,58,43,28,11,3,1,3,0,0,0,0,0,0,0,0,0,0,0,0,1],"s":{"n":400,"mean":1153.2,"p10":437.9,"p50":1015.0,"p90":1758.7000000000003,"p99":2961.3299999999917,"max":32768},"cap":0.0025,"loop":0.0025},"formal":{"h":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,2,2,10,10,15,12,15,20,15,23,27,22,27,23,28,35,15,28,27,8,10,7,1,2,15],"s":{"n":400,"mean":7157.1,"p10":1217.9,"p50":4810.0,"p90":15061.1,"p99":32768.0,"max":32768},"cap":0.0375,"loop":0.0175}},"reason":{"all":{"n":2400,"mean":4341.7,"p10":446.9,"p50":2056.5,"p90":10970.99999999999,"p99":32768.0,"max":32768},"math":{"n":400,"mean":8235.9,"p10":2095.6,"p50":5847.5,"p90":17803.2,"p99":32768.0,"max":32768},"code":{"n":400,"mean":4737.1,"p10":938.0,"p50":3678.0,"p90":9446.2,"p99":18589.809999999987,"max":32768},"science":{"n":400,"mean":4517.0,"p10":766.9000000000001,"p50":2263.0,"p90":11739.80000000001,"p99":23258.32,"max":31594},"chat":{"n":400,"mean":1578.3,"p10":385.9,"p50":741.0,"p90":2536.4000000000005,"p99":12773.469999999992,"max":32768},"roleplay":{"n":400,"mean":643.2,"p10":259.70000000000005,"p50":500.5,"p90":898.2,"p99":2431.2899999999972,"max":32768},"formal":{"n":400,"mean":6338.7,"p10":768.0,"p50":4141.5,"p90":13987.6,"p99":32768.0,"max":32768}},"answer":{"all":{"n":2400,"mean":739.1,"p10":281.9,"p50":686.5,"p90":1152.1,"p99":1795.0599999999986,"max":32432},"math":{"n":400,"mean":772.4,"p10":362.9,"p50":731.5,"p90":1282.9,"p99":1795.9599999999991,"max":2224},"code":{"n":400,"mean":709.0,"p10":473.0,"p50":675.5,"p90":1003.1,"p99":1342.2899999999997,"max":1489},"science":{"n":400,"mean":754.2,"p10":393.40000000000003,"p50":751.5,"p90":1106.1,"p99":1543.149999999999,"max":2213},"chat":{"n":400,"mean":870.4,"p10":266.5,"p50":756.0,"p90":1195.2000000000003,"p99":1831.069999999999,"max":32432},"roleplay":{"n":400,"mean":509.9,"p10":106.9,"p50":463.0,"p90":1013.1,"p99":1507.5999999999995,"max":1918},"formal":{"n":400,"mean":818.5,"p10":273.6,"p50":727.5,"p90":1358.3000000000002,"p99":2136.3399999999997,"max":15471}}};
+const CATS = ["all","math","code","science","chat","roleplay","formal"];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = n => Math.round(n).toLocaleString("en-US");
+let cur = "all";
+
+function drawHist(){
+  const svg = document.getElementById("hist"), box = document.getElementById("chartbox");
+  const W = Math.max(320, box.clientWidth), H = W < 560 ? 260 : 320, m = {l:44,r:14,t:12,b:34};
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  const E = D.edges, lx = v => Math.log2(v), x0 = lx(8), x1 = lx(45000);
+  const X = v => m.l + (lx(v) - x0) / (x1 - x0) * (W - m.l - m.r);
+  const sets = [["nothink", css("--nothink")], ["think", css("--think")]].filter(([k]) => D[k][cur]);
+  const shares = sets.map(([k]) => { const h = D[k][cur].h, n = h.reduce((a,b)=>a+b,0); return h.map(c => c / n); });
+  const ymax = Math.max(...shares.flat()) * 1.1, step = ymax > .1 ? .04 : .02;
+  const Y = v => H - m.b - v / ymax * (H - m.t - m.b);
+  let s = "";
+  for (let v = 0; v <= ymax; v += step) s += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--grid")}"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`;
+  for (const [v,l] of [[16,"16"],[64,"64"],[256,"256"],[1024,"1K"],[4096,"4K"],[16384,"16K"],[32768,"32K"]]) s += `<text x="${X(v)}" y="${H-m.b+18}" text-anchor="middle">${l}</text>`;
+  for (const v of [4096, 32768]) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="${css("--muted")}" stroke-dasharray="4 4" opacity=".6"/>`;
+  sets.forEach(([k, col], si) => {
+    let d = `M${X(E[0])},${Y(0)}`;
+    shares[si].forEach((v, i) => { d += `L${X(E[i])},${Y(v)}L${X(E[i+1])},${Y(v)}`; });
+    d += `L${X(E[E.length-1])},${Y(0)}Z`;
+    s += `<path d="${d}" fill="${col}" fill-opacity=".22" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
+  });
+  s += `<text x="${W-m.r}" y="${H-4}" text-anchor="end">response tokens (log2)</text>`;
+  E.slice(0,-1).forEach((e, i) => { s += `<rect class="hit" data-i="${i}" x="${X(e)}" y="${m.t}" width="${Math.max(1, X(E[i+1]) - X(e))}" height="${H-m.t-m.b}" fill="transparent"/>`; });
+  svg.innerHTML = s;
+  const tip = document.getElementById("tip");
+  svg.querySelectorAll(".hit").forEach(r => {
+    r.addEventListener("mousemove", ev => {
+      const i = +r.dataset.i, lo = Math.round(E[i]), hi = Math.round(E[i+1]);
+      let t = `<b>${fmt(lo)}–${fmt(hi)} tokens</b>`;
+      sets.forEach(([k], si) => { t += `<br>${k === "think" ? "thinking" : "no-think"}: ${(shares[si][i]*100).toFixed(1)}% (${fmt(D[k][cur].h[i])} rows)`; });
+      tip.innerHTML = t; tip.hidden = false;
+      const bx = box.getBoundingClientRect(); let left = ev.clientX - bx.left + 12;
+      if (left + tip.offsetWidth > bx.width) left = ev.clientX - bx.left - tip.offsetWidth - 12;
+      tip.style.left = Math.max(0, left) + "px"; tip.style.top = (ev.clientY - bx.top - 10) + "px";
+    });
+    r.addEventListener("mouseleave", () => tip.hidden = true);
+  });
+}
+
+function chips(){
+  const c = document.getElementById("chips");
+  c.innerHTML = CATS.map(k => `<button class="chip" id="chip-${k}" aria-pressed="${k===cur}" data-k="${k}">${k === "all" ? "all domains" : k}</button>`).join("");
+  c.querySelectorAll(".chip").forEach(b => b.onclick = () => { cur = b.dataset.k; c.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.k === cur)); drawHist(); });
+}
+
+function table(){
+  const E = D.edges, frac = (h, lo) => { const n = h.reduce((a,b)=>a+b,0); let s = 0; h.forEach((c,i) => { if (E[i] >= lo) s += c; }); return s / n; };
+  document.querySelector("#lentable tbody").innerHTML = CATS.map(k => {
+    const nt = D.nothink[k], th = D.think[k];
+    return `<tr><td>${k === "all" ? "<b>all</b>" : k}</td><td>${fmt(nt.s.p50)}</td><td><b>${fmt(th.s.p50)}</b></td><td>${fmt(th.s.p90)}</td><td>${fmt(D.reason[k].p50)} / ${fmt(D.answer[k].p50)}</td><td>${(frac(th.h, 8192)*100).toFixed(0)}%</td><td>${(frac(th.h, 16384)*100).toFixed(0)}%</td><td>${(th.cap*100).toFixed(1)}%</td><td>${(th.loop*100).toFixed(1)}%</td></tr>`;
+  }).join("");
+}
+
+const PH = [["gen","Generate (vLLM)","--gen"],["data","Hidden-state store","--data"],["code","Code + drift gate","--code"],["train","Training","--train"],["eval","Evaluation","--eval"],["back","Backfill 1.2M (optional)","--back"]];
+const LANES = [
+  [["gen",0,.5,"A0"],["code",.5,10,"drift gate + code"],["data",10,16,"store"],["code",16,17,""],["train",17,40,"AMB-long r64, cut-point"],["eval",40,46,"long row"]],
+  [["gen",0,.5,""],["gen",.5,9.5,"train answers 102K"],["data",10,16,"store"],["code",16,17,""],["train",17,34,"static-long r64"],["eval",40,46,"long row"]],
+  [["gen",0,.5,""],["gen",.5,9.5,"train answers 102K"],["data",10,16,"store"],["code",16,17,""],["train",17,40,"AMB-long q/o (if needed)",1],["eval",40,46,""]],
+  ...[3,4,5,6,7].map(g => [["gen",0,.5,""],["gen",.5,9.5,"train answers"],["data",10,16,"store"],["eval",17,24,g===3?"short × P, TTS":""],["back",24,40,g===3?"backfill / idle":"",1],["eval",40,46,""]])
+];
+function gantt(){
+  const svg = document.getElementById("gantt"), W = 1040, rowH = 30, m = {l:56,r:12,t:26,b:10}, T = 46;
+  const H = m.t + LANES.length * rowH + m.b, X = h => m.l + h / T * (W - m.l - m.r);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.minWidth = "760px";
+  let s = `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${css("--back")}"/><line x1="0" y1="0" x2="0" y2="6" stroke="${css("--panel")}" stroke-width="2.5"/></pattern></defs>`;
+  for (let h = 0; h <= T; h += 6) s += `<line x1="${X(h)}" x2="${X(h)}" y1="${m.t-6}" y2="${H-m.b}" stroke="${css("--grid")}"/><text x="${X(h)}" y="${m.t-10}" text-anchor="middle">${h} h</text>`;
+  LANES.forEach((lane, li) => {
+    const y = m.t + li * rowH + 4;
+    s += `<text class="lane" x="0" y="${y+15}">GPU ${li}</text>`;
+    lane.forEach(([k,a,b,label,cond]) => {
+      const col = css(PH.find(p => p[0]===k)[2]), w = X(b) - X(a) - 2;
+      s += `<rect x="${X(a)+1}" y="${y}" width="${Math.max(2,w)}" height="${rowH-8}" rx="4" fill="${cond ? "url(#hatch)" : col}"${cond ? ` stroke="${col}"` : ""}/>`;
+      if (label && w > label.length * 6.2) s += `<text class="bar" x="${X(a)+7}" y="${y+15}"${cond ? ` style="fill:${css("--fg")}"` : ""}>${label}</text>`;
+    });
+  });
+  svg.innerHTML = s;
+  document.getElementById("glegend").innerHTML = PH.map(([k,l,v]) => `<span><i style="background:var(${v})"></i>${l}</span>`).join("") + `<span>hatched = conditional</span>`;
+}
+
+function all(){ drawHist(); gantt(); }
+chips(); table(); all();
+window.addEventListener("resize", drawHist);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
+new MutationObserver(all).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+</script>
