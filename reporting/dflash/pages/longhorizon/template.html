@@ -6,17 +6,17 @@
 /* Layout: one 880px reading column; charts and the GPU timeline break out to 1080px. */
 :root{
   --bg:#f7f8fa; --panel:#ffffff; --fg:#1a1d23; --muted:#5d6472; --faint:#e3e6eb; --grid:#eceef2;
-  --nothink:#257de0; --think:#f47230; --accent:#3d4bd6;
+  --nothink:#257de0; --think:#f47230; --nm:#6a4ce2; --nt:#00a888; --accent:#3d4bd6;
   --gen:#257de0; --data:#00a888; --code:#8a6dde; --train:#f47230; --eval:#d28e05; --back:#9aa3b2;
   --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#14161b; --panel:#1c1f26; --fg:#e9ebef; --muted:#9aa1ad; --faint:#2c3039; --grid:#262a32;
-  --nothink:#338ced; --think:#e76624; --accent:#8d97ff;
+  --nothink:#338ced; --think:#e76624; --nm:#9887ef; --nt:#00a888; --accent:#8d97ff;
   --gen:#338ced; --data:#00a888; --code:#9887ef; --train:#e76624; --eval:#d28e05; --back:#6b7383; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#14161b; --panel:#1c1f26; --fg:#e9ebef; --muted:#9aa1ad; --faint:#2c3039; --grid:#262a32;
-  --nothink:#338ced; --think:#e76624; --accent:#8d97ff;
+  --nothink:#338ced; --think:#e76624; --nm:#9887ef; --nt:#00a888; --accent:#8d97ff;
   --gen:#338ced; --data:#00a888; --code:#9887ef; --train:#e76624; --eval:#d28e05; --back:#6b7383; color-scheme:dark}
 body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--f-body);}
 .wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 64px;display:flex;flex-direction:column;gap:44px}
@@ -49,6 +49,8 @@ th,td{padding:7px 10px;border-bottom:1px solid var(--faint);text-align:right;whi
 th{font:500 .72rem var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 th:first-child,td:first-child{text-align:left}
 td.l,th.l{text-align:left;white-space:normal}
+.ctrlrow{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+.ds{display:flex;flex-direction:column;gap:10px;min-width:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media (max-width:720px){.two{grid-template-columns:1fr}}
 .two ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.92rem}
@@ -67,40 +69,74 @@ code{font:.86em var(--f-mono);background:var(--faint);padding:1px 5px;border-rad
   <header class="col" style="display:flex;flex-direction:column;gap:12px">
     <div class="eyebrow">DFlash generator · Qwen3-8B · plan, 2026-12-02</div>
     <h1>Long-Horizon Drift Plan</h1>
-    <p class="lede">Drafters lose acceptance as a thinking trace grows. Test-Time Speculation (TTS, arXiv 2605.09329) adds a rank-16 LoRA to the drafter and trains it with a gradient step after every verification round. We test whether our AMB generator gets the same benefit with no backprop at serving time: it writes the LoRA core from the target's hidden state, and can rewrite it every P tokens. The plan below uses this box's 8 H100s. Lengths come from a measured pilot; durations are estimates.</p>
+    <p class="lede">Drafters lose acceptance as a thinking trace grows. Test-Time Speculation (TTS, arXiv 2605.09329) counters this by training a rank-16 LoRA on the drafter during decoding. Our bet is that the AMB generator can get the same benefit with no backprop at serving time: it writes the LoRA core from the target's hidden state, and can rewrite it every P tokens. This page measures where we stand: how long Qwen3-8B's thinking answers are on our two datasets, and whether the z-lab DFlash drafter drifts on them. It ends with the draft plan, to be revisited.</p>
   </header>
 
   <div class="tiles">
-    <div class="tile"><b>702 → 2,706</b><span>median response tokens, no-think (1.2M rows) → thinking (pilot, 2,400 rows)</span></div>
-    <div class="tile"><b>≈ 2,500 tok/s</b><span>per H100 for thinking (KV-cache bound), vs ≈ 10K for no-think</span></div>
-    <div class="tile"><b>≈ 8 h · ≈ 3.9 d</b><span>thinking answers on 8 GPUs: the 102K train prompts · all 1.2M</span></div>
-    <div class="tile"><b>≈ 2 days</b><span>from the go to a filled training × refresh-period matrix</span></div>
+    <div class="tile"><b>702 → 2,706</b><span>NEWMIX median answer tokens, no-think → thinking (Nemotron: 836 → 4,850)</span></div>
+    <div class="tile"><b>5.00 → 2.84</b><span>base drafter τ at 2–3K vs 15–16K tokens of reasoning, on the same 116 rows (−43 %)</span></div>
+    <div class="tile"><b>0.857 → 0.910</b><span>the target's own top-1 confidence over the same span: the text gets easier for the target, and the drafter still falls</span></div>
+    <div class="tile"><b>−0.139 τ / 1K</b><span>within-row trend after the 2K warm-up, CI [−0.159, −0.118]; 86 % of 438 rows decline</span></div>
   </div>
+
 
   <section>
     <div class="eyebrow">Measured</div>
     <h2>How long the answers are</h2>
-    <p class="note col">Blue: the 1.2M no-think answers every run so far trained on (r0001 sampling, 4,096-token cap). Orange: the thinking pilot (T 0.6, top-p 0.95, top-k 20, min-p 0, 32K cap; 400 train prompts per domain spread across sub-domains). Bars show each bin's share of that set's rows. The x axis is log2 with 4 bins per octave; dashed lines mark the two caps.</p>
-    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
-      <div class="chips" id="chips" role="group" aria-label="Domain"></div>
+    <p class="note col">Blue: the stored no-think answers the runs trained on (4,096-token cap). Orange: thinking pilots of 2,400 train prompts per dataset, using T 0.6, top-p 0.95, top-k 20, min-p 0 and a 32K cap. NEWMIX has 400 prompts per domain, spread across sub-domains; Nemotron has 600 per category, drawn from the r0002-100k rows the first trainings used. Each bar is that set's share of rows. Dashed lines mark the two caps.</p>
+    <div class="ctrlrow">
+      <div class="chips" role="group" aria-label="Scale"><button class="chip" id="sc-log2" data-s="log2" aria-pressed="true">log2 x</button><button class="chip" id="sc-linear" data-s="linear" aria-pressed="false">linear x</button></div>
       <div class="legend"><span><i style="background:var(--nothink)"></i>no-think, 4K cap</span><span><i style="background:var(--think)"></i>thinking, 32K cap</span></div>
-      <div class="chartbox" id="chartbox"><svg id="hist" role="img" aria-label="Response length histogram" width="100%"></svg><div class="tip" id="tip" hidden></div></div>
+    </div>
+    <div class="two">
+      <div class="panel ds" data-ds="newmix"></div>
+      <div class="panel ds" data-ds="nemotron"></div>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column;gap:10px">
+      <h3>NEWMIX against Nemotron, all domains</h3>
+      <div class="legend"><span><i style="background:var(--nm)"></i>NEWMIX</span><span><i style="background:var(--nt)"></i>Nemotron</span><span>solid fill = thinking · outline only = no-think</span></div>
+      <div class="chartbox"><svg id="cmp" role="img" aria-label="NEWMIX vs Nemotron length histogram" width="100%"></svg><div class="tip" hidden></div></div>
     </div>
     <div class="scroll panel" style="padding:4px 8px">
       <table id="lentable">
-        <thead><tr><th>Domain</th><th>No-think median</th><th>Thinking median</th><th>Thinking p90</th><th>Reasoning / answer median</th><th>&gt; 8K</th><th>&gt; 16K</th><th>32K cap</th><th>Loop</th></tr></thead>
+        <thead><tr><th>Dataset</th><th>Domain</th><th>No-think median</th><th>Thinking median</th><th>Thinking p90</th><th>Reasoning / answer median</th><th>&gt; 4K</th><th>&gt; 8K</th><th>&gt; 16K</th><th>32K cap</th><th>Loop</th></tr></thead>
         <tbody></tbody>
       </table>
     </div>
-    <ul class="note col" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">
-      <li>All of the growth is reasoning. The answer after <code>&lt;/think&gt;</code> stays near 700 tokens in every domain, and 98.9 % of traces close <code>&lt;/think&gt;</code>.</li>
-      <li>Long rows come from math, formal and science. The sub-domains with the longest median answers are Lean (10,980), physics (11,036) and logic puzzles (9,332). Chat and roleplay rarely pass 4K, so late position bins in the metric are mostly math and formal.</li>
-      <li>Only 1.3 % of answers hit the 32K cap and 0.5 % end in a verbatim loop, so the cap rarely binds.</li>
+    <ul class="note col" id="lennotes" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px">__LENNOTES__</ul>
+  </section>
+
+  <section>
+    <div class="eyebrow">Measured · eval sets with thinking</div>
+    <h2>Eval answers with thinking</h2>
+    <p class="note col">These are the sets every NEWMIX run is evaluated on, answered again with thinking on: NEWMIX validation (600), NEWMIX test (600) and OOD v4 (1,010). Sampling and cap are the same as the pilots. All 2,210 rows took 10–16 min per GPU on 8 H100s. They sit in <code>output/dflash-lora/longhorizon/evals_think/</code> as prompt and answer token ids.</p>
+    <div class="scroll panel" style="padding:4px 8px"><table id="evaltable"><thead><tr><th>Set</th><th>Subset</th><th>Rows</th><th>Median</th><th>p90</th><th>Mean</th><th>32K cap</th><th>Loop</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section>
+    <div class="eyebrow">Measured · drift check</div>
+    <h2>Does the base drafter drift?</h2>
+    <p class="note col">Teacher-forced τ of the untouched z-lab DFlash drafter, measured on the 2,210 thinking eval answers. The target's hidden states come from HF transformers; on 40 stored rows they reproduce the vLLM store's τ within −0.014 ± 0.019. A block is anchored at every 16th answer position (654,988 blocks), and its τ is the leading run of draft tokens that match the target's argmax, plus one. Blocks are binned by position in 1,024-token bins. Only reasoning blocks are plotted: the answer after <code>&lt;/think&gt;</code> is a separate phase with high τ (4.93 against 3.85 for reasoning). The default view keeps the same rows in every bin, so short answers dropping out cannot shape the curve.</p>
+    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+      <div class="chips" id="dview" role="group" aria-label="Rows"></div>
+      <div class="legend"><span><i style="background:var(--think)"></i>base drafter τ (band = ±1 SE over rows)</span><span id="dnote"></span></div>
+      <div class="chartbox"><svg id="dtau" role="img" aria-label="tau by position" width="100%"></svg><div class="tip" hidden></div></div>
+      <h3 style="font-size:.92rem">Target's own top-1 probability on the same blocks: how predictable the text is</h3>
+      <div class="chartbox"><svg id="dconf" role="img" aria-label="target confidence by position" width="100%"></svg><div class="tip" hidden></div></div>
+    </div>
+    <div class="scroll panel" style="padding:4px 8px"><table id="slopetable"><thead><tr><th>Rows</th><th>n</th><th>τ change per 1K tokens</th><th>95 % CI</th><th>Rows declining</th><th>Target confidence per 1K</th></tr></thead><tbody></tbody></table></div>
+    <ul class="note col" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.92rem;color:var(--fg)">
+      <li><b>Yes, it drifts.</b> On the 116 rows whose reasoning reaches 16K, τ peaks at 5.00 at 2–3K and falls steadily to 2.84 by 15–16K. On the 318 rows reaching 8K it falls from 4.71 to 3.85. Within rows, after the warm-up, τ drops 0.139 per 1K tokens, and 86 % of rows decline.</li>
+      <li><b>The cause is the drafter, not the text.</b> Over the same positions, the target's top-1 probability <i>rises</i>, from 0.857 to 0.910. Late reasoning is more predictable for the target, yet the drafter matches it less often.</li>
+      <li><b>Every trace has a warm-up.</b> τ is lowest in the first 1K tokens of reasoning (3.4–3.7) and peaks around 2–3K. Planning text at the start is hard to draft, so a cold-start LoRA (P = 0) has room to help early as well.</li>
+      <li><b>The decline shows up in most domains:</b> per 1K tokens, math −0.21, science −0.20, AIME25 −0.21, MATH-500 −0.20, HumanEval −0.13, LiveCodeBench −0.08. Code and formal fall more slowly, and their CIs include zero.</li>
+      <li><b>Pooled curves past 20K come from fewer than 50 rows each</b>, and in OOD they rise again, driven by a few AIME and LiveCodeBench rows. Read the fixed-row views.</li>
+      <li><b>Open: why after ≈ 3K?</b> The drafter may have been trained on shorter contexts, so this could be a position effect, or its attention may be diluted over a long context. Running the same tokens with the drafter's context truncated to the last few K would separate the two.</li>
     </ul>
   </section>
 
   <section class="col">
-    <div class="eyebrow">Why it should work</div>
+    <div class="eyebrow">Draft plan (2026-12-02 morning, to revisit) · why it should work</div>
     <h2>TTS against a generated LoRA</h2>
     <div class="two">
       <div class="panel"><h3>Where TTS pays</h3><ul>
@@ -168,40 +204,42 @@ code{font:.86em var(--f-mono);background:var(--faint);padding:1px 5px;border-rad
 
 <script>
 const D = __DATA__;
-const CATS = ["all","math","code","science","chat","roleplay","formal"];
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fmt = n => Math.round(n).toLocaleString("en-US");
-let cur = "all";
+const pct = (v, d = 0) => (v * 100).toFixed(d) + "%";
+let scale = "log2";
+const cur = { newmix: "all", nemotron: "all" };
 
-function drawHist(){
-  const svg = document.getElementById("hist"), box = document.getElementById("chartbox");
-  const W = Math.max(320, box.clientWidth), H = W < 560 ? 260 : 320, m = {l:44,r:14,t:12,b:34};
+function hist(svg, series, tipBox){
+  const box = svg.parentElement, W = Math.max(300, box.clientWidth), H = W < 520 ? 230 : 270, m = {l:40,r:12,t:10,b:32};
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
-  const E = D.edges, lx = v => Math.log2(v), x0 = lx(8), x1 = lx(45000);
-  const X = v => m.l + (lx(v) - x0) / (x1 - x0) * (W - m.l - m.r);
-  const sets = [["nothink", css("--nothink")], ["think", css("--think")]].filter(([k]) => D[k][cur]);
-  const shares = sets.map(([k]) => { const h = D[k][cur].h, n = h.reduce((a,b)=>a+b,0); return h.map(c => c / n); });
-  const ymax = Math.max(...shares.flat()) * 1.1, step = ymax > .1 ? .04 : .02;
+  const E = D.edges[scale], log = scale === "log2";
+  const lo = log ? Math.log2(8) : 0, hi = log ? Math.log2(45000) : 33024, tx = v => log ? Math.log2(Math.max(v, 1)) : v;
+  const X = v => m.l + (tx(v) - lo) / (hi - lo) * (W - m.l - m.r);
+  const shares = series.map(s => { const n = s.h.reduce((a,b)=>a+b,0) || 1; return s.h.map(c => c / n); });
+  const ymax = Math.max(...shares.flat()) * 1.1 || 1;
+  const step = [0.01,0.02,0.05,0.1,0.2,0.25,0.5].find(v => ymax / v <= 6) || 0.5;
   const Y = v => H - m.b - v / ymax * (H - m.t - m.b);
   let s = "";
-  for (let v = 0; v <= ymax; v += step) s += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--grid")}"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`;
-  for (const [v,l] of [[16,"16"],[64,"64"],[256,"256"],[1024,"1K"],[4096,"4K"],[16384,"16K"],[32768,"32K"]]) s += `<text x="${X(v)}" y="${H-m.b+18}" text-anchor="middle">${l}</text>`;
+  for (let v = 0; v <= ymax + 1e-9; v += step) s += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--grid")}"/><text x="${m.l-5}" y="${Y(v)+4}" text-anchor="end">${Math.round(v*100)}%</text>`;
+  const ticks = log ? [[16,"16"],[64,"64"],[256,"256"],[1024,"1K"],[4096,"4K"],[16384,"16K"],[32768,"32K"]] : [[0,"0"],[4096,"4K"],[8192,"8K"],[16384,"16K"],[24576,"24K"],[32768,"32K"]];
+  for (const [v,l] of ticks) s += `<text x="${X(v)}" y="${H-m.b+16}" text-anchor="middle">${l}</text>`;
   for (const v of [4096, 32768]) s += `<line x1="${X(v)}" x2="${X(v)}" y1="${m.t}" y2="${H-m.b}" stroke="${css("--muted")}" stroke-dasharray="4 4" opacity=".6"/>`;
-  sets.forEach(([k, col], si) => {
+  series.forEach((ser, si) => {
     let d = `M${X(E[0])},${Y(0)}`;
     shares[si].forEach((v, i) => { d += `L${X(E[i])},${Y(v)}L${X(E[i+1])},${Y(v)}`; });
     d += `L${X(E[E.length-1])},${Y(0)}Z`;
-    s += `<path d="${d}" fill="${col}" fill-opacity=".22" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
+    s += `<path d="${d}" fill="${ser.color}" fill-opacity="${ser.outline ? 0 : .22}" stroke="${ser.color}" stroke-width="2" ${ser.outline ? 'stroke-dasharray="5 3"' : ""} stroke-linejoin="round"/>`;
   });
-  s += `<text x="${W-m.r}" y="${H-4}" text-anchor="end">response tokens (log2)</text>`;
+  s += `<text x="${W-m.r}" y="${H-3}" text-anchor="end">response tokens (${scale})</text>`;
   E.slice(0,-1).forEach((e, i) => { s += `<rect class="hit" data-i="${i}" x="${X(e)}" y="${m.t}" width="${Math.max(1, X(E[i+1]) - X(e))}" height="${H-m.t-m.b}" fill="transparent"/>`; });
   svg.innerHTML = s;
-  const tip = document.getElementById("tip");
+  const tip = tipBox;
   svg.querySelectorAll(".hit").forEach(r => {
     r.addEventListener("mousemove", ev => {
-      const i = +r.dataset.i, lo = Math.round(E[i]), hi = Math.round(E[i+1]);
-      let t = `<b>${fmt(lo)}–${fmt(hi)} tokens</b>`;
-      sets.forEach(([k], si) => { t += `<br>${k === "think" ? "thinking" : "no-think"}: ${(shares[si][i]*100).toFixed(1)}% (${fmt(D[k][cur].h[i])} rows)`; });
+      const i = +r.dataset.i;
+      let t = `<b>${fmt(E[i])}–${fmt(E[i+1])} tokens</b>`;
+      series.forEach((ser, si) => { t += `<br>${ser.label}: ${(shares[si][i]*100).toFixed(1)}% (${fmt(ser.h[i])} rows)`; });
       tip.innerHTML = t; tip.hidden = false;
       const bx = box.getBoundingClientRect(); let left = ev.clientX - bx.left + 12;
       if (left + tip.offsetWidth > bx.width) left = ev.clientX - bx.left - tip.offsetWidth - 12;
@@ -211,18 +249,99 @@ function drawHist(){
   });
 }
 
-function chips(){
-  const c = document.getElementById("chips");
-  c.innerHTML = CATS.map(k => `<button class="chip" id="chip-${k}" aria-pressed="${k===cur}" data-k="${k}">${k === "all" ? "all domains" : k}</button>`).join("");
-  c.querySelectorAll(".chip").forEach(b => b.onclick = () => { cur = b.dataset.k; c.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.k === cur)); drawHist(); });
+function buildPanels(){
+  document.querySelectorAll(".ds").forEach(p => {
+    const k = p.dataset.ds, ds = D.datasets[k];
+    p.innerHTML = `<h3>${ds.label}</h3><div class="chips" role="group" aria-label="${k} domain">${["all", ...ds.cats].map(c => `<button class="chip" id="chip-${k}-${c}" data-c="${c}" aria-pressed="${c === cur[k]}">${c === "all" ? "all" : c}</button>`).join("")}</div><div class="chartbox"><svg role="img" aria-label="${k} length histogram" width="100%"></svg><div class="tip" hidden></div></div>`;
+    p.querySelectorAll(".chip").forEach(b => b.onclick = () => { cur[k] = b.dataset.c; p.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.c === cur[k])); drawPanels(); });
+  });
 }
-
+function drawPanels(){
+  document.querySelectorAll(".ds").forEach(p => {
+    const k = p.dataset.ds, ds = D.datasets[k], c = cur[k], ser = [];
+    ser.push({h: ds.nothink[c].h[scale], color: css("--nothink"), label: "no-think"});
+    if (ds.think[c]) ser.push({h: ds.think[c].h[scale], color: css("--think"), label: "thinking"});
+    hist(p.querySelector("svg"), ser, p.querySelector(".tip"));
+  });
+  const cmp = document.getElementById("cmp"), n = D.datasets.newmix, t = D.datasets.nemotron;
+  const ser = [{h: n.nothink.all.h[scale], color: css("--nm"), label: "NEWMIX no-think", outline: 1},
+               {h: t.nothink.all.h[scale], color: css("--nt"), label: "Nemotron no-think", outline: 1}];
+  if (n.think.all) ser.push({h: n.think.all.h[scale], color: css("--nm"), label: "NEWMIX thinking"});
+  if (t.think.all) ser.push({h: t.think.all.h[scale], color: css("--nt"), label: "Nemotron thinking"});
+  hist(cmp, ser, cmp.parentElement.querySelector(".tip"));
+}
 function table(){
-  const E = D.edges, frac = (h, lo) => { const n = h.reduce((a,b)=>a+b,0); let s = 0; h.forEach((c,i) => { if (E[i] >= lo) s += c; }); return s / n; };
-  document.querySelector("#lentable tbody").innerHTML = CATS.map(k => {
-    const nt = D.nothink[k], th = D.think[k];
-    return `<tr><td>${k === "all" ? "<b>all</b>" : k}</td><td>${fmt(nt.s.p50)}</td><td><b>${fmt(th.s.p50)}</b></td><td>${fmt(th.s.p90)}</td><td>${fmt(D.reason[k].p50)} / ${fmt(D.answer[k].p50)}</td><td>${(frac(th.h, 8192)*100).toFixed(0)}%</td><td>${(frac(th.h, 16384)*100).toFixed(0)}%</td><td>${(th.cap*100).toFixed(1)}%</td><td>${(th.loop*100).toFixed(1)}%</td></tr>`;
-  }).join("");
+  const rows = [];
+  for (const [k, ds] of Object.entries(D.datasets)) for (const c of ["all", ...ds.cats]) {
+    const nt = ds.nothink[c], th = ds.think[c];
+    const name = k === "newmix" ? "NEWMIX" : "Nemotron";
+    rows.push(`<tr><td>${c === "all" ? `<b>${name}</b>` : name}</td><td>${c === "all" ? "<b>all</b>" : c}</td><td>${fmt(nt.s.p50)}</td>` + (th ?
+      `<td><b>${fmt(th.s.p50)}</b></td><td>${fmt(th.s.p90)}</td><td>${fmt(th.reason.p50)} / ${fmt(th.answer.p50)}</td><td>${pct(th.over["4096"])}</td><td>${pct(th.over["8192"])}</td><td>${pct(th.over["16384"])}</td><td>${pct(th.cap,1)}</td><td>${pct(th.loop,1)}</td>` :
+      `<td colspan="8" style="text-align:left">thinking pending</td>`) + `</tr>`);
+  }
+  document.querySelector("#lentable tbody").innerHTML = rows.join("");
+}
+document.querySelectorAll("#sc-log2,#sc-linear").forEach(b => b.onclick = () => { scale = b.dataset.s; document.querySelectorAll("#sc-log2,#sc-linear").forEach(x => x.setAttribute("aria-pressed", x.dataset.s === scale)); drawPanels(); });
+
+function evalTable(){
+  const E = D.evals, rows = [];
+  const names = {"newmix-validation": "NEWMIX validation", "newmix-test": "NEWMIX test", "ood-v4": "OOD v4"};
+  for (const g of ["newmix-validation", "newmix-test", "ood-v4"]) {
+    const v = E[g]; if (!v) continue;
+    const keys = ["all", ...Object.keys(v).filter(k => k !== "all").sort((a, b) => v[b].p50 - v[a].p50)];
+    for (const k of keys) { const r = v[k];
+      rows.push(`<tr><td>${k === "all" ? `<b>${names[g]}</b>` : names[g]}</td><td>${k === "all" ? "<b>all</b>" : k}</td><td>${r.n}</td><td>${fmt(r.p50)}</td><td>${fmt(r.p90)}</td><td>${fmt(r.mean)}</td><td>${pct(r.cap_rate,1)}</td><td>${pct(r.loop_rate,1)}</td></tr>`); }
+  }
+  document.querySelector("#evaltable tbody").innerHTML = rows.join("");
+}
+const DVIEWS = [["all/fixed16384","same 116 rows ≥ 16K"],["all/fixed8192","same 318 rows ≥ 8K"],["all/fixed4096","same rows ≥ 4K"],["newmix/all","NEWMIX, all rows"],["ood/all","OOD v4, all rows"],
+  ["newmix/math","math"],["newmix/science","science"],["newmix/code","code"],["newmix/formal","formal"],["newmix/chat","chat"],["ood/aime25","AIME25"],["ood/livecodebench","LiveCodeBench"],["ood/math500","MATH-500"],["ood/humaneval","HumanEval"]];
+let dview = "all/fixed16384";
+function dviewChips(){
+  const c = document.getElementById("dview");
+  c.innerHTML = DVIEWS.filter(([k]) => D.drift.curves[k]).map(([k,l]) => `<button class="chip" id="dv-${k.replace("/","-")}" data-k="${k}" aria-pressed="${k===dview}">${l}</button>`).join("");
+  c.querySelectorAll(".chip").forEach(b => b.onclick = () => { dview = b.dataset.k; c.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.k === dview)); drawDrift(); });
+}
+function lineChart(svg, pts, key, opt){
+  const box = svg.parentElement, W = Math.max(300, box.clientWidth), H = opt.h, m = {l:44,r:14,t:10,b:30};
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  const xmax = Math.max(...pts.map(p => p.bin)) + 1024, X = v => m.l + v / xmax * (W - m.l - m.r);
+  const lo = opt.lo, hi = opt.hi, Y = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b);
+  let s = "";
+  for (let v = lo; v <= hi + 1e-9; v += opt.step) s += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--grid")}"/><text x="${m.l-5}" y="${Y(v)+4}" text-anchor="end">${opt.fmt(v)}</text>`;
+  const xs = xmax > 20000 ? 4096 : xmax > 9000 ? 2048 : 1024;
+  for (let v = 0; v <= xmax; v += xs) s += `<text x="${X(v)}" y="${H-m.b+16}" text-anchor="middle">${v ? (v/1024) + "K" : "0"}</text>`;
+  const col = opt.color, mid = p => p.bin + 512;
+  if (opt.band) {
+    const up = pts.map(p => `${X(mid(p))},${Y(Math.min(hi, p[key] + p.se))}`), dn = pts.map(p => `${X(mid(p))},${Y(Math.max(lo, p[key] - p.se))}`).reverse();
+    s += `<polygon points="${up.concat(dn).join(" ")}" fill="${col}" fill-opacity=".14"/>`;
+  }
+  s += `<polyline points="${pts.map(p => `${X(mid(p))},${Y(p[key])}`).join(" ")}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
+  pts.forEach((p, i) => { s += `<circle cx="${X(mid(p))}" cy="${Y(p[key])}" r="${pts.length > 20 ? 2.5 : 4}" fill="${col}" stroke="${css("--panel")}" stroke-width="2"/>`; });
+  s += `<text x="${W-m.r}" y="${H-3}" text-anchor="end">position in the answer (tokens)</text>`;
+  pts.forEach((p, i) => { const x0 = X(p.bin), x1 = X(p.bin + 1024); s += `<rect class="hit" data-i="${i}" x="${x0}" y="${m.t}" width="${x1-x0}" height="${H-m.t-m.b}" fill="transparent"/>`; });
+  svg.innerHTML = s;
+  const tip = box.querySelector(".tip");
+  svg.querySelectorAll(".hit").forEach(r => {
+    r.addEventListener("mousemove", ev => { const p = pts[+r.dataset.i];
+      tip.innerHTML = `<b>${fmt(p.bin)}–${fmt(p.bin + 1024)} tokens</b><br>τ ${p.tau.toFixed(3)} ± ${p.se.toFixed(3)}<br>target confidence ${p.tconf.toFixed(3)}<br>${p.rows} rows`;
+      tip.hidden = false; const bx = box.getBoundingClientRect(); let left = ev.clientX - bx.left + 12;
+      if (left + tip.offsetWidth > bx.width) left = ev.clientX - bx.left - tip.offsetWidth - 12;
+      tip.style.left = Math.max(0, left) + "px"; tip.style.top = (ev.clientY - bx.top - 10) + "px"; });
+    r.addEventListener("mouseleave", () => tip.hidden = true);
+  });
+}
+function drawDrift(){
+  const pts = D.drift.curves[dview].filter(p => p.rows >= 8);
+  document.getElementById("dnote").textContent = `bins with ≥ 8 rows · rows in first bin: ${pts[0] ? pts[0].rows : 0}`;
+  lineChart(document.getElementById("dtau"), pts, "tau", {h: 260, lo: 1.5, hi: 6.5, step: 0.5, band: 1, color: css("--think"), fmt: v => v.toFixed(1)});
+  lineChart(document.getElementById("dconf"), pts, "tconf", {h: 150, lo: 0.80, hi: 1.0, step: 0.05, band: 0, color: css("--muted"), fmt: v => v.toFixed(2)});
+}
+function slopeTable(){
+  const S = D.drift.slopes, order = ["all","newmix","ood","math","science","code","formal","chat","aime25","math500","livecodebench","humaneval","mbpp"];
+  const label = {all: "<b>all rows</b>", newmix: "NEWMIX", ood: "OOD v4"};
+  document.querySelector("#slopetable tbody").innerHTML = order.filter(k => S[k] && S[k].rows >= 8).map(k => { const r = S[k];
+    return `<tr><td>${label[k] || k}</td><td>${r.rows}</td><td>${r.tau_per_1k >= 0 ? "+" : ""}${r.tau_per_1k.toFixed(3)}</td><td>[${r.ci95[0].toFixed(3)}, ${r.ci95[1].toFixed(3)}]</td><td>${pct(r.share_negative)}</td><td>${r.tconf_per_1k >= 0 ? "+" : ""}${r.tconf_per_1k.toFixed(4)}</td></tr>`; }).join("");
 }
 
 const PH = [["gen","Generate (vLLM)","--gen"],["data","Hidden-state store","--data"],["code","Code + drift gate","--code"],["train","Training","--train"],["eval","Evaluation","--eval"],["back","Backfill 1.2M (optional)","--back"]];
@@ -251,9 +370,9 @@ function gantt(){
   document.getElementById("glegend").innerHTML = PH.map(([k,l,v]) => `<span><i style="background:var(${v})"></i>${l}</span>`).join("") + `<span>hatched = conditional</span>`;
 }
 
-function all(){ drawHist(); gantt(); }
-chips(); table(); all();
-window.addEventListener("resize", drawHist);
+function all(){ drawPanels(); drawDrift(); gantt(); }
+buildPanels(); table(); evalTable(); dviewChips(); slopeTable(); all();
+window.addEventListener("resize", () => { drawPanels(); drawDrift(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
 new MutationObserver(all).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
 </script>
