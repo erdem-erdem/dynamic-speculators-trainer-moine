@@ -11,3 +11,7 @@
   afterwards): the loader accepts all 101 subsets (100,000 train + 1,200 held-out, the last subset per category is
   partial with expected_counts, e.g. code-00020 has 752 train rows). eval_splits.json has 600 validation + 600 test,
   and 12 OOD v4 files are written. The pipeline is ready for the real answers.
+- Generation running since 15:19 UTC: all 8 servers came up on the first attempt. Early throughput is ~3.5K generated
+  tok/s per GPU (~28K tok/s in total). KV cache is ~98 % full, with ~38 requests running per GPU and the rest waiting.
+  Some preemptions occur (recompute; harmless for sampling correctness). Expected total ~0.8B generated tokens,
+  so roughly 8–12 h.
