@@ -7,3 +7,7 @@
 - Unit tests: 9 pass (`tests/unit/scripts/test_think_release.py`).
 - Generation started: `generate.sh`, 8 GPUs (servers on ports 8100–8107), provenance in `<work>/provenance/gpu*/vllm`,
   logs in `<work>/logs/gen_*`.
+- Dry run of `package` + `stats` + `local_campaign.read_trajectories` on placeholder answers (scratch copy, deleted
+  afterwards): the loader accepts all 101 subsets (100,000 train + 1,200 held-out, the last subset per category is
+  partial with expected_counts, e.g. code-00020 has 752 train rows). eval_splits.json has 600 validation + 600 test,
+  and 12 OOD v4 files are written. The pipeline is ready for the real answers.
