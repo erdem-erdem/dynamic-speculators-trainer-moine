@@ -118,3 +118,9 @@ Dated log. [m] = measured, with source.
     whitening.
   - Report section "Post-hoc: whitened retrieval"; TL;DR updated.
 - **Write-up:** `reporting/dflash/WINPROBE.md`. Pointers in AGENTS.md and the longhorizon ROADMAP.
+- **Page** (user request): https://claude.ai/artifact/GDyMVtr32cteNiGWWyqEWd, dark theme.
+  - Source: `reporting/dflash/pages/winprobe/index.html`.
+  - Data: `data.json`, built from the results by `scripts/dflash_port/winprobe/build_page.py`.
+  - Contents: raw → whitened retrieval dumbbells, window-position strip, retrieval grid by domain, place × length
+    multiples, layer bars, domain/spread table, CKA matrix, paired-contrast grid, quality gate, variance bars,
+    measured vs reading, limits.

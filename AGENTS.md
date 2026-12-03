@@ -12,7 +12,7 @@ and rules and links to `FINDINGS.md`, `GUIDE_CORRECTED.md`, `PLAN.md` and the de
 - **Backbone comparison (done 2026-11-27):** report `reporting/dflash/BACKBONES.md`, page https://claude.ai/artifact/QAQ517RYbo36kNWMPdhstj (source `reporting/dflash/pages/backbones/`), working record `dflash_port/backbones/` (PLAN with decisions §10, PROGRESS). 8 token backbones ≈ static; contrastive λ 0.1 passes the reading gate at equal τ.
 - **Future directions and experiment ideas (one index, status + source):** `reporting/dflash/FUTURE_DIRECTIONS.md`. Latest results: `reporting/dflash/AMB.md` (five-way comparison on NEWMIX).
 - **AMB rank sweep (done 2026-12-02):** report `reporting/dflash/AMB_RANK.md`, page https://claude.ai/artifact/E1JJncCzaN1juggdxmj81r (source `reporting/dflash/pages/amb_rank/`), working record `dflash_port/amb_rank/`. r4–r1024: quality rises to r256–r512, then flat.
-- **WINPROBE (2026-12-03):** report `reporting/dflash/WINPROBE.md`, working record `dflash_port/winprobe/` (PLAN, TODO, PROGRESS), code `scripts/dflash_port/winprobe/`. What 512–2,048-token windows of Nemotron thinking answers hold in target states, UltraBERT-150M/380M, TopK SAE 2×/4× and an MLP 2× up-projection.
+- **WINPROBE (2026-12-03):** report `reporting/dflash/WINPROBE.md`, page https://claude.ai/artifact/GDyMVtr32cteNiGWWyqEWd (source `reporting/dflash/pages/winprobe/`), working record `dflash_port/winprobe/` (PLAN, TODO, PROGRESS), code `scripts/dflash_port/winprobe/`. What 512–2,048-token windows of Nemotron thinking answers hold in target states, UltraBERT-150M/380M, TopK SAE 2×/4× and an MLP 2× up-projection.
 
 ## Provenance
 

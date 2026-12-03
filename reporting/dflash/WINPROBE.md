@@ -11,6 +11,7 @@
   pilot. GPUs 4–7, plus GPU 3 for the MLP training.
 - **Not in scope:** whether the information in a window is what the drafter needs. The gradient side ("need") and
   any generator training are not run here.
+- **Page:** https://claude.ai/artifact/GDyMVtr32cteNiGWWyqEWd (source `reporting/dflash/pages/winprobe/`, data from `scripts/dflash_port/winprobe/build_page.py`).
 - **Working record:** `dflash_port/winprobe/` (PLAN with dated amendments, TODO, PROGRESS).
 - **Code:** `scripts/dflash_port/winprobe/`; unit tests `tests/unit/scripts/test_winprobe.py` (20 pass).
 - **Numbers:** `output/dflash-lora/winprobe/results/`:
