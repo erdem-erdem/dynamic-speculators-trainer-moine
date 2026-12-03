@@ -83,6 +83,35 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin:4px 0;max-width:76ch}
 code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
 #tip{position:fixed;pointer-events:none;z-index:9;background:#16161b;border:1px solid #3a3a42;padding:8px 10px;font:13px/1.45 var(--fm);color:var(--ink);max-width:300px;display:none;white-space:pre-line}
 #load{color:var(--dim);font-size:14px}
+.guide2{display:grid;gap:12px 22px;grid-template-columns:minmax(0,1fr);margin:8px 0 12px;font-size:15.5px;line-height:1.55}
+@media(min-width:900px){.guide2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.guide2>div{background:#0e0e12;border:1px solid var(--line);padding:12px 14px;color:var(--soft)}
+.guide2>div>b:first-child{color:var(--ink)}
+.guide2 ul.tight{padding-left:18px}.guide2 ul.tight li{margin:5px 0}
+.pairs3{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));margin:8px 0 6px}
+.pc{border:1px solid var(--line);background:var(--plate);padding:10px 14px;font-size:15px}
+.pc span{display:block;color:var(--soft);margin-top:4px;line-height:1.45}
+.pipe{display:grid;gap:10px;margin:10px 0}
+.prow{display:grid;grid-template-columns:150px repeat(4,minmax(0,1fr));gap:8px 26px;align-items:stretch;padding:10px;border:1px solid var(--line);background:var(--plate)}
+.prow .who{font:600 15px/1.3 var(--fd);display:flex;align-items:center;gap:8px}
+.st{position:relative;background:#141419;border:1px solid #2c2c33;border-radius:6px;padding:8px 10px;font-size:14px;line-height:1.4;color:var(--soft)}
+.st b{color:var(--ink);font-weight:600}
+.st+.st::before{content:"→";position:absolute;left:-20px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:16px}
+.pend{margin-top:4px;padding:10px 14px;border:1px dashed #3a3a42;color:var(--soft);font-size:14.5px}
+@media(max-width:820px){.prow{grid-template-columns:minmax(0,1fr);gap:18px}.st+.st::before{content:"↓";left:50%;top:-17px;transform:translateX(-50%)}}
+.lgrid{display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:2px;padding-top:4px}
+.ly{height:34px;background:#1d1d23;border-radius:2px;position:relative}
+.ly.aux{background:var(--T)}.ly.top{background:#6b8fc0}
+.lyn{display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:2px;font:12px var(--fm);color:var(--dim);text-align:center;margin-top:4px}
+.lykey{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft);margin-top:10px}
+.ex{font-size:14.5px}.exq{margin-bottom:8px;color:var(--soft)}
+.exr{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em 6.5em;gap:8px;align-items:center;margin:4px 0;font-size:14px}
+.exr .bar{height:12px}
+.gl td{white-space:normal;text-align:left;vertical-align:top;font-size:14.5px;line-height:1.45;color:var(--soft)}
+.gl td:first-child{white-space:nowrap;color:var(--ink);font-weight:600;padding-right:14px}
+.gl tr.grp td{color:var(--dim);font-weight:400}
+.scale{display:inline-flex;align-items:center;gap:6px;margin-left:12px;font-size:13px;color:var(--dim)}
+.scale i{display:inline-block;width:120px;height:10px}
 @media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:5px 4px}.hide-s{display:none}}
 @media(prefers-reduced-motion:no-preference){.dot{transition:cx .4s ease}.seg button{transition:background .15s}}
 </style>
@@ -90,19 +119,80 @@ code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
 <body>
 <header class="wrap">
   <h1>A window of a thinking answer identifies its own trace. The last token does not.</h1>
-  <p class="lede">WINPROBE asked what windows of 512, 1,024 and 2,048 tokens hold when they are cut from the end of the answer, the end of the thinking and random places of Qwen3-8B thinking answers on Nemotron prompts. The same windows were read by the target's hidden states, UltraBERT-150M and -380M, a TopK SAE up-projection at 2× and 4×, and a dense MLP up-projection at 2×.</p>
-  <p class="meta">2026-12-03 · 800 probe rows (200 per domain) · measurements, with one post-hoc check marked as such · report <code>reporting/dflash/WINPROBE.md</code></p>
+  <p class="lede">WINPROBE asks: if you cut a piece (a <b>window</b>) of 512, 1,024 or 2,048 tokens out of a long thinking answer, does that piece carry information specific to <i>that</i> answer? And does it depend on <i>where</i> you cut (very end, end of thinking, random place) and on <i>who reads</i> the window: the target model's own hidden states, an external text encoder (UltraBERT), or a learned up-projection of the hidden states (SAE, MLP)?</p>
+  <p class="meta">2026-12-03 · Qwen3-8B thinking answers on 800 Nemotron prompts (200 per domain: math, code, stem, chat) · measurements, with one post-hoc check marked as such · report <code>reporting/dflash/WINPROBE.md</code></p>
   <div class="figs" id="figs"></div>
 </header>
 <nav aria-label="Sections"><div class="wrap">
-  <a href="#hero">Raw vs whitened</a><a href="#method">Method</a><a href="#data">Data</a><a href="#retrieval">Retrieval grid</a><a href="#length">Place and length</a><a href="#layers">Layers</a><a href="#domains">Domains and spread</a><a href="#cka">CKA</a><a href="#contrasts">Paired contrasts</a><a href="#upproj">Up-projections</a><a href="#reading">Reading</a><a href="#limits">Limits</a>
+  <a href="#guide">Guide</a><a href="#glossary">Glossary</a><a href="#hero">Raw vs whitened</a><a href="#method">Windows</a><a href="#data">Data</a><a href="#retrieval">Retrieval grid</a><a href="#length">Place and length</a><a href="#layers">Layers</a><a href="#domains">Domains and spread</a><a href="#cka">CKA</a><a href="#contrasts">Paired contrasts</a><a href="#upproj">Up-projections</a><a href="#reading">Reading</a><a href="#limits">Limits</a>
 </div></nav>
 <main class="wrap">
 <p id="load">Loading data…</p>
 
+<section id="guide">
+  <h2>How the numbers are made: answer → reader → one vector per window → find its own answer</h2>
+  <p>Every result on this page comes from the same four steps. Each <b>representation</b> (row name such as "T-aux mean" or "SAE L34 4×") is one way of doing steps 2 and 3.</p>
+
+  <h3>Step 1 · Cut windows from each answer</h3>
+  <p>Each of the 800 answers is a sequence of tokens: the thinking, then <code>&lt;/think&gt;</code>, then the short final reply. From each answer we cut windows of <b>k</b> tokens (k = 512, 1,024 or 2,048) at three places, and a partner window for each, so two windows of the same answer can be matched. The diagram in <a href="#method">Windows</a> shows them to scale.</p>
+  <div class="pairs3">
+    <div class="pc"><b>end</b> pair<span>the last k tokens of the answer (mostly the final reply) and the k tokens just before them. The two windows touch.</span></div>
+    <div class="pc"><b>think</b> pair<span>the k tokens ending exactly at <code>&lt;/think&gt;</code> (the end of the reasoning) and the k tokens just before them. They touch.</span></div>
+    <div class="pc"><b>random</b> pair<span>two windows at independent random places in the same answer, not overlapping. The hardest and cleanest test: the two pieces share no text.</span></div>
+  </div>
+
+  <h3>Step 2 · A reader turns every token into numbers</h3>
+  <p>Four families of readers. Colours on the whole page follow these families.</p>
+  <div class="pipe" id="pipe"></div>
+
+  <h3>Where L2, L10, L18, L26, L34, L36 sit in the target model</h3>
+  <p>Qwen3-8B has 36 transformer layers. After every layer, each token has a <b>hidden state</b>: 4,096 numbers. <b>L18</b> means "the output of layer 18" (the middle), <b>L34</b> "the output of layer 34" (near the top). The drafter we train reads layers 2, 10, 18, 26 and 34: these are its <b>aux layers</b>, and <b>T-aux</b> glues them together (5 × 4,096 = 20,480 numbers per token).</p>
+  <div class="plate"><div class="layers36" id="layers36"></div></div>
+
+  <h3>Step 3 · Pool the tokens of a window into one vector</h3>
+  <div class="two">
+    <div class="card"><b>mean</b> pooling: average the vectors of all tokens in the window. The window becomes one vector that summarises all of its text. Used by every row except "T-aux last".</div>
+    <div class="card"><b>last</b> pooling: keep only the vector of the window's last token. Today's generator conditions on one last-token state like this, so "T-aux last" shows what such an input carries.</div>
+  </div>
+
+  <h3>Step 4 · Retrieval: does a window find its own answer?</h3>
+  <div class="two wide">
+    <div>
+      <p>Take window 1 of an answer as the <b>query</b>. The <b>candidates</b> are window 2 of every answer in the same domain (≈ 200 answers, minus those too short). Rank the candidates by cosine similarity to the query (after standardising each number). It is a <b>hit</b> if the closest candidate is window 2 of the <i>same</i> answer.</p>
+      <p><b>Top-1</b> = share of queries that hit. 1.00 = every window finds its own answer; <b>chance</b> = 1 / number of candidates ≈ 0.5–1.7 %. Top-1 of 0.63 means 63 % of windows pick their own answer first out of ≈ 160–200.</p>
+      <p class="note">Higher top-1 = the window's vector holds more of what makes this answer different from the other answers of its domain (its topic, its numbers, its vocabulary, its way of reasoning).</p>
+    </div>
+    <div class="plate ex" aria-label="Illustration of one retrieval query">
+      <div class="exq">Query: answer <b>#417</b> (math), window at tokens 3,076–4,100</div>
+      <div class="exl" id="exList"></div>
+      <div class="note" style="margin-top:6px">Illustration with invented similarity values, not data. In this query the top candidate is the same answer, so it counts as a hit.</div>
+    </div>
+  </div>
+
+  <h3>Two ways of scoring: raw and whitened</h3>
+  <div class="two wide">
+    <div>
+      <p><b>Raw</b> (planned before the run): each of the vector's numbers is standardised (mean 0, spread 1), then cosine similarity. If many numbers move together along one or a few <b>directions</b>, those directions dominate the cosine and drown the rest.</p>
+      <p><b>Whitened</b> (added after seeing the MLP result, marked <i>post hoc</i>): rotate the vectors onto their 256 main directions (PCA) and give each direction the same spread. No single direction can dominate any more. If a representation jumps a lot when whitened, its information was there but hidden behind a few loud directions.</p>
+    </div>
+    <div class="plate"><div class="fig" id="whFig" style="height:200px"></div></div>
+  </div>
+</section>
+
+<section id="glossary">
+  <h2>Glossary: every name and abbreviation on this page</h2>
+  <div class="two">
+    <div class="scroll"><table class="gl" id="glNames"></table></div>
+    <div class="scroll"><table class="gl" id="glTerms"></table></div>
+  </div>
+</section>
+
 <section id="hero">
   <h2>Whitening reorders the field: UltraBERT leads, the MLP recovers, the SAE's lead goes away</h2>
-  <p>Retrieval top-1: a window looks for the other window of its own answer among the ≈ 200 answers of its domain. Hollow dot: the pre-registered metric (cosine on per-dimension standardized features). Filled dot: the post-hoc check, after PCA whitening to 256 unit-variance components, so no few directions can dominate.</p>
+  <div class="guide2">
+    <div><b>How to read.</b> One row per representation (hover the name for what it is). The <b>hollow dot</b> is the raw top-1, the <b>filled dot</b> the whitened top-1, the line joins them. Further right = finds its own answer more often. The thin yellow line is chance. Use the buttons to switch pair type and window length.</div>
+    <div><b>What it shows.</b> In raw scoring the trained MLPs look poor and the SAEs look best. After whitening the MLPs jump up to about their input layer and the SAEs barely move, while the plain target layers rise past them. UltraBERT reading the full answer ends on top. So part of the raw ranking comes from <i>how</i> each representation spreads its numbers, not from <i>how much</i> it knows.</div>
+  </div>
   <div class="ctl">Pair <span class="seg" id="hPair"></span> Window <span class="seg" id="hK"></span></div>
   <div class="legend" id="famLegend"></div>
   <div class="plate"><div class="fig" id="hFig"></div></div>
@@ -110,83 +200,127 @@ code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
 </section>
 
 <section id="method">
-  <h2>Windows are cut at three places from each answer and matched against their own trace</h2>
+  <h2>Where the windows are cut</h2>
+  <div class="guide2">
+    <div><b>How to read.</b> The top bar is one answer, drawn to scale (a median math answer, 10,918 tokens): dark = thinking, lighter = the reply after <code>&lt;/think&gt;</code>. Each lane below is one window; the paler block in a pair is the partner window. Switch the window length to see how the windows grow.</div>
+    <div><b>What it shows.</b> End and think windows sit close together near the end, and their partners touch them, so they share local context. The two random windows are far apart in the reasoning: matching them needs answer-level information, not local continuity.</div>
+  </div>
   <div class="ctl">Window length <span class="seg" id="sK"></span></div>
   <div class="plate"><div class="fig" id="strip"></div></div>
-  <p class="note">To scale for a median math answer (10,918 tokens). The position of <code>&lt;/think&gt;</code> and of the random ends is an example; random ends are drawn per row with a seeded generator. A pair counts in retrieval only if both windows are full length and do not overlap.</p>
-  <div class="cards" style="margin-top:16px">
-    <div class="card"><h3><span class="sw" style="background:var(--T)"></span>Target states (T)</h3>Qwen3-8B decoder outputs at layers 2, 10, 18, 26, 34, 36, averaged over the window or taken at its last token. <b>T-aux</b> concatenates layers 2–34 (20,480 dims), the input type of today's generator.</div>
-    <div class="card"><h3><span class="sw" style="background:var(--U)"></span>UltraBERT (U)</h3>150M (768 dims) and 380M (1,024 dims), layers 12, 18, 24, mean over the window's tokens. <b>win</b>: the window's text alone. <b>ctx</b>: the whole prompt and answer (≤ 32,768 tokens), pooled over the window's span.</div>
-    <div class="card"><h3><span class="sw" style="background:var(--S)"></span>TopK SAE (S)</h3>Layer 18 or 34 to 8,192 (2×) or 16,384 (4×) codes, k = 64, AuxK. Trained on 25M tokens of the 1,593 other pilot answers; codes averaged over the window.</div>
-    <div class="card"><h3><span class="sw" style="background:var(--M)"></span>MLP up-projection (M, bonus)</h3>Dense GELU MLP 4,096 → 8,192 → 4,096, trained by reconstruction on the same tokens; the 8,192 hidden units averaged over the window. A simple alternative that cannot collapse the way SAE encoders can.</div>
-    <div class="card"><h3><span class="sw r"></span>Random-init controls</h3>Each SAE and MLP also untrained, same seed and shape. Drawn grey and hollow throughout.</div>
-    <div class="card"><h3>The tests</h3><ul><li>Retrieval top-1 within domain (chance 0.5–1.7 %)</li><li>η², domain accuracy, participation ratio, cosine</li><li>Same-row cosine across lengths; debiased CKA</li><li>Paired bootstrap contrasts (2,000 draws)</li></ul></div>
-  </div>
+  <p class="note">The position of <code>&lt;/think&gt;</code> and of the random ends is an example; random ends are drawn per answer with a fixed seed. A pair counts only if both windows are full length and do not overlap.</p>
 </section>
 
 <section id="data">
   <h2>Random-place pairs come almost only from math and code, whose answers are long</h2>
+  <div class="guide2">
+    <div><b>How to read.</b> Left: median answer length per domain. Right: for each pair type at 1,024 tokens, how many valid pairs each domain contributes (bar width = count, hover for the number).</div>
+    <div><b>What it shows.</b> Stem and chat answers are short (≈ 1,400–2,500 tokens), so two separate 1,024-token windows rarely fit. Random-pair results are therefore mostly about math and code; end and think pairs cover all four domains.</div>
+  </div>
   <div class="two">
     <div><h3>Median answer length (tokens)</h3><div class="rows" id="lenRows"></div>
-      <p class="note" style="margin-top:10px">800 probe rows, 200 per domain, sampled from the 2,400-row Nemotron thinking pilot after dropping 7 duplicated prompts. Generated with T 0.6, top-p 0.95, top-k 20, 32K cap. 789 answers end with <code>&lt;|im_end|&gt;</code>; 10 have no <code>&lt;/think&gt;</code>.</p></div>
-    <div><h3>Valid pairs at 1,024 tokens, by domain</h3><div id="pairRows"></div>
-      <p class="note" style="margin-top:10px">Short answers cut windows at the answer start (30 % of end and random windows at 2,048). Those cannot form valid random pairs.</p></div>
+      <p class="note" style="margin-top:10px">800 answers, 200 per domain, sampled from the 2,400-answer Nemotron thinking pilot after dropping 7 duplicated prompts. Generated with temperature 0.6, top-p 0.95, top-k 20, 32K-token cap. 789 answers end with <code>&lt;|im_end|&gt;</code>; 10 never close <code>&lt;/think&gt;</code>.</p></div>
+    <div><h3>Valid pairs at 1,024 tokens, by domain</h3><div id="pairRows"></div></div>
   </div>
 </section>
 
 <section id="retrieval">
-  <h2>Every averaged representation finds its own trace far above chance; longer windows find it better</h2>
-  <div class="ctl">Domain <span class="seg" id="rDom"></span></div>
+  <h2>Every averaged representation finds its own answer far above chance; longer windows find it better</h2>
+  <div class="guide2">
+    <div><b>How to read.</b> Rows: representations. Columns: pair type (end, think, random) × window length; under each length, <b>n</b> = number of pairs tested. Each cell is top-1 (0 to 1). <b>Colour: pale blue = high, dark navy = low</b> (scale below). Pick a domain to see top-1 within that domain only; cells with fewer than 40 pairs are faded. Hover a cell for its 95 % interval.</div>
+    <div><b>What it shows.</b> All mean-pooled rows sit at 0.4–0.97, against chance ≈ 0.01. "T-aux last" sits at 0.02–0.08 in every column. Within each group, values rise from 512 to 2,048: longer windows carry more of the answer's identity. Random pairs score lower than end and think pairs: touching windows are easier to match. Math is the hardest domain.</div>
+  </div>
+  <div class="ctl">Domain <span class="seg" id="rDom"></span><span id="rScale"></span></div>
   <div class="plate scroll"><table class="hm" id="rTab"></table></div>
-  <p class="note">Top-1 within domain. Hover a cell for the 95 % Wilson interval, MRR and chance. Per-domain values with few pairs (stem and chat at random places) are shown dim.</p>
 </section>
 
 <section id="length">
   <h2>End and thinking-end windows match their neighbour best; random places are the hard test</h2>
+  <div class="guide2">
+    <div><b>How to read.</b> Three panels, one per pair type. Horizontal: window length. Vertical: top-1. Each line is one representation (legend above); the yellow line is chance. Hover a dot for its value.</div>
+    <div><b>What it shows.</b> Every mean-pooled line rises with window length, most steeply for random pairs. The dashed line (last token) stays flat near zero whatever the length. The MLP L34 line is lowest among mean pools in raw scoring.</div>
+  </div>
   <div class="legend" id="lenLegend"></div>
   <div class="plate"><div class="fig" id="lenFig"></div></div>
   <div class="two" style="margin-top:18px">
-    <div><h3>Nested windows point the same way (same-row cosine, mean pools)</h3><div class="scroll"><table id="m6Tab"></table></div></div>
-    <div class="read"><p><b>Measured.</b> A 512-token window already points in nearly the same direction as the 1,024 window that contains it (0.86–0.95 after domain centering; other rows ≈ 0). End windows have the lowest values.</p><p><b>Reading.</b> Consistent with the reply after <code>&lt;/think&gt;</code> differing from the reasoning before it. Not tested directly.</p></div>
+    <div><h3>Does a short window point the same way as the longer one around it?</h3>
+      <p class="note">Each cell: cosine between the 512-token window and the 1,024-token window that contains it (or 1,024 vs 2,048), for the <i>same</i> answer, after removing the domain average. 1 = same direction. The same comparison between <i>different</i> answers gives ≈ 0.</p>
+      <div class="scroll"><table id="m6Tab"></table></div></div>
+    <div class="read"><p><b>Measured.</b> 0.86–0.95 everywhere: a 512-token window already points almost the same way as the longer window containing it; the longer window adds detail rather than changing direction. End windows have the lowest values.</p><p><b>Reading.</b> Consistent with the reply after <code>&lt;/think&gt;</code> differing from the reasoning before it, so extending an end window backwards mixes two kinds of text. Not tested directly.</p></div>
   </div>
 </section>
 
 <section id="layers">
-  <h2>The earliest target layer identifies traces best; UltraBERT needs its last layer</h2>
-  <div class="two">
-    <div><h3>Target layer, mean pool, random pairs at 1,024</h3><div class="rows" id="tLayers"></div></div>
-    <div><h3>UltraBERT layer, random pairs at 1,024</h3><div class="rows" id="uLayers"></div></div>
+  <h2>The earliest target layer identifies answers best; UltraBERT needs its last layer</h2>
+  <div class="guide2">
+    <div><b>How to read.</b> Bar length = top-1 for random pairs at 1,024 tokens, mean pooling. Left: one target layer at a time (L2 = after layer 2, near the input; L36 = the last layer) and the five aux layers together. Right: UltraBERT layers 12, 18 and 24 (its last) for each model size and input mode.</div>
+    <div><b>What it shows.</b> Layer 2 scores highest among target layers (0.66), above the deeper ones (0.57–0.65). In UltraBERT, layers 12 and 18 are clearly weaker than layer 24.</div>
   </div>
-  <p class="note" style="margin-top:12px">Layer 2 beating deeper layers suggests trace identity is largely lexical (the trace's own vocabulary). That is an interpretation; an n-gram baseline would test it.</p>
+  <div class="two">
+    <div><h3>Target layer</h3><div class="rows" id="tLayers"></div></div>
+    <div><h3>UltraBERT layer</h3><div class="rows" id="uLayers"></div></div>
+  </div>
+  <p class="note" style="margin-top:12px"><b>Reading:</b> early layers are close to the input tokens, so layer 2 winning suggests trace identity is largely lexical (the answer's own words and numbers). An interpretation; an n-gram overlap baseline would test it.</p>
 </section>
 
 <section id="domains">
   <h2>Domains are easy to tell apart, yet explain little of the variance</h2>
+  <div class="guide2">
+    <div><b>How to read.</b> One row per representation, all windows of the chosen length.
+      <ul class="tight">
+        <li><b>η² end / think / random</b> (eta squared): the share of all differences between windows that is explained by which domain the window comes from. 0.20 = 20 %; the other 80 % are differences between answers of the same domain. Hover for its confidence interval.</li>
+        <li><b>Domain acc.</b>: guess each random-place window's domain by the nearest domain average (5-fold cross-validation). Share guessed right; 0.25 would be chance.</li>
+        <li><b>PR within</b> (participation ratio): roughly how many independent directions the variation inside a domain spreads over. Bar on a log scale. Small (4–8) = a few directions dominate; large (100–300) = spread out.</li>
+        <li><b>cos same / diff</b>: average cosine between windows of <i>different</i> answers from the same domain / from different domains.</li>
+      </ul></div>
+    <div><b>What it shows.</b> Domain accuracy is 0.90–0.97 for most rows: a window's domain is obvious. Yet η² is only 0.08–0.28: most of the variation is answer-specific, which is why retrieval within a domain works. "T-aux last" at end and think has very high cosines even across domains (0.55+): every such window ends on the same token (<code>&lt;|im_end|&gt;</code> or <code>&lt;/think&gt;</code>), so they all look alike. The trained MLPs have PR 4–8, the sign of a few dominant directions.</div>
+  </div>
   <div class="ctl">Window <span class="seg" id="dK"></span></div>
   <div class="plate scroll"><table id="dTab"></table></div>
-  <p class="note">η²: share of variance between domains (basic bootstrap CI in the tooltip). Accuracy: 5-fold nearest centroid, random place. PR: participation ratio within domain, how many directions carry the variance (log bar). Cosine: mean between windows of different rows, same or different domain.</p>
 </section>
 
 <section id="cka">
-  <h2>UltraBERT and the target share structure; the trained MLP stands apart</h2>
-  <div class="ctl">Place <span class="seg" id="cPlace"></span></div>
+  <h2>UltraBERT and the target arrange windows alike; the trained MLP stands apart</h2>
+  <div class="guide2">
+    <div><b>How to read.</b> Each cell compares two representations (row vs column): do they arrange the 800 windows the same way, i.e. are the same windows close and the same far apart? That is <b>CKA</b> (centered kernel alignment): 1 = the same arrangement up to rotation and scale, 0 = unrelated. <b>Pale = similar, dark navy = different</b> (scale from 0.3 to 1). The matrix is symmetric; the diagonal is 1.</div>
+    <div><b>What it shows.</b> The target and UltraBERT, two unrelated models, agree strongly (0.86–0.88). 150M and 380M are nearly the same (0.94–0.98). An untrained SAE keeps the arrangement of its input layer (0.95–0.97); the trained SAE moves away from it and towards UltraBERT. The trained MLP is far from everything (0.41–0.55), matching its raw-geometry collapse.</div>
+  </div>
+  <div class="ctl">Place <span class="seg" id="cPlace"></span><span id="cScale"></span></div>
   <div class="plate scroll"><div class="fig" id="ckaFig" style="min-width:560px"></div></div>
-  <p class="note">Debiased linear CKA at 1,024 tokens; hover for the 80 % subsample range (100 draws). 1 = same structure up to rotation and scale.</p>
 </section>
 
 <section id="contrasts">
-  <h2>Paired contrasts: which differences survive the bootstrap</h2>
-  <p>Difference in retrieval top-1 (points), A minus B, on the same rows. Coloured: the 95 % paired-bootstrap interval excludes 0. Dim: it does not. These use the raw metric; no contrasts were run on whitened features.</p>
+  <h2>Paired contrasts: which differences are bigger than noise</h2>
+  <div class="guide2">
+    <div><b>How to read.</b> Each row asks one question by comparing two representations, <b>A − B</b>, in <b>points</b> of top-1 (0.72 vs 0.63 = +9 points). Both are scored on the same pairs, and a bootstrap over answers (2,000 resamples) gives a 95 % interval. <b>Blue: A is better. Red: B is better.</b> Stronger colour = bigger gap. <b>Grey number, no fill: the interval includes 0</b>, so the difference may be noise. Raw scoring only; no contrasts were run after whitening.</div>
+    <div><b>What it shows.</b>
+      <ul class="tight">
+        <li>Training an SAE helps at random places but hurts the adjacent 512-token pairs.</li>
+        <li>4× features help a little at L18; at L34 the difference is mostly within noise.</li>
+        <li>In raw scoring the SAE beats its input layer by 7–15 points at random places; the MLP loses to its input layer.</li>
+        <li>UltraBERT-150M gains from seeing the full answer; 380M is not better than 150M.</li>
+        <li>Averaging the window beats taking its last token by 51–91 points.</li>
+      </ul></div>
+  </div>
+  <div class="ctl"><span id="xScale"></span></div>
   <div class="plate scroll"><table class="hm" id="xTab"></table></div>
 </section>
 
 <section id="upproj">
-  <h2>The up-projections rebuild the state; how they spread it decides the raw metrics</h2>
+  <h2>The up-projections rebuild the hidden state; how they spread it decides the raw scores</h2>
+  <div class="guide2">
+    <div><b>How to read.</b> Left, the quality check run before the up-projections were used:
+      <ul class="tight">
+        <li><b>FVU</b> (fraction of variance unexplained): how much of the hidden state the up-projection fails to rebuild on held-out answers. 0 = perfect, 1 = no better than predicting the average. Bar with the 0.35 limit marked in yellow.</li>
+        <li><b>CE recovered</b>: put the rebuilt state back into Qwen3-8B at that layer and measure next-token loss (cross-entropy, CE). 1 = as good as the real state, 0 = as bad as replacing the state with its average.</li>
+        <li><b>Gate</b>: pass if FVU &lt; 0.35 and CE recovered ≥ 0.5, fixed in advance.</li>
+      </ul>
+      Right: share of all variation of the window vectors that lies along the single strongest direction (coloured) and the 10 strongest (grey extension).</div>
+    <div><b>What it shows.</b> Both MLPs rebuild the state almost perfectly (FVU 0.01–0.02, 99.9 % of the loss recovered); the SAEs keep 94–96 % of the loss with FVU 0.24–0.38, and the L18 SAEs miss the FVU limit narrowly. The trained MLPs put 51 % and 60 % of their variation in one direction (others: 3–17 %). That one loud direction is why their raw scores look collapsed and why whitening rescues them.</div>
+  </div>
   <div class="two wide">
-    <div><h3>Quality gate (held out: 100 rows, 840K tokens; CE on 20 rows)</h3><div class="scroll"><table id="gTab"></table></div>
-      <p class="note">Gate set before training: FVU &lt; 0.35 and CE recovered ≥ 0.5. The layer-18 SAEs miss the FVU bar by 0.003–0.026 and are labelled, not dropped. MLP lr 10⁻³ against the SAE's 2·10⁻⁴ (smoke run at 2·10⁻⁴ stalled at FVU 0.95).</p></div>
-    <div><h3>Variance in the top component of window means</h3><div class="rows" id="vRows"></div>
-      <p class="note" style="margin-top:10px">Before whitening. The trained MLPs put about half or more of all variance in one direction, which is why their raw cosine metrics look collapsed (PR 4–8).</p></div>
+    <div><h3>Quality gate (held out: 100 answers, 840K tokens; CE on 20 answers)</h3><div class="scroll"><table id="gTab"></table></div>
+      <p class="note">The L18 SAEs are kept and labelled "fail", as planned. The MLP was trained with learning rate 10⁻³ against the SAE's 2·10⁻⁴ (at 2·10⁻⁴ it stalled at FVU 0.95 in a smoke run).</p></div>
+    <div><h3>Variance in the strongest direction</h3><div class="rows" id="vRows"></div></div>
   </div>
 </section>
 
@@ -200,11 +334,11 @@ code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
     <div class="read">
       <h3>Reading (interpretation, not tested further)</h3>
       <ul class="tight">
-        <li>Windows carry trace-specific information in every averaging representation. Whether the drafter needs that information at that point is not tested here.</li>
-        <li>Generator inputs that read one last-token state see almost none of it.</li>
-        <li>The SAE's raw gains over the target look like a geometry effect (it spreads variance evenly, much as whitening does). They are not shown to be extra information.</li>
-        <li>The MLP keeps the information but stores it unevenly; fixed-geometry metrics penalise that, a trained readout might not.</li>
-        <li>UltraBERT-150M on the full answer is the strongest reader of trace identity after whitening, at a fraction of the target's width.</li>
+        <li>Windows carry answer-specific information in every averaging representation. Whether the drafter <i>needs</i> that information at that point is not tested here.</li>
+        <li>A generator input that reads one last-token state sees almost none of it.</li>
+        <li>The SAE's raw gains over the target look like a geometry effect: the SAE spreads variation evenly, much as whitening does. They are not shown to be extra information.</li>
+        <li>The MLP keeps the information but stores it unevenly; fixed-geometry scores penalise that, a trained readout might not.</li>
+        <li>UltraBERT-150M on the full answer is the strongest reader of answer identity after whitening, with 768 numbers against the target's 20,480.</li>
       </ul>
     </div>
   </div>
@@ -214,19 +348,19 @@ code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
   <h2>Limits and open questions</h2>
   <div class="two">
     <ul class="tight">
-      <li>One dataset (Nemotron pilot), 800 rows, one generation per prompt. Random pairs are 90 % math and code.</li>
-      <li>Cosine-geometry metrics, not a trained readout. Whitening moves retrieval by up to 24 points and changes the ranking; it was fit (unsupervised) on the same windows.</li>
-      <li>One seed per SAE and MLP. L18 SAEs miss the FVU bar. MLP learning rate differs from the SAE's.</li>
+      <li>One dataset (Nemotron pilot), 800 answers, one generation per prompt. Random pairs are 90 % math and code.</li>
+      <li>Cosine-geometry scores, not a trained readout. Whitening moves retrieval by up to 24 points and changes the ranking; it was fit (without labels) on the same windows.</li>
+      <li>One training seed per SAE and MLP. The L18 SAEs miss the FVU limit. The MLP's learning rate differs from the SAE's.</li>
       <li>Adjacent pairs touch, so local continuity helps them; random pairs are the cleaner test.</li>
     </ul>
     <ul class="tight">
-      <li>Is the row-specific information also row-specific need for the drafter (gradient side, at window cut points)?</li>
-      <li>Is trace identity mostly lexical? An n-gram overlap baseline would tell.</li>
+      <li>Is the answer-specific information also answer-specific <i>need</i> for the drafter (gradient side, at window cut points)?</li>
+      <li>Is answer identity mostly lexical? An n-gram overlap baseline would tell.</li>
       <li>Does a trained readout order the representations as whitened retrieval does?</li>
-      <li>Why do trained SAEs gain at random places but lose on adjacent windows in the raw geometry?</li>
+      <li>Why do trained SAEs gain at random places but lose on adjacent windows in raw scoring?</li>
     </ul>
   </div>
-  <p class="note" style="margin-top:14px">Code <code>scripts/dflash_port/winprobe/</code> (20 unit tests) · working record <code>dflash_port/winprobe/</code> (PLAN with dated amendments, TODO, PROGRESS) · numbers <code>output/dflash-lora/winprobe/results/</code> · this page is built from them by <code>build_page.py</code>.</p>
+  <p class="note" style="margin-top:14px">Code <code>scripts/dflash_port/winprobe/</code> (20 unit tests) · working record <code>dflash_port/winprobe/</code> (PLAN with dated amendments, TODO, PROGRESS) · numbers <code>output/dflash-lora/winprobe/results/</code> · page data built by <code>build_page.py</code>.</p>
 </section>
 </main>
 <div id="tip" role="tooltip"></div>
@@ -276,6 +410,63 @@ const seq = (v, lo = 0, hi = 1) => SEQ[Math.max(0, Math.min(SEQ.length - 1, Math
 const inkOn = c => SEQ.indexOf(c) >= 8 ? '#0b0b0d' : '#f4f1ea';
 function draw(id, fn) { const el = $(id); const go = () => fn(el, el.clientWidth); const ro = new ResizeObserver(go); ro.observe(el); return go; }
 
+const DESC = {
+  'T-aux-mean':'Target model (Qwen3-8B) hidden states of layers 2, 10, 18, 26, 34 glued together (20,480 numbers per token), averaged over every token of the window. The drafter\'s input layers, averaged.',
+  'T-aux-last':'Same five target layers, but only the window\'s last token, no averaging. Like today\'s generator, which reads one last-token state.',
+  'T-L18-mean':'Target layer 18 alone (middle of 36 layers, 4,096 numbers), averaged over the window. The input of the L18 SAE and MLP.',
+  'T-L34-mean':'Target layer 34 alone (near the top, 4,096 numbers), averaged over the window. The input of the L34 SAE and MLP.',
+  'U150-win-L24':'UltraBERT-150M (a separate text encoder) reads only the window\'s text; its last layer (24), averaged over the window. 768 numbers.',
+  'U150-ctx-L24':'UltraBERT-150M reads the whole prompt + answer; only the tokens inside the window are averaged, so the vector can use context from outside the window. 768 numbers.',
+  'U380-win-L24':'UltraBERT-380M (bigger) reads only the window\'s text; last layer, averaged. 1,024 numbers.',
+  'U380-ctx-L24':'UltraBERT-380M reads the whole prompt + answer; tokens inside the window averaged. 1,024 numbers.',
+  'S18-2x-mean':'Sparse autoencoder (SAE) on target layer 18: 8,192 features (2 × 4,096), only 64 active per token; features averaged over the window.',
+  'S18-4x-mean':'SAE on target layer 18 with 16,384 features (4 × 4,096), 64 active per token; averaged over the window.',
+  'S34-2x-mean':'SAE on target layer 34 with 8,192 features (2×), 64 active per token; averaged over the window.',
+  'S34-4x-mean':'SAE on target layer 34 with 16,384 features (4×), 64 active per token; averaged over the window.',
+  'M18-2x-mean':'Dense MLP on target layer 18: 8,192 hidden units (2×), trained to rebuild the layer; hidden units averaged over the window.',
+  'M34-2x-mean':'Dense MLP on target layer 34: 8,192 hidden units (2×), trained to rebuild the layer; averaged over the window.'};
+for (const r of Object.keys(SHORT)) if (r.includes('-rand')) DESC[r] = 'Control: ' + (DESC[r.replace('-rand', '')] || '').replace(/trained to rebuild the layer; /, '') .replace(/\.$/, '') + ', but with random untrained weights. Shows what a random up-projection alone gives.';
+const nameCell = rep => `<td data-tip="${esc(SHORT[rep] + ': ' + DESC[rep])}"><span class="sw ${isRnd(rep) ? 'r' : ''}" style="${isRnd(rep) ? '' : 'background:' + col(rep)}"></span>${esc(SHORT[rep])}</td>`;
+const scaleHTML = (stops, lo, hi, what) => `<span class="scale">${esc(lo)} <i style="background:linear-gradient(90deg,${stops.join(',')})"></i> ${esc(hi)} · ${esc(what)}</span>`;
+
+// pipeline
+const PIPE = [
+  ['T', 'Target states', 'T', ['<b>Input</b>: prompt + full answer tokens', '<b>Qwen3-8B</b> (the target, 36 layers) runs once over the answer', '<b>Per token</b>: hidden state after layers 2, 10, 18, 26, 34, 36 (4,096 numbers each)', '<b>Window vector</b>: average over the window (or last token). T-aux = 20,480 numbers, one layer = 4,096']],
+  ['U', 'UltraBERT', 'U', ['<b>Input</b>: the window\'s text only (<i>window</i>) or the whole prompt + answer text (<i>full</i>)', '<b>UltraBERT-150M or -380M</b> (separate encoder, 24 layers, reads up to 32K tokens)', '<b>Per token</b>: vector of layer 24 (also 12, 18): 768 (150M) or 1,024 (380M) numbers', '<b>Window vector</b>: average over the tokens inside the window']],
+  ['S', 'TopK SAE', 'S', ['<b>Input</b>: target hidden state of layer 18 or 34, per token', '<b>SAE encoder</b>, trained to rebuild that state; keeps the 64 largest of 8,192 (2×) or 16,384 (4×) features', '<b>Per token</b>: a sparse feature vector (64 non-zero)', '<b>Window vector</b>: average over the window, 8,192 or 16,384 numbers']],
+  ['M', 'MLP (bonus)', 'M', ['<b>Input</b>: target hidden state of layer 18 or 34, per token', '<b>MLP</b> 4,096 → 8,192 → 4,096, trained to rebuild that state', '<b>Per token</b>: its 8,192 hidden units (dense, GELU)', '<b>Window vector</b>: average over the window, 8,192 numbers']]];
+$('pipe').innerHTML = PIPE.map(([f, n, c, st]) => `<div class="prow"><div class="who"><span class="sw" style="background:var(--${c})"></span>${n}</div>${st.map(x => `<div class="st">${x}</div>`).join('')}</div>`).join('')
+  + '<div class="pend">Then for every representation: the two windows of each pair become two vectors → standardise → cosine against all candidates of the same domain → top-1 (Step 4). SAE and MLP were trained on 25M tokens from 1,593 <i>other</i> answers, never on the 800 scored here. Each also has an untrained copy ("init") as a control.</div>';
+
+// 36 layers
+const AUX = [2, 10, 18, 26, 34];
+$('layers36').innerHTML = '<div class="lgrid">' + Array.from({length: 36}, (_, i) => { const L = i + 1; return `<div class="ly ${AUX.includes(L) ? 'aux' : L === 36 ? 'top' : ''}" data-tip="${esc(`Layer ${L}` + (AUX.includes(L) ? ': aux layer, read by the drafter and by T-aux' : L === 36 ? ': last layer, read here as T-L36 (not a drafter input)' : ''))}"></div>`; }).join('')
+  + `</div><div class="lyn">${Array.from({length: 36}, (_, i) => `<span>${[1, 2, 10, 18, 26, 34, 36].includes(i + 1) ? i + 1 : ''}</span>`).join('')}</div>`
+  + `<div class="lykey"><span><span class="sw" style="background:var(--T)"></span>aux layers 2, 10, 18, 26, 34 (drafter inputs; T-aux = all five)</span><span><span class="sw" style="background:#6b8fc0"></span>layer 36, the last</span><span>L18, L34 = inputs of the SAE and MLP</span></div>`;
+
+// retrieval example (illustrative values)
+const EX = [['#417', .62, true], ['#88', .41], ['#203', .39], ['#9', .35], ['… 196 more', .0]];
+$('exList').innerHTML = EX.map(([id, v, hit]) => `<div class="exr"><span>${esc(id)}</span>${v ? `<div class="bar"><i style="width:${v * 140}%;background:${hit ? 'var(--S)' : '#3a3a44'}"></i></div><span style="font:13px var(--fm)">${v.toFixed(2)}</span>` : '<span></span><span></span>'}<span style="color:${hit ? 'var(--S)' : 'var(--dim)'}">${hit ? 'same answer: hit' : v ? 'other answer' : ''}</span></div>`).join('')
+  + '<div class="note">Each row: window 2 of one candidate answer, bar = cosine similarity to the query.</div>';
+
+// whitening sketch
+draw('whFig', (el, W) => {
+  const H = 200, h = W / 2; let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
+  const g = () => { let s = 0; for (let i = 0; i < 6; i++) s += rnd(); return s - 3; };
+  const P = Array.from({length: 90}, () => [g(), g()]);
+  const pts = (ox, sx, sy, rot, c) => P.map(([a, b]) => { const x = a * sx, y = b * sy, ca = Math.cos(rot), sa = Math.sin(rot); return `<circle cx="${ox + h / 2 + (x * ca - y * sa)}" cy="${H / 2 + 8 + (x * sa + y * ca)}" r="2.6" fill="${c}" opacity=".85"/>`; }).join('');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-label="Whitening sketch"><text x="${h / 2}" y="16" text-anchor="middle" class="lab">raw: one loud direction</text><text x="${h + h / 2}" y="16" text-anchor="middle" class="lab">whitened: all directions equal</text>`
+    + pts(0, h / 7, 7, -.45, 'var(--M)') + pts(h, 28, 28, 0, 'var(--M)') + `<line x1="${h}" x2="${h}" y1="24" y2="${H - 6}" stroke="var(--line)"/></svg>`;
+});
+
+// glossary
+const GN = [['Representations (row names)'], ...Object.keys(SHORT).filter(r => !r.includes('-rand')).map(r => [SHORT[r], DESC[r]]), ['… init', 'Any SAE or MLP name + "init": the same network with random, untrained weights. A control: what a random up-projection gives without training.']];
+const GT = [['Model and layer'], ['Target', 'Qwen3-8B, the model whose answers the drafter speeds up.'], ['L2 … L36', 'Output of that layer of the target (36 layers in total). L18 = middle, L34 = near the top, L36 = last.'], ['aux layers', 'Layers 2, 10, 18, 26, 34: the target layers the drafter reads.'], ['hidden state', 'The 4,096 numbers the target holds for a token after a layer.'], ['UltraBERT', 'An external bidirectional text encoder (dmis-lab), 150M or 380M parameters, 24 layers, 32K context.'], ['SAE / TopK', 'Sparse autoencoder: maps the 4,096 numbers to many more features, keeps only the top 64 (TopK, k = 64) per token, and is trained to rebuild the input from them.'], ['MLP', 'Plain two-layer network (multi-layer perceptron), dense: every unit active.'], ['2× / 4×', 'Feature count relative to the 4,096 input numbers: 8,192 or 16,384.'], ['up-projection', 'Mapping the hidden state to more dimensions (SAE or MLP).'],
+  ['Windows and pairs'], ['k', 'Window length in tokens: 512, 1,024 or 2,048.'], ['end / think / random', 'Where the window is cut: the very end of the answer, the end of the thinking (<\/think>), or a random place. Each has a partner window (end-prev, think-prev, the second random window).'], ['mean / last', 'Average all tokens of the window, or keep only its last token.'], ['n', 'Number of pairs (or windows) behind a number.'],
+  ['Scores'], ['top-1', 'Share of windows whose closest candidate (by cosine) is their own answer. 1 = always.'], ['chance', '1 / number of candidates, ≈ 0.5–1.7 %.'], ['points', 'Difference of top-1 × 100: 0.72 vs 0.63 is 9 points.'], ['MRR', 'Mean reciprocal rank: 1 if the own answer is ranked first, 0.5 if second, and so on, averaged.'], ['raw / whitened', 'Scored on standardised numbers, or after rotating to the 256 main directions with equal spread (post hoc).'], ['η² (eta squared)', 'Share of the variation between windows explained by domain.'], ['PR', 'Participation ratio: about how many directions the variation spreads over.'], ['CKA', 'Centered kernel alignment: 1 if two representations arrange the windows the same way.'], ['FVU', 'Fraction of variance unexplained: how much of the hidden state an up-projection fails to rebuild.'], ['CE / CE recovered', 'Cross-entropy, the target\'s next-token loss; recovered = how much of it survives when the rebuilt state replaces the real one.'], ['CI / bootstrap', '95 % confidence interval; bootstrap = resampling the answers many times to see how much a number moves.'], ['post hoc', 'Added after seeing results, not in the original plan.']];
+const glRows = rows => '<tbody>' + rows.map(r => r.length === 1 ? `<tr class="grp"><td colspan="2">${esc(r[0])}</td></tr>` : `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('') + '</tbody>';
+$('glNames').innerHTML = glRows(GN); $('glTerms').innerHTML = glRows(GT);
+
 fetch('data.json').then(r => r.json()).then(D => { $('load').remove(); render(D); })
   .catch(e => { $('load').textContent = 'Could not load data.json: ' + e; });
 
@@ -311,7 +502,7 @@ function render(D) {
     s += `<text x="${L}" y="12" style="fill:var(--dim)">top-1 · hollow raw · filled whitened · n ${rows[0] ? rows[0].n : ''} pairs</text>`;
     rows.forEach((r, i) => {
       const y = T + i * rh + rh / 2, c = col(r.rep), rnd = isRnd(r.rep);
-      const tipTxt = `${LONG(r.rep)}\n${PLACE[hp]} pairs, ${fmtK(hk)} tokens, n ${r.n}\nraw ${f3(r.top1_raw)} → whitened ${f3(r.top1_white)}\nwhitened 95 % CI ${f3(r.lo_white)}–${f3(r.hi_white)}\nvariance in top component ${pct(r.var_top1)}`;
+      const tipTxt = `${SHORT[r.rep]}: ${DESC[r.rep]}\n\n${PLACE[hp]} pairs, ${fmtK(hk)} tokens, n ${r.n}\nraw ${f3(r.top1_raw)} → whitened ${f3(r.top1_white)}\nwhitened 95 % CI ${f3(r.lo_white)}–${f3(r.hi_white)}\nvariance in top component ${pct(r.var_top1)}`;
       s += `<g data-tip="${esc(tipTxt)}"><rect x="0" y="${y - rh / 2}" width="${W}" height="${rh}" fill="transparent"/>`
         + `<text class="lab" x="${L - 10}" y="${y + 5}" text-anchor="end" style="fill:${rnd ? 'var(--dim)' : 'var(--ink)'}">${esc(SHORT[r.rep])}</text>`
         + `<line x1="${x(r.top1_raw)}" x2="${x(r.top1_white)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="2" opacity=".7"/>`
@@ -368,7 +559,7 @@ function render(D) {
   function rgrid() {
     const head = `<tr><th rowspan="2">Representation</th>${PAIRS.map(([, n]) => `<th colspan="3" style="text-align:center">${n}</th>`).join('')}</tr>`
       + `<tr>${COLS.map(([p, , k]) => { const r = ret('T-aux-mean', p, k); return `<th style="text-align:center">${fmtK(k)}<br><span style="font-weight:400">n ${rd === 'all' ? r.n : r['n_' + rd]}</span></th>`; }).join('')}</tr>`;
-    const body = MAIN.map(rep => `<tr><td><span class="sw ${isRnd(rep) ? 'r' : ''}" style="${isRnd(rep) ? '' : 'background:' + col(rep)}"></span>${esc(SHORT[rep])}</td>`
+    const body = MAIN.map(rep => `<tr>${nameCell(rep)}`
       + COLS.map(([p, n, k]) => {
         const r = ret(rep, p, k); if (!r) return '<td class="c">–</td>';
         const v = rd === 'all' ? r.top1 : r['top1_' + rd], nn = rd === 'all' ? r.n : r['n_' + rd];
@@ -378,6 +569,7 @@ function render(D) {
     $('rTab').innerHTML = `<thead>${head}</thead><tbody>${body}</tbody>`;
   }
   rgrid();
+  $('rScale').innerHTML = scaleHTML(SEQ, '0', '1', 'top-1 (pale = finds its own answer more often)');
   seg('rDom', [['all','all'], ...doms.map(d => [d, d])], 'all', v => { rd = v; rgrid(); });
 
   // ---------- place × length small multiples
@@ -422,7 +614,7 @@ function render(D) {
       + MAIN.map(rep => {
         const [e, t, r] = ['end','think','rand1'].map(p => met(rep, p, dk));
         const et = m => `<td class="n" data-tip="${esc(`η² ${f3(m.eta2)}, basic bootstrap 95 % ${f3(m.eta2_lo)}–${f3(m.eta2_hi)}`)}">${f2(m.eta2)}</td>`;
-        return `<tr><td><span class="sw ${isRnd(rep) ? 'r' : ''}" style="${isRnd(rep) ? '' : 'background:' + col(rep)}"></span>${esc(SHORT[rep])}</td>${et(e)}${et(t)}${et(r)}<td class="n">${f2(r.nc_acc)}</td>`
+        return `<tr>${nameCell(rep)}${et(e)}${et(t)}${et(r)}<td class="n">${f2(r.nc_acc)}</td>`
           + `<td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><i style="width:${Math.max(2, lg(r.pr_within) * 100)}%;background:${col(rep)}"></i></div><span class="n" style="font:13px var(--fm);width:2.6em">${Math.round(r.pr_within)}</span></div></td>`
           + `<td class="n">${f2(e.cos_same_domain)} / ${f2(e.cos_diff_domain)}</td><td class="n">${f2(r.cos_same_domain)} / ${f2(r.cos_diff_domain)}</td></tr>`;
       }).join('') + '</tbody>';
@@ -448,20 +640,22 @@ function render(D) {
     });
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="CKA matrix">${s}</svg>`;
   });
+  $('cScale').innerHTML = scaleHTML(SEQ, '0.3', '1', 'CKA (pale = arranges windows more alike)');
   seg('cPlace', [['rand1','random'],['end','end'],['think','think']], 'rand1', v => { cp = v; cka(); });
 
   // ---------- paired contrasts
   const GROUPS = [
-    ['Training vs random init', [['S18-2x-mean','S18-2x-rand-mean'],['S18-4x-mean','S18-4x-rand-mean'],['S34-2x-mean','S34-2x-rand-mean'],['S34-4x-mean','S34-4x-rand-mean'],['M18-2x-mean','M18-2x-rand-mean'],['M34-2x-mean','M34-2x-rand-mean']]],
-    ['SAE width', [['S18-4x-mean','S18-2x-mean'],['S34-4x-mean','S34-2x-mean']]],
-    ['Up-projection vs its input layer', [['S18-4x-mean','T-L18-mean'],['S34-4x-mean','T-L34-mean'],['M18-2x-mean','T-L18-mean'],['M34-2x-mean','T-L34-mean']]],
-    ['UltraBERT input and size', [['U150-ctx-L24','U150-win-L24'],['U380-ctx-L24','U380-win-L24'],['U380-win-L24','U150-win-L24'],['U380-ctx-L24','U150-ctx-L24']]],
-    ['Against the generator\'s input type (T-aux mean)', [['U150-ctx-L24','T-aux-mean'],['U150-win-L24','T-aux-mean'],['S34-4x-mean','T-aux-mean'],['M34-2x-mean','T-aux-mean']]],
-    ['Pooling', [['T-aux-mean','T-aux-last']]]];
+    ['Does training matter? Trained up-projection − the same network untrained', [['S18-2x-mean','S18-2x-rand-mean'],['S18-4x-mean','S18-4x-rand-mean'],['S34-2x-mean','S34-2x-rand-mean'],['S34-4x-mean','S34-4x-rand-mean'],['M18-2x-mean','M18-2x-rand-mean'],['M34-2x-mean','M34-2x-rand-mean']]],
+    ['Do more SAE features help? 4× − 2×', [['S18-4x-mean','S18-2x-mean'],['S34-4x-mean','S34-2x-mean']]],
+    ['Does up-projecting beat reading the layer directly? Up-projection − the target layer it reads', [['S18-4x-mean','T-L18-mean'],['S34-4x-mean','T-L34-mean'],['M18-2x-mean','T-L18-mean'],['M34-2x-mean','T-L34-mean']]],
+    ['Does UltraBERT gain from the full answer, or from size? full − window text; 380M − 150M', [['U150-ctx-L24','U150-win-L24'],['U380-ctx-L24','U380-win-L24'],['U380-win-L24','U150-win-L24'],['U380-ctx-L24','U150-ctx-L24']]],
+    ['Does an alternative beat the drafter\'s own layers, averaged? X − T-aux mean', [['U150-ctx-L24','T-aux-mean'],['U150-win-L24','T-aux-mean'],['S34-4x-mean','T-aux-mean'],['M34-2x-mean','T-aux-mean']]],
+    ['Averaging the window vs its last token: T-aux mean − T-aux last', [['T-aux-mean','T-aux-last']]]];
   const CX = new Map(D.cmp.map(r => [`${r.a}|${r.b}|${r.pair}|${r.k}`, r]));
   const div = v => { const t = Math.min(1, Math.abs(v) / .2); const base = v >= 0 ? [51, 140, 237] : [235, 98, 99]; const m = [30, 30, 36]; return `rgb(${base.map((b, i) => Math.round(m[i] + (b - m[i]) * (.25 + .75 * t))).join(',')})`; };
+  $('xScale').innerHTML = scaleHTML(['rgb(235,98,99)','rgb(80,40,44)','#1e1e24','rgb(30,60,100)','rgb(51,140,237)'], 'B better', 'A better', 'grey number = within noise');
   $('xTab').innerHTML = `<thead><tr><th rowspan="2">A − B</th>${PAIRS.map(([, n]) => `<th colspan="3" style="text-align:center">${n}</th>`).join('')}</tr><tr>${COLS.map(([, , k]) => `<th style="text-align:center">${fmtK(k)}</th>`).join('')}</tr></thead><tbody>`
-    + GROUPS.map(([g, list]) => `<tr class="grp"><td colspan="10">${esc(g)}</td></tr>` + list.map(([A, B]) => `<tr><td>${esc(SHORT[A])} − ${esc(SHORT[B])}</td>` + COLS.map(([p, n, k]) => {
+    + GROUPS.map(([g, list]) => `<tr class="grp"><td colspan="10" style="white-space:normal;color:var(--soft);font-style:normal;font-weight:600">${esc(g)}</td></tr>` + list.map(([A, B]) => `<tr><td data-tip="${esc('A = ' + SHORT[A] + ': ' + DESC[A] + '\n\nB = ' + SHORT[B] + ': ' + DESC[B])}">${esc(SHORT[A])} − ${esc(SHORT[B])}</td>` + COLS.map(([p, n, k]) => {
       const r = CX.get(`${A}|${B}|${p}|${k}`); if (!r) return '<td class="c">–</td>';
       const sig = r.lo > 0 || r.hi < 0, d = Math.round(r.diff * 100);
       return `<td class="c" style="${sig ? `background:${div(r.diff)};color:#fff` : 'color:var(--dim)'}" data-tip="${esc(`${SHORT[A]} ${f3(r.top1_a)} − ${SHORT[B]} ${f3(r.top1_b)}\n${n}, ${fmtK(k)}, n ${r.n}\ndiff ${(r.diff * 100).toFixed(1)} points, 95 % ${(r.lo * 100).toFixed(1)} to ${(r.hi * 100).toFixed(1)}\n${sig ? 'interval excludes 0' : 'interval includes 0'}`)}">${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)}</td>`;
@@ -476,7 +670,7 @@ function render(D) {
     return `<tr><td>${n}</td><td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1" data-tip="${esc(`${n}\nFVU ${f3(g.fvu)} · dead ${pct(g.dead)}\nCE ${g.ce} (clean ${g.clean}, mean ablation ${g.abl})`)}"><i style="width:${Math.min(1, g.fvu / 1.05) * 100}%;background:${c}"></i><em style="left:${.35 / 1.05 * 100}%"></em></div><span style="font:13px var(--fm);width:3.2em;text-align:right">${f3(g.fvu)}</span></div></td><td class="n">${f3(g.rec)}</td><td>${g.pass ? '<span class="tag ok">pass</span>' : '<span class="tag bad">fail</span>'}</td></tr>`;
   }).join('') + '</tbody>';
   const vr = MAIN.map(r => D.wh.find(w => w.rep === r)).filter(Boolean);
-  $('vRows').innerHTML = vr.map(w => `<span style="${isRnd(w.rep) ? 'color:var(--dim)' : ''}">${esc(SHORT[w.rep])}</span><div class="bar" data-tip="${esc(`${LONG(w.rep)}\ntop 1: ${pct(w.var_top1)} · top 10: ${pct(w.var_top10)}`)}"><i style="width:${w.var_top10 * 100}%;background:#25252c"></i><i style="width:${w.var_top1 * 100}%;background:${col(w.rep)}"></i></div><span class="v">${Math.round(w.var_top1 * 100)} %</span>`).join('');
+  $('vRows').innerHTML = vr.map(w => `<span data-tip="${esc(SHORT[w.rep] + ': ' + DESC[w.rep])}" style="${isRnd(w.rep) ? 'color:var(--dim)' : ''}">${esc(SHORT[w.rep])}</span><div class="bar" data-tip="${esc(`${LONG(w.rep)}\ntop 1: ${pct(w.var_top1)} · top 10: ${pct(w.var_top10)}`)}"><i style="width:${w.var_top10 * 100}%;background:#25252c"></i><i style="width:${w.var_top1 * 100}%;background:${col(w.rep)}"></i></div><span class="v">${Math.round(w.var_top1 * 100)} %</span>`).join('');
 
   // ---------- measured list (numbers from data)
   const T1 = (r, p, k) => f2(ret(r, p, k).top1);
