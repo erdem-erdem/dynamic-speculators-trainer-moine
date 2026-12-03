@@ -15,3 +15,7 @@
   tok/s per GPU (~28K tok/s in total). KV cache is ~98 % full, with ~38 requests running per GPU and the rest waiting.
   Some preemptions occur (recompute; harmless for sampling correctness). Expected total ~0.8B generated tokens,
   so roughly 8–12 h.
+- 15:48 UTC: **validation 600, test 600 and OOD v4 1,010 all have answers** (29 min after start). Interim table:
+  [`interim_stats_eval_2026-12-03.md`](interim_stats_eval_2026-12-03.md). Held-out Nemotron: thinking is ~89 % of
+  generated tokens, the mean answer is ~8.5K tokens (code ~14.8K, math ~12.9K, stem ~3.4K, chat ~2.3K), and 2.3 % / 1.3 %
+  hit the 32K cap (test / validation). OOD v4: mean ~4.3K. aime25 hits the cap on 23 % of rows; livecodebench is long (p50 11.6K).
