@@ -9,7 +9,9 @@
 > states, UltraBERT-150M/380M, a TopK SAE and (bonus) an MLP up-projection: `dflash_port/winprobe/` (PLAN, TODO,
 > PROGRESS); report `reporting/dflash/WINPROBE.md`. The phases below wait.
 >
-> **Full list of open design questions and shared requirements (2026-12-03):** [DESIGN_SPACE.md](DESIGN_SPACE.md). Ideas beyond the user's are parked in `reporting/dflash/FUTURE_DIRECTIONS.md` §4.
+> **Full list of open design questions and shared requirements (2026-12-03):** [DESIGN_SPACE.md](DESIGN_SPACE.md).
+> **Thinking-mode training data (THINKDATA, 2026-12-03):** release `t0001-nemotron-100k`, 100K train + 600 val + 600 test + OOD v4. Working record: [`../thinkdata/`](../thinkdata/PLAN.md), report `reporting/dflash/THINKDATA.md`.
+> Ideas beyond the user's are parked in `reporting/dflash/FUTURE_DIRECTIONS.md` §4.
 
 ## Where we start
 

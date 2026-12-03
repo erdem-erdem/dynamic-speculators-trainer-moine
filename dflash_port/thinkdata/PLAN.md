@@ -32,3 +32,11 @@ Work dir: `output/dflash-lora/thinkdata/t0001-nemotron-100k/`. Release:
 3. stats → `stats.json`, `stats_table.md`, `lengths.parquet` (prompt / thinking / answer tokens, caps, loops)
 4. package → release + `eval_splits.json` + `ood-v4/`; check with the loader
 5. report → `reporting/dflash/THINKDATA.md`
+
+## 8K touchpoints in the generator training code (to review before training on 32K answers; not changed here)
+| Where | What |
+|---|---|
+| bank config `hidden_states.sequence_length` (8192) | Used as the context bound in `study_replay.py` (replay stops at it) and `online_feedback.py` (rollout limit). The release keeps 8192 so the loader's equality check passes; raising it means a new bank config **and** release field together. |
+| `config.py` `token_budget = 8192` | Per-update token budget. |
+| `ood_set.py` `CONTEXT_LENGTH = 8192` | OOD v4 prompt/answer context of the non-thinking set. |
+| `study_inputs.py` `8192 - len(tokens)` | max_output_tokens bound for study inputs. |
