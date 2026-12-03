@@ -135,6 +135,22 @@ code{font:.86em var(--f-mono);background:var(--faint);padding:1px 5px;border-rad
     </ul>
   </section>
 
+  <section>
+    <div class="eyebrow">Measured · drift check, Nemotron</div>
+    <h2>Does the base drafter drift? Nemotron</h2>
+    <p class="note col">Same harness and drafter, on the 2,400 Nemotron thinking pilot answers (600 each of code, math, stem, chat; prompts from the first training dataset of the project). Nemotron answers are longer, so more rows reach 8K and 16K. The dashed grey line is the NEWMIX eval curve for the same view, where one exists.</p>
+    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+      <div class="chips" id="dviewN" role="group" aria-label="Rows"></div>
+      <div class="legend"><span><i style="background:var(--nm)"></i>base drafter τ, Nemotron (band = ±1 SE over rows)</span><span><i style="background:var(--muted)"></i>NEWMIX evals, same view (dashed)</span><span id="dnoteN"></span></div>
+      <div class="chartbox"><svg id="dtauN" role="img" aria-label="tau by position, Nemotron" width="100%"></svg><div class="tip" hidden></div></div>
+      <h3 style="font-size:.92rem">Target's own top-1 probability on the same blocks</h3>
+      <div class="chartbox"><svg id="dconfN" role="img" aria-label="target confidence by position, Nemotron" width="100%"></svg><div class="tip" hidden></div></div>
+    </div>
+    <div class="scroll panel" style="padding:4px 8px"><table id="slopetableN"><thead><tr><th>Rows</th><th>n</th><th>τ change per 1K tokens</th><th>95 % CI</th><th>Rows declining</th><th>Target confidence per 1K</th></tr></thead><tbody></tbody></table></div>
+    <div class="scroll panel" style="padding:4px 8px"><table id="phasetable"><thead><tr><th>Dataset</th><th>Phase</th><th>τ</th><th>Target confidence</th><th>Blocks</th></tr></thead><tbody></tbody></table></div>
+    __NEMNOTES__
+  </section>
+
   <section class="col">
     <div class="eyebrow">Draft plan (2026-12-02 morning, to revisit) · why it should work</div>
     <h2>TTS against a generated LoRA</h2>
@@ -296,11 +312,16 @@ function evalTable(){
 }
 const DVIEWS = [["all/fixed16384","same 116 rows ≥ 16K"],["all/fixed8192","same 318 rows ≥ 8K"],["all/fixed4096","same rows ≥ 4K"],["newmix/all","NEWMIX, all rows"],["ood/all","OOD v4, all rows"],
   ["newmix/math","math"],["newmix/science","science"],["newmix/code","code"],["newmix/formal","formal"],["newmix/chat","chat"],["ood/aime25","AIME25"],["ood/livecodebench","LiveCodeBench"],["ood/math500","MATH-500"],["ood/humaneval","HumanEval"]];
-let dview = "all/fixed16384";
-function dviewChips(){
-  const c = document.getElementById("dview");
-  c.innerHTML = DVIEWS.filter(([k]) => D.drift.curves[k]).map(([k,l]) => `<button class="chip" id="dv-${k.replace("/","-")}" data-k="${k}" aria-pressed="${k===dview}">${l}</button>`).join("");
-  c.querySelectorAll(".chip").forEach(b => b.onclick = () => { dview = b.dataset.k; c.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.k === dview)); drawDrift(); });
+const NVIEWS = [["all/fixed16384","same rows ≥ 16K"],["all/fixed8192","same rows ≥ 8K"],["all/fixed4096","same rows ≥ 4K"],["nemotron/all","all rows"],
+  ["nemotron/math","math"],["nemotron/code","code"],["nemotron/stem","stem"],["nemotron/chat","chat"]];
+const NREF = {"all/fixed16384":"all/fixed16384","all/fixed8192":"all/fixed8192","all/fixed4096":"all/fixed4096","nemotron/all":"newmix/all","nemotron/math":"newmix/math","nemotron/code":"newmix/code","nemotron/chat":"newmix/chat"};
+const DR = [
+  {src: "drift", views: DVIEWS, view: "all/fixed16384", sfx: "", color: "--think", order: ["all","newmix","ood","math","science","code","formal","chat","aime25","math500","livecodebench","humaneval","mbpp"], label: {all: "<b>all rows</b>", newmix: "NEWMIX", ood: "OOD v4"}},
+  {src: "drift_nemotron", views: NVIEWS, view: "all/fixed16384", sfx: "N", color: "--nm", ref: NREF, order: ["all","math","code","stem","chat"], label: {all: "<b>all rows</b>"}}];
+function dviewChips(cfg){
+  const c = document.getElementById("dview" + cfg.sfx), cur = D[cfg.src].curves;
+  c.innerHTML = cfg.views.filter(([k]) => cur[k]).map(([k,l]) => `<button class="chip" data-k="${k}" aria-pressed="${k===cfg.view}">${l}${cur[k][0] ? ` (${cur[k][0].rows})` : ""}</button>`).join("");
+  c.querySelectorAll(".chip").forEach(b => b.onclick = () => { cfg.view = b.dataset.k; c.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.k === cfg.view)); drawDrift(cfg); });
 }
 function lineChart(svg, pts, key, opt){
   const box = svg.parentElement, W = Math.max(300, box.clientWidth), H = opt.h, m = {l:44,r:14,t:10,b:30};
@@ -316,6 +337,7 @@ function lineChart(svg, pts, key, opt){
     const up = pts.map(p => `${X(mid(p))},${Y(Math.min(hi, p[key] + p.se))}`), dn = pts.map(p => `${X(mid(p))},${Y(Math.max(lo, p[key] - p.se))}`).reverse();
     s += `<polygon points="${up.concat(dn).join(" ")}" fill="${col}" fill-opacity=".14"/>`;
   }
+  if (opt.ref && opt.ref.length) s += `<polyline points="${opt.ref.filter(p => p.bin < xmax).map(p => `${X(mid(p))},${Y(Math.max(lo, Math.min(hi, p[key])))}`).join(" ")}" fill="none" stroke="${css("--muted")}" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>`;
   s += `<polyline points="${pts.map(p => `${X(mid(p))},${Y(p[key])}`).join(" ")}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>`;
   pts.forEach((p, i) => { s += `<circle cx="${X(mid(p))}" cy="${Y(p[key])}" r="${pts.length > 20 ? 2.5 : 4}" fill="${col}" stroke="${css("--panel")}" stroke-width="2"/>`; });
   s += `<text x="${W-m.r}" y="${H-3}" text-anchor="end">position in the answer (tokens)</text>`;
@@ -331,16 +353,25 @@ function lineChart(svg, pts, key, opt){
     r.addEventListener("mouseleave", () => tip.hidden = true);
   });
 }
-function drawDrift(){
-  const pts = D.drift.curves[dview].filter(p => p.rows >= 8);
-  document.getElementById("dnote").textContent = `bins with ≥ 8 rows · rows in first bin: ${pts[0] ? pts[0].rows : 0}`;
-  lineChart(document.getElementById("dtau"), pts, "tau", {h: 260, lo: 1.5, hi: 6.5, step: 0.5, band: 1, color: css("--think"), fmt: v => v.toFixed(1)});
-  lineChart(document.getElementById("dconf"), pts, "tconf", {h: 150, lo: 0.80, hi: 1.0, step: 0.05, band: 0, color: css("--muted"), fmt: v => v.toFixed(2)});
+function drawDrift(cfg){
+  if (!cfg) { DR.forEach(c => D[c.src] && drawDrift(c)); return; }
+  const pts = D[cfg.src].curves[cfg.view].filter(p => p.rows >= 8), rk = cfg.ref && cfg.ref[cfg.view];
+  const ref = rk && D.drift.curves[rk] ? D.drift.curves[rk].filter(p => p.rows >= 8) : null;
+  document.getElementById("dnote" + cfg.sfx).textContent = `bins with ≥ 8 rows · rows in first bin: ${pts[0] ? pts[0].rows : 0}`;
+  lineChart(document.getElementById("dtau" + cfg.sfx), pts, "tau", {h: 260, lo: 1.5, hi: 6.5, step: 0.5, band: 1, color: css(cfg.color), ref, fmt: v => v.toFixed(1)});
+  lineChart(document.getElementById("dconf" + cfg.sfx), pts, "tconf", {h: 150, lo: 0.80, hi: 1.0, step: 0.05, band: 0, color: css(cfg.ref ? cfg.color : "--muted"), ref, fmt: v => v.toFixed(2)});
 }
-function slopeTable(){
-  const S = D.drift.slopes, order = ["all","newmix","ood","math","science","code","formal","chat","aime25","math500","livecodebench","humaneval","mbpp"];
-  const label = {all: "<b>all rows</b>", newmix: "NEWMIX", ood: "OOD v4"};
-  document.querySelector("#slopetable tbody").innerHTML = order.filter(k => S[k] && S[k].rows >= 8).map(k => { const r = S[k];
+function phaseTable(){
+  const rows = [];
+  for (const [src, set, name] of [["drift","newmix","NEWMIX evals"],["drift","ood","OOD v4 evals"],["drift_nemotron","nemotron","Nemotron pilot"]]) {
+    const P = D[src] && D[src].phase[set]; if (!P) continue;
+    for (const ph of ["reasoning","answer"]) if (P[ph]) rows.push(`<tr><td>${name}</td><td>${ph}</td><td>${P[ph].tau.toFixed(2)}</td><td>${P[ph].tconf.toFixed(3)}</td><td>${fmt(P[ph].blocks)}</td></tr>`);
+  }
+  document.querySelector("#phasetable tbody").innerHTML = rows.join("");
+}
+function slopeTable(cfg){
+  const S = D[cfg.src].slopes, order = cfg.order, label = cfg.label;
+  document.querySelector("#slopetable" + cfg.sfx + " tbody").innerHTML = order.filter(k => S[k] && S[k].rows >= 8).map(k => { const r = S[k];
     return `<tr><td>${label[k] || k}</td><td>${r.rows}</td><td>${r.tau_per_1k >= 0 ? "+" : ""}${r.tau_per_1k.toFixed(3)}</td><td>[${r.ci95[0].toFixed(3)}, ${r.ci95[1].toFixed(3)}]</td><td>${pct(r.share_negative)}</td><td>${r.tconf_per_1k >= 0 ? "+" : ""}${r.tconf_per_1k.toFixed(4)}</td></tr>`; }).join("");
 }
 
@@ -371,7 +402,7 @@ function gantt(){
 }
 
 function all(){ drawPanels(); drawDrift(); gantt(); }
-buildPanels(); table(); evalTable(); dviewChips(); slopeTable(); all();
+buildPanels(); table(); evalTable(); DR.forEach(c => { if (D[c.src]) { dviewChips(c); slopeTable(c); } }); if (D.drift_nemotron) phaseTable(); all();
 window.addEventListener("resize", () => { drawPanels(); drawDrift(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
 new MutationObserver(all).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});

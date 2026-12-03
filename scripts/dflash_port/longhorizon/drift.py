@@ -177,7 +177,7 @@ def summarize(args):
     out = Path(args.out)
     b = pd.concat([pd.read_parquet(p) for p in sorted(out.glob("blocks_shard*.parquet"))], ignore_index=True)
     b["bin"] = (b.pos // args.bin) * args.bin
-    b["set"] = np.where(b.group.str.startswith("newmix"), "newmix", "ood")
+    b["set"] = b.group.map(lambda g: "newmix" if g.startswith("newmix") else "ood" if g.startswith("ood") else g)
     b["phase"] = np.where(b.pos + BLOCK <= b.think_end, "reasoning", "answer")
     r = b[b.phase == "reasoning"]
 
@@ -215,7 +215,9 @@ def summarize(args):
                                "tconf_per_1k": round(float(d.cslope.mean()), 5)}
     (out / "summary.json").write_text(json.dumps(res, indent=1))
     print(json.dumps({k: v for k, v in res.items() if k != "curves"}, indent=1))
-    for k in ("newmix/all", "ood/all", "all/fixed8192", "all/fixed16384"):
+    for k in ("newmix/all", "ood/all", "nemotron/all", "all/fixed8192", "all/fixed16384"):
+        if k not in res["curves"]:
+            continue
         print(k)
         print(pd.DataFrame(res["curves"][k]).to_string())
 

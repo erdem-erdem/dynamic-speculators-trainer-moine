@@ -29,3 +29,16 @@
   - Open: is this a position effect (drafter trained on shorter contexts) or attention dilution over a long
     context? Truncating the drafter's context would separate the two.
 - Page v2: same URL. Nothing running.
+
+## 2026-12-03: Nemotron drift (R0), roadmap v2 (user ideas)
+- **Roadmap v2** (`ROADMAP.md`) from the user's ideas: trailing-window conditioning (q + dec), prompt
+  discriminability / no down-projection, embedding model as encoder; Nemotron first. Decide each conditioning by
+  input distinctness, adapter need (split-half gradient) and their alignment.
+- **Nemotron drift** (`drift_nemotron.sh`, 2,400 pilot answers, 1,169,535 blocks, ≈ 3 min on 8 GPUs):
+  - Same 321 rows ≥ 16K: τ 4.12 at 3–4K → 2.47 at 15–16K; target top-1 0.84 → 0.90.
+  - Slope from 2K: −0.180 per 1K [−0.191, −0.169], 93 % of 996 rows decline. Math −0.24, stem −0.21, code −0.10.
+  - Answer phase τ 4.58 vs reasoning 3.57. Pooled curves rise again past 20K on < 120 rows.
+- **Yield > 4K** (Nemotron pilot): math 98.5 %, code 83.5 %, stem 26.7 %, chat 6.3 %.
+- Page v3 (Nemotron drift section, NEWMIX curve dashed for comparison): same URL. Nothing running.
+- Open decisions for the user: category balance under the > 4K rule; zero-shot vs retrain for "existing systems";
+  window ends at cut points vs `[-k:]`; static long-LoRA baseline.

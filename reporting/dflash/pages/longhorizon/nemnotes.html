@@ -1,0 +1,8 @@
+<ul class="note col" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:.92rem;color:var(--fg)">
+      <li><b>Nemotron drifts more, and on more rows.</b> 2,400 rows, 1,169,535 blocks. On the 321 rows whose reasoning reaches 16K, τ peaks at 4.12 at 3–4K and falls to 2.47 by 15–16K. On NEWMIX it went from 5.00 to 2.84, on 116 rows. Within rows, after 2K, τ drops 0.180 per 1K tokens [−0.191, −0.169] on 996 rows, and 93 % of them decline (NEWMIX: −0.139, 86 %).</li>
+      <li><b>Again the cause is the drafter, not the text.</b> On the same 321 rows the target's top-1 probability rises from 0.84 to 0.90 while τ falls.</li>
+      <li><b>Every category declines.</b> Per 1K tokens: math −0.24, stem −0.21, code −0.10. Code starts lower (peak 3.87) and bottoms near 2.1 at 20K. Math starts high (peak 5.14) and falls to 2.6 by 18K. Chat has only 10 rows long enough for a slope.</li>
+      <li><b>Same warm-up shape as NEWMIX:</b> τ is lowest in the first 1K and peaks at 2–4K, so the decline starts after about 3K.</li>
+      <li><b>Past 20K the pooled curves rise again, on fewer than 120 rows,</b> along with the target's confidence (up to 0.95–0.97). These are likely repetitive late reasoning, close to the loops. Read the fixed-row views.</li>
+      <li><b>Answer phase vs reasoning:</b> τ 4.58 after <code>&lt;/think&gt;</code> against 3.57 in reasoning (NEWMIX 4.63 vs 3.85).</li>
+    </ul>
