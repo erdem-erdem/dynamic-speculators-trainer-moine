@@ -7,7 +7,9 @@
 >
 > **Current focus (2026-12-03, user): WINPROBE**, atomic checks of what windows of thinking answers hold, in target
 > states, UltraBERT-150M/380M, a TopK SAE and (bonus) an MLP up-projection: `dflash_port/winprobe/` (PLAN, TODO,
-> PROGRESS); report `reporting/dflash/WINPROBE.md`. The phases below wait. Ideas beyond the user's are parked in `reporting/dflash/FUTURE_DIRECTIONS.md` §4.
+> PROGRESS); report `reporting/dflash/WINPROBE.md`. The phases below wait.
+>
+> **Full list of open design questions and shared requirements (2026-12-03):** [DESIGN_SPACE.md](DESIGN_SPACE.md). Ideas beyond the user's are parked in `reporting/dflash/FUTURE_DIRECTIONS.md` §4.
 
 ## Where we start
 
