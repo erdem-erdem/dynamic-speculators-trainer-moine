@@ -83,6 +83,10 @@ ul.tight{padding-left:20px;margin:6px 0}ul.tight li{margin:4px 0;max-width:76ch}
 code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
 #tip{position:fixed;pointer-events:none;z-index:9;background:#16161b;border:1px solid #3a3a42;padding:8px 10px;font:13px/1.45 var(--fm);color:var(--ink);max-width:300px;display:none;white-space:pre-line}
 #load{color:var(--dim);font-size:14px}
+.dg{overflow-x:auto}
+.dg svg{display:block;width:100%;min-width:860px;height:auto}
+.waf{display:flex;flex-wrap:wrap;gap:3px}
+.waf i{display:block;width:11px;height:11px;background:#1f1f25;border-radius:2px}
 .guide2{display:grid;gap:12px 22px;grid-template-columns:minmax(0,1fr);margin:8px 0 12px;font-size:15.5px;line-height:1.55}
 @media(min-width:900px){.guide2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 .guide2>div{background:#0e0e12;border:1px solid var(--line);padding:12px 14px;color:var(--soft)}
@@ -91,22 +95,6 @@ code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
 .pairs3{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));margin:8px 0 6px}
 .pc{border:1px solid var(--line);background:var(--plate);padding:10px 14px;font-size:15px}
 .pc span{display:block;color:var(--soft);margin-top:4px;line-height:1.45}
-.pipe{display:grid;gap:10px;margin:10px 0}
-.prow{display:grid;grid-template-columns:150px repeat(4,minmax(0,1fr));gap:8px 26px;align-items:stretch;padding:10px;border:1px solid var(--line);background:var(--plate)}
-.prow .who{font:600 15px/1.3 var(--fd);display:flex;align-items:center;gap:8px}
-.st{position:relative;background:#141419;border:1px solid #2c2c33;border-radius:6px;padding:8px 10px;font-size:14px;line-height:1.4;color:var(--soft)}
-.st b{color:var(--ink);font-weight:600}
-.st+.st::before{content:"→";position:absolute;left:-20px;top:50%;transform:translateY(-50%);color:var(--dim);font-size:16px}
-.pend{margin-top:4px;padding:10px 14px;border:1px dashed #3a3a42;color:var(--soft);font-size:14.5px}
-@media(max-width:820px){.prow{grid-template-columns:minmax(0,1fr);gap:18px}.st+.st::before{content:"↓";left:50%;top:-17px;transform:translateX(-50%)}}
-.lgrid{display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:2px;padding-top:4px}
-.ly{height:34px;background:#1d1d23;border-radius:2px;position:relative}
-.ly.aux{background:var(--T)}.ly.top{background:#6b8fc0}
-.lyn{display:grid;grid-template-columns:repeat(36,minmax(0,1fr));gap:2px;font:12px var(--fm);color:var(--dim);text-align:center;margin-top:4px}
-.lykey{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--soft);margin-top:10px}
-.ex{font-size:14.5px}.exq{margin-bottom:8px;color:var(--soft)}
-.exr{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3.2em 6.5em;gap:8px;align-items:center;margin:4px 0;font-size:14px}
-.exr .bar{height:12px}
 .gl td{white-space:normal;text-align:left;vertical-align:top;font-size:14.5px;line-height:1.45;color:var(--soft)}
 .gl td:first-child{white-space:nowrap;color:var(--ink);font-weight:600;padding-right:14px}
 .gl tr.grp td{color:var(--dim);font-weight:400}
@@ -124,59 +112,36 @@ code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
   <div class="figs" id="figs"></div>
 </header>
 <nav aria-label="Sections"><div class="wrap">
-  <a href="#guide">Guide</a><a href="#glossary">Glossary</a><a href="#hero">Raw vs whitened</a><a href="#method">Windows</a><a href="#data">Data</a><a href="#retrieval">Retrieval grid</a><a href="#length">Place and length</a><a href="#layers">Layers</a><a href="#domains">Domains and spread</a><a href="#cka">CKA</a><a href="#contrasts">Paired contrasts</a><a href="#upproj">Up-projections</a><a href="#reading">Reading</a><a href="#limits">Limits</a>
+  <a href="#guide">Diagrams</a><a href="#glossary">Glossary</a><a href="#hero">Raw vs whitened</a><a href="#method">Windows</a><a href="#data">Data</a><a href="#retrieval">Retrieval grid</a><a href="#length">Place and length</a><a href="#layers">Layers</a><a href="#domains">Domains and spread</a><a href="#cka">CKA</a><a href="#contrasts">Paired contrasts</a><a href="#upproj">Up-projections</a><a href="#reading">Reading</a><a href="#limits">Limits</a>
 </div></nav>
 <main class="wrap">
 <p id="load">Loading data…</p>
 
 <section id="guide">
-  <h2>How the numbers are made: answer → reader → one vector per window → find its own answer</h2>
-  <p>Every result on this page comes from the same four steps. Each <b>representation</b> (row name such as "T-aux mean" or "SAE L34 4×") is one way of doing steps 2 and 3.</p>
+  <h2>What we do, drawn: from an answer to one vector per window, then a match</h2>
+  <p>Pick a representation. The diagram shows what goes into the reader, which layers are tapped, the extra step on top, the feature matrix it produces for each token, how the window's tokens are pooled, and the single vector that comes out.</p>
+  <div class="ctl">Representation <span class="seg" id="flowSel"></span></div>
+  <div class="plate dg"><div id="flowFig"></div></div>
+  <p class="note" id="flowNote"></p>
 
-  <h3>Step 1 · Cut windows from each answer</h3>
-  <p>Each of the 800 answers is a sequence of tokens: the thinking, then <code>&lt;/think&gt;</code>, then the short final reply. From each answer we cut windows of <b>k</b> tokens (k = 512, 1,024 or 2,048) at three places, and a partner window for each, so two windows of the same answer can be matched. The diagram in <a href="#method">Windows</a> shows them to scale.</p>
-  <div class="pairs3">
-    <div class="pc"><b>end</b> pair<span>the last k tokens of the answer (mostly the final reply) and the k tokens just before them. The two windows touch.</span></div>
-    <div class="pc"><b>think</b> pair<span>the k tokens ending exactly at <code>&lt;/think&gt;</code> (the end of the reasoning) and the k tokens just before them. They touch.</span></div>
-    <div class="pc"><b>random</b> pair<span>two windows at independent random places in the same answer, not overlapping. The hardest and cleanest test: the two pieces share no text.</span></div>
-  </div>
+  <h3>The pairs: which two windows of one answer are matched</h3>
+  <div class="plate dg"><div id="pairFig"></div></div>
 
-  <h3>Step 2 · A reader turns every token into numbers</h3>
-  <p>Four families of readers. Colours on the whole page follow these families.</p>
-  <div class="pipe" id="pipe"></div>
+  <h3>The match: does window 1 pick its own answer's window 2 out of ≈ 200?</h3>
+  <div class="plate dg"><div id="retFig"></div></div>
+  <div class="ctl" style="margin-top:12px">Real result, random pairs at 1,024 tokens <span class="seg" id="wafSel"></span></div>
+  <div class="plate"><div id="waf" class="waf"></div><p class="note" id="wafNote" style="margin:8px 0 0"></p></div>
 
-  <h3>Where L2, L10, L18, L26, L34, L36 sit in the target model</h3>
-  <p>Qwen3-8B has 36 transformer layers. After every layer, each token has a <b>hidden state</b>: 4,096 numbers. <b>L18</b> means "the output of layer 18" (the middle), <b>L34</b> "the output of layer 34" (near the top). The drafter we train reads layers 2, 10, 18, 26 and 34: these are its <b>aux layers</b>, and <b>T-aux</b> glues them together (5 × 4,096 = 20,480 numbers per token).</p>
-  <div class="plate"><div class="layers36" id="layers36"></div></div>
+  <h3>How the SAE and MLP up-projections are trained and checked</h3>
+  <div class="ctl">Up-projection <span class="seg" id="trSel"></span></div>
+  <div class="plate dg"><div id="trainFig"></div></div>
 
-  <h3>Step 3 · Pool the tokens of a window into one vector</h3>
-  <div class="two">
-    <div class="card"><b>mean</b> pooling: average the vectors of all tokens in the window. The window becomes one vector that summarises all of its text. Used by every row except "T-aux last".</div>
-    <div class="card"><b>last</b> pooling: keep only the vector of the window's last token. Today's generator conditions on one last-token state like this, so "T-aux last" shows what such an input carries.</div>
-  </div>
+  <h3>Raw vs whitened scoring</h3>
+  <div class="plate dg"><div id="whFig"></div></div>
+  <p class="note">Raw: each number standardised, then cosine; a few loud directions can dominate. Whitened (post hoc, added after the MLP result): rotate onto the 256 main directions, give each the same spread, then cosine.</p>
 
-  <h3>Step 4 · Retrieval: does a window find its own answer?</h3>
-  <div class="two wide">
-    <div>
-      <p>Take window 1 of an answer as the <b>query</b>. The <b>candidates</b> are window 2 of every answer in the same domain (≈ 200 answers, minus those too short). Rank the candidates by cosine similarity to the query (after standardising each number). It is a <b>hit</b> if the closest candidate is window 2 of the <i>same</i> answer.</p>
-      <p><b>Top-1</b> = share of queries that hit. 1.00 = every window finds its own answer; <b>chance</b> = 1 / number of candidates ≈ 0.5–1.7 %. Top-1 of 0.63 means 63 % of windows pick their own answer first out of ≈ 160–200.</p>
-      <p class="note">Higher top-1 = the window's vector holds more of what makes this answer different from the other answers of its domain (its topic, its numbers, its vocabulary, its way of reasoning).</p>
-    </div>
-    <div class="plate ex" aria-label="Illustration of one retrieval query">
-      <div class="exq">Query: answer <b>#417</b> (math), window at tokens 3,076–4,100</div>
-      <div class="exl" id="exList"></div>
-      <div class="note" style="margin-top:6px">Illustration with invented similarity values, not data. In this query the top candidate is the same answer, so it counts as a hit.</div>
-    </div>
-  </div>
-
-  <h3>Two ways of scoring: raw and whitened</h3>
-  <div class="two wide">
-    <div>
-      <p><b>Raw</b> (planned before the run): each of the vector's numbers is standardised (mean 0, spread 1), then cosine similarity. If many numbers move together along one or a few <b>directions</b>, those directions dominate the cosine and drown the rest.</p>
-      <p><b>Whitened</b> (added after seeing the MLP result, marked <i>post hoc</i>): rotate the vectors onto their 256 main directions (PCA) and give each direction the same spread. No single direction can dominate any more. If a representation jumps a lot when whitened, its information was there but hidden behind a few loud directions.</p>
-    </div>
-    <div class="plate"><div class="fig" id="whFig" style="height:200px"></div></div>
-  </div>
+  <h3>What the other measurements compute</h3>
+  <div class="plate dg"><div id="metFig"></div></div>
 </section>
 
 <section id="glossary">
@@ -429,35 +394,212 @@ for (const r of Object.keys(SHORT)) if (r.includes('-rand')) DESC[r] = 'Control:
 const nameCell = rep => `<td data-tip="${esc(SHORT[rep] + ': ' + DESC[rep])}"><span class="sw ${isRnd(rep) ? 'r' : ''}" style="${isRnd(rep) ? '' : 'background:' + col(rep)}"></span>${esc(SHORT[rep])}</td>`;
 const scaleHTML = (stops, lo, hi, what) => `<span class="scale">${esc(lo)} <i style="background:linear-gradient(90deg,${stops.join(',')})"></i> ${esc(hi)} · ${esc(what)}</span>`;
 
-// pipeline
-const PIPE = [
-  ['T', 'Target states', 'T', ['<b>Input</b>: prompt + full answer tokens', '<b>Qwen3-8B</b> (the target, 36 layers) runs once over the answer', '<b>Per token</b>: hidden state after layers 2, 10, 18, 26, 34, 36 (4,096 numbers each)', '<b>Window vector</b>: average over the window (or last token). T-aux = 20,480 numbers, one layer = 4,096']],
-  ['U', 'UltraBERT', 'U', ['<b>Input</b>: the window\'s text only (<i>window</i>) or the whole prompt + answer text (<i>full</i>)', '<b>UltraBERT-150M or -380M</b> (separate encoder, 24 layers, reads up to 32K tokens)', '<b>Per token</b>: vector of layer 24 (also 12, 18): 768 (150M) or 1,024 (380M) numbers', '<b>Window vector</b>: average over the tokens inside the window']],
-  ['S', 'TopK SAE', 'S', ['<b>Input</b>: target hidden state of layer 18 or 34, per token', '<b>SAE encoder</b>, trained to rebuild that state; keeps the 64 largest of 8,192 (2×) or 16,384 (4×) features', '<b>Per token</b>: a sparse feature vector (64 non-zero)', '<b>Window vector</b>: average over the window, 8,192 or 16,384 numbers']],
-  ['M', 'MLP (bonus)', 'M', ['<b>Input</b>: target hidden state of layer 18 or 34, per token', '<b>MLP</b> 4,096 → 8,192 → 4,096, trained to rebuild that state', '<b>Per token</b>: its 8,192 hidden units (dense, GELU)', '<b>Window vector</b>: average over the window, 8,192 numbers']]];
-$('pipe').innerHTML = PIPE.map(([f, n, c, st]) => `<div class="prow"><div class="who"><span class="sw" style="background:var(--${c})"></span>${n}</div>${st.map(x => `<div class="st">${x}</div>`).join('')}</div>`).join('')
-  + '<div class="pend">Then for every representation: the two windows of each pair become two vectors → standardise → cosine against all candidates of the same domain → top-1 (Step 4). SAE and MLP were trained on 25M tokens from 1,593 <i>other</i> answers, never on the 800 scored here. Each also has an untrained copy ("init") as a control.</div>';
+// ---------- diagrams (static; drawn in a fixed 1000-wide design space, scrolled on phones)
+let _sd = 11; const srnd = () => (_sd = _sd * 16807 % 2147483647) / 2147483647;
+const dsv = (W, H, inner, label, id) => `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><defs><marker id="ah${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#9a9aa5"/></marker></defs>${inner}</svg>`;
+const tx = (x, y, s, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || 'start'}" style="font:${o.w || 400} ${o.s || 14}px ${o.f || 'var(--fb)'};fill:${o.c || 'var(--soft)'}"${o.t ? ` transform="${o.t}"` : ''}>${esc(s)}</text>`;
+const rc = (x, y, w, h, fill, o = {}) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.r || 0}" fill="${fill}"${o.st ? ` stroke="${o.st}" stroke-width="${o.sw || 1.5}"` : ''}${o.op != null ? ` opacity="${o.op}"` : ''}${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}/>`;
+const ar = (x1, y1, x2, y2, id, o = {}) => `<path d="M${x1},${y1} ${o.q ? `Q${o.q[0]},${o.q[1]} ` : 'L'}${x2},${y2}" fill="none" stroke="${o.c || '#9a9aa5'}" stroke-width="${o.w || 1.6}" marker-end="url(#ah${id})"${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}/>`;
+const FC = {T: '#338ced', U: '#e76624', S: '#00a888', M: '#ece6da'};
+const DCOL = {math: '#338ced', code: '#e76624', stem: '#00a888', chat: '#8b8b95'};
 
-// 36 layers
-const AUX = [2, 10, 18, 26, 34];
-$('layers36').innerHTML = '<div class="lgrid">' + Array.from({length: 36}, (_, i) => { const L = i + 1; return `<div class="ly ${AUX.includes(L) ? 'aux' : L === 36 ? 'top' : ''}" data-tip="${esc(`Layer ${L}` + (AUX.includes(L) ? ': aux layer, read by the drafter and by T-aux' : L === 36 ? ': last layer, read here as T-L36 (not a drafter input)' : ''))}"></div>`; }).join('')
-  + `</div><div class="lyn">${Array.from({length: 36}, (_, i) => `<span>${[1, 2, 10, 18, 26, 34, 36].includes(i + 1) ? i + 1 : ''}</span>`).join('')}</div>`
-  + `<div class="lykey"><span><span class="sw" style="background:var(--T)"></span>aux layers 2, 10, 18, 26, 34 (drafter inputs; T-aux = all five)</span><span><span class="sw" style="background:#6b8fc0"></span>layer 36, the last</span><span>L18, L34 = inputs of the SAE and MLP</span></div>`;
+// main workflow
+const FLOW = [
+  ['T-aux mean', {f: 'T', ub: false, taps: [2, 10, 18, 26, 34], win: false, extra: ['Glue 5 layers', 'side by side:', '5 × 4,096 = 20,480'], dims: '20,480', sparse: false, pool: 'mean', seps: true,
+    note: 'Qwen3-8B runs once over the whole prompt + answer. For every token we take its hidden state after layers 2, 10, 18, 26, 34 (the drafter\'s aux layers) and glue them into 20,480 numbers. The window\'s columns are averaged into one vector. Context columns (faded) exist but are not pooled.'}],
+  ['T-aux last', {f: 'T', ub: false, taps: [2, 10, 18, 26, 34], win: false, extra: ['Glue 5 layers', 'side by side:', '5 × 4,096 = 20,480'], dims: '20,480', sparse: false, pool: 'last', seps: true,
+    note: 'Same features as T-aux mean, but only the window\'s last token is kept. This is the kind of input today\'s generator reads. At end and think windows that last token is always the same token (<|im_end|>, </think>).'}],
+  ['T-L34 mean', {f: 'T', ub: false, taps: [34], win: false, extra: ['Take one layer:', 'layer 34 output,', '4,096 numbers'], dims: '4,096', sparse: false, pool: 'mean',
+    note: 'One target layer alone (34 here; T-L18 uses layer 18), averaged over the window. This is exactly the input that the L34 SAE and MLP receive, so it is their fair baseline.'}],
+  ['UltraBERT window', {f: 'U', ub: true, taps: [24], win: true, extra: ['Layer 24 output', '768 (150M) or', '1,024 (380M)'], dims: '768 / 1,024', sparse: false, pool: 'mean',
+    note: 'A separate encoder (UltraBERT, 24 layers, reads text in both directions) gets only the window\'s text. Its last-layer vectors are averaged over the window. It never sees the rest of the answer.'}],
+  ['UltraBERT full', {f: 'U', ub: true, taps: [24], win: false, extra: ['Layer 24 output', '768 (150M) or', '1,024 (380M)'], dims: '768 / 1,024', sparse: false, pool: 'mean',
+    note: 'UltraBERT reads the whole prompt + answer (up to 32K tokens) at once, so every token\'s vector already mixes in context from before and after it. Only the vectors of the tokens inside the window are averaged.'}],
+  ['SAE L34 4×', {f: 'S', ub: false, taps: [34], win: false, extra: ['SAE encoder:', '16,384 features,', 'keep top 64'], dims: '16,384', sparse: true, pool: 'mean',
+    note: 'The layer-34 state of each token goes through the trained SAE encoder. It scores 16,384 features (4×; 8,192 for 2×) and keeps only the 64 largest, so each token column is mostly zeros. The window\'s sparse columns are averaged. L18 versions tap layer 18.'}],
+  ['MLP L34 2×', {f: 'M', ub: false, taps: [34], win: false, extra: ['MLP hidden layer:', '8,192 GELU units,', 'all active'], dims: '8,192', sparse: false, pool: 'mean',
+    note: 'The layer-34 state of each token goes through the trained MLP\'s first layer: 8,192 dense units (2×). Those hidden units are the features, averaged over the window. L18 version taps layer 18.'}]];
+let flowCur = 'T-aux mean';
+function drawFlow() {
+  const c = FLOW.find(x => x[0] === flowCur)[1], col = FC[c.f], id = 'f';
+  _sd = 11;
+  let s = '';
+  const H = [['Answer and window', 100], ['Reader model', 310], ['Step on top', 485], ['Features per token', 675], ['Pool', 830], ['Window vector', 935]];
+  s += H.map(([t, x]) => tx(x, 22, t, {a: 'middle', w: 600, s: 15, c: 'var(--ink)'})).join('');
+  // answer grid 6x6
+  for (let i = 0; i < 36; i++) {
+    const x = 22 + (i % 6) * 26, y = 52 + Math.floor(i / 6) * 26, inWin = i >= 12 && i < 20, reply = i >= 31;
+    const base = reply ? '#4a4a56' : '#26262e';
+    s += rc(x, y, 22, 22, inWin ? col : base, {r: 3, op: inWin ? .9 : (c.win ? .25 : 1), st: inWin ? col : null});
+  }
+  s += tx(100, 228, 'answer, ≈ 11K tokens', {a: 'middle', s: 13}) + tx(100, 246, 'coloured = window', {a: 'middle', s: 13, c: col});
+  s += rc(22, 262, 12, 12, '#26262e', {r: 2}) + tx(40, 273, 'thinking', {s: 13}) + rc(110, 262, 12, 12, '#4a4a56', {r: 2}) + tx(128, 273, 'reply', {s: 13});
+  s += tx(100, 300, c.win ? 'only the window\'s text' : 'the whole text', {a: 'middle', s: 13, c: 'var(--ink)'}) + tx(100, 317, c.win ? 'goes into the reader' : 'goes into the reader', {a: 'middle', s: 13, c: 'var(--ink)'});
+  s += ar(186, 128, 244, 128, id);
+  // reader stack
+  const nL = c.ub ? 24 : 36, lh = c.ub ? 11 : 7, gap = 2, top = 52, bx = 250, bw = 120;
+  const ly = L => top + (nL - L) * (lh + gap);
+  for (let L = 1; L <= nL; L++) s += rc(bx, ly(L), bw, lh, c.taps.includes(L) ? col : '#24242b', {r: 1.5});
+  s += tx(bx + bw / 2, top + nL * (lh + gap) + 18, c.ub ? 'UltraBERT · 24 layers' : 'Qwen3-8B · 36 layers', {a: 'middle', s: 13, c: 'var(--ink)'});
+  s += tx(bx + bw / 2, top + nL * (lh + gap) + 35, 'tokens enter at the bottom', {a: 'middle', s: 12.5});
+  // taps -> extra box
+  const ex = 410, ew = 152, ey = 150, eh = 96;
+  c.taps.forEach(L => { const y = ly(L) + lh / 2; s += tx(bx + bw + 6, y + 4, 'L' + L, {s: 12.5, f: 'var(--fm)', c: 'var(--ink)'}) + ar(bx + bw + 34, y, ex - 2, ey + eh / 2, id, {c: col, w: 1.3}); });
+  s += rc(ex, ey, ew, eh, '#141419', {r: 8, st: col});
+  s += c.extra.map((t, i) => tx(ex + ew / 2, ey + 30 + i * 20, t, {a: 'middle', s: 13, c: i ? 'var(--soft)' : 'var(--ink)', w: i ? 400 : 600})).join('');
+  s += ar(ex + ew + 2, ey + eh / 2, 584, ey + eh / 2, id);
+  // feature matrix
+  const ctx = c.win ? 0 : 2, nc = 8 + 2 * ctx, cw = 12, cg = 2, rows = 15, rh = 12, mx0 = 675 - (nc * (cw + cg)) / 2, my = 80;
+  for (let j = 0; j < nc; j++) {
+    const inWin = j >= ctx && j < ctx + 8, lastCol = j === ctx + 7;
+    const lit = new Set(); if (c.sparse) { lit.add(Math.floor(srnd() * rows)); if (srnd() > .4) lit.add(Math.floor(srnd() * rows)); }
+    for (let r = 0; r < rows; r++) {
+      const v = c.sparse ? (lit.has(r) ? .5 + srnd() * .5 : 0) : .15 + srnd() * .8;
+      const fill = v === 0 ? '#18181d' : (inWin ? col : '#5a5a66');
+      s += rc(mx0 + j * (cw + cg), my + r * (rh + 2), cw, rh, fill, {op: v === 0 ? 1 : (inWin ? v : v * .45)});
+    }
+    if (c.pool === 'last' && lastCol) s += rc(mx0 + j * (cw + cg) - 2, my - 3, cw + 4, rows * (rh + 2) + 4, 'none', {st: 'var(--chance)', sw: 2, r: 2});
+  }
+  if (c.seps) for (let b = 1; b < 5; b++) s += `<line x1="${mx0 - 4}" x2="${mx0 + nc * (cw + cg) + 2}" y1="${my + b * 3 * (rh + 2) - 1}" y2="${my + b * 3 * (rh + 2) - 1}" stroke="var(--plate)" stroke-width="2"/>`;
+  const wx0 = mx0 + ctx * (cw + cg), wx1 = wx0 + 8 * (cw + cg) - cg, mb = my + rows * (rh + 2);
+  s += `<path d="M${wx0},${mb + 6} v6 H${wx1} v-6" fill="none" stroke="${col}" stroke-width="1.5"/>` + tx((wx0 + wx1) / 2, mb + 28, 'window: k columns', {a: 'middle', s: 13, c: col});
+  s += tx(675, mb + 48, 'each column = one token', {a: 'middle', s: 13}) + tx(675, mb + 66, `${c.dims} numbers tall`, {a: 'middle', s: 13, c: 'var(--ink)'});
+  if (ctx) s += tx(675, my - 10, 'faded = context tokens, not pooled', {a: 'middle', s: 12.5});
+  if (c.seps) s += tx(mx0 - 8, my + 24, 'L2', {a: 'end', s: 11.5, f: 'var(--fm)'}) + tx(mx0 - 8, my + mb - my - 14, 'L34', {a: 'end', s: 11.5, f: 'var(--fm)'});
+  // pool
+  const px = 830, py = my + (rows * (rh + 2)) / 2;
+  if (c.pool === 'mean') s += `<path d="M${wx1 + 4 + (nc - ctx - 8) * (cw + cg)},${my} L${px - 30},${py - 10} L${px - 30},${py + 10} L${wx1 + 4 + (nc - ctx - 8) * (cw + cg)},${mb}" fill="${col}" opacity=".12"/>`;
+  else s += ar(wx1 + 2, my - 6, px - 30, py - 14, id, {c: 'var(--chance)', q: [px - 60, my - 30]});
+  s += `<circle cx="${px}" cy="${py}" r="28" fill="#141419" stroke="${c.pool === 'mean' ? col : 'var(--chance)'}" stroke-width="1.8"/>` + tx(px, py + 5, c.pool === 'mean' ? 'mean' : 'last', {a: 'middle', s: 15, w: 600, c: 'var(--ink)'});
+  s += tx(px, py + 50, c.pool === 'mean' ? 'average the' : 'keep the last', {a: 'middle', s: 12.5}) + tx(px, py + 66, c.pool === 'mean' ? 'k columns' : 'column only', {a: 'middle', s: 12.5});
+  s += ar(px + 30, py, 922, py, id);
+  // vector
+  for (let r = 0; r < rows; r++) s += rc(928, my + r * (rh + 2), 14, rh, col, {op: c.sparse ? (srnd() > .55 ? .3 + srnd() * .5 : .12) : .25 + srnd() * .7});
+  s += tx(935, mb + 28, 'one vector', {a: 'middle', s: 13, c: 'var(--ink)'}) + tx(935, mb + 46, 'per window', {a: 'middle', s: 13}) + tx(935, mb + 64, c.dims, {a: 'middle', s: 13, f: 'var(--fm)', c: col});
+  $('flowFig').innerHTML = dsv(1000, 400, s, 'Workflow for ' + flowCur, id);
+  $('flowNote').textContent = c.note;
+}
+seg('flowSel', FLOW.map(([n]) => [n, n]), flowCur, v => { flowCur = v; drawFlow(); });
+drawFlow();
 
-// retrieval example (illustrative values)
-const EX = [['#417', .62, true], ['#88', .41], ['#203', .39], ['#9', .35], ['… 196 more', .0]];
-$('exList').innerHTML = EX.map(([id, v, hit]) => `<div class="exr"><span>${esc(id)}</span>${v ? `<div class="bar"><i style="width:${v * 140}%;background:${hit ? 'var(--S)' : '#3a3a44'}"></i></div><span style="font:13px var(--fm)">${v.toFixed(2)}</span>` : '<span></span><span></span>'}<span style="color:${hit ? 'var(--S)' : 'var(--dim)'}">${hit ? 'same answer: hit' : v ? 'other answer' : ''}</span></div>`).join('')
-  + '<div class="note">Each row: window 2 of one candidate answer, bar = cosine similarity to the query.</div>';
+// pairs
+{
+  const id = 'p'; let s = '';
+  const N = 10918, TE = 10200, x0 = 150, x1 = 980, X = t => x0 + t / N * (x1 - x0), k = 1024;
+  s += rc(X(0), 20, X(TE) - X(0), 26, '#26262e', {r: 3}) + rc(X(TE), 20, X(N) - X(TE), 26, '#4a4a56', {r: 3});
+  s += tx(X(0) + 10, 38, 'thinking', {s: 13}) + tx(X(TE) - 6, 64, '</think>', {a: 'end', s: 12.5, f: 'var(--fm)'}) + tx(x0 - 12, 38, 'one answer', {a: 'end', s: 14, c: 'var(--ink)'});
+  const P = [['end pair', N - k, N, N - 2 * k, N - k, 'touching windows, mostly the final reply'], ['think pair', TE - k, TE, TE - 2 * k, TE - k, 'touching windows ending at </think>'], ['random pair', 3076, 4100, 6276, 7300, 'far apart, no shared text: the clean test']];
+  P.forEach(([n, a0, a1, b0, b1, d], i) => {
+    const y = 84 + i * 56;
+    s += tx(x0 - 12, y + 15, n, {a: 'end', s: 14, w: 600, c: 'var(--ink)'});
+    s += `<line x1="${X(0)}" x2="${X(N)}" y1="${y + 10}" y2="${y + 10}" stroke="var(--grid)"/>`;
+    s += rc(X(a0), y, X(a1) - X(a0), 20, '#338ced', {r: 3}) + rc(X(b0), y, X(b1) - X(b0), 20, '#ece6da', {r: 3, op: .85});
+    s += tx(x0, y + 38, d, {s: 12.5});
+  });
+  s += rc(x0, 262, 14, 14, '#338ced', {r: 2}) + tx(x0 + 20, 274, 'window 1 (the query)', {s: 13}) + rc(x0 + 190, 262, 14, 14, '#ece6da', {r: 2}) + tx(x0 + 210, 274, 'window 2 (its partner, to be found)', {s: 13}) + tx(x1, 274, '1,024-token windows, to scale', {a: 'end', s: 12.5});
+  $('pairFig').innerHTML = dsv(1000, 286, s, 'Window pairs', id);
+}
 
-// whitening sketch
-draw('whFig', (el, W) => {
-  const H = 200, h = W / 2; let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647;
-  const g = () => { let s = 0; for (let i = 0; i < 6; i++) s += rnd(); return s - 3; };
-  const P = Array.from({length: 90}, () => [g(), g()]);
-  const pts = (ox, sx, sy, rot, c) => P.map(([a, b]) => { const x = a * sx, y = b * sy, ca = Math.cos(rot), sa = Math.sin(rot); return `<circle cx="${ox + h / 2 + (x * ca - y * sa)}" cy="${H / 2 + 8 + (x * sa + y * ca)}" r="2.6" fill="${c}" opacity=".85"/>`; }).join('');
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-label="Whitening sketch"><text x="${h / 2}" y="16" text-anchor="middle" class="lab">raw: one loud direction</text><text x="${h + h / 2}" y="16" text-anchor="middle" class="lab">whitened: all directions equal</text>`
-    + pts(0, h / 7, 7, -.45, 'var(--M)') + pts(h, 28, 28, 0, 'var(--M)') + `<line x1="${h}" x2="${h}" y1="24" y2="${H - 6}" stroke="var(--line)"/></svg>`;
-});
+// retrieval computation
+{
+  const id = 'r'; let s = ''; _sd = 5;
+  const ans = [['A', true], ['B'], ['C'], ['D'], ['E']];
+  s += tx(110, 22, 'Answers of one domain', {a: 'middle', w: 600, s: 15, c: 'var(--ink)'}) + tx(420, 22, 'Their window vectors', {a: 'middle', w: 600, s: 15, c: 'var(--ink)'}) + tx(640, 22, 'cosine to the query', {a: 'middle', w: 600, s: 15, c: 'var(--ink)'}) + tx(880, 22, 'Ranked', {a: 'middle', w: 600, s: 15, c: 'var(--ink)'});
+  ans.forEach(([n, own], i) => {
+    const y = 44 + i * 40;
+    s += tx(22, y + 14, n, {s: 14, w: 600, c: own ? 'var(--ink)' : 'var(--soft)'}) + rc(40, y, 160, 18, '#26262e', {r: 3});
+    if (own) s += rc(70, y, 34, 18, '#338ced', {r: 3});
+    s += rc(140, y, 34, 18, '#ece6da', {r: 3, op: own ? .95 : .55});
+  });
+  s += tx(110, 252, '… ≈ 200 answers', {a: 'middle', s: 13});
+  // query vector
+  const qv = 'q'; s += tx(300, 46, 'query', {a: 'middle', s: 13, c: '#338ced'});
+  for (let r = 0; r < 12; r++) s += rc(292, 56 + r * 15, 16, 12, '#338ced', {op: .25 + srnd() * .7});
+  s += tx(300, 248, 'window 1 of A', {a: 'middle', s: 12.5});
+  ans.forEach(([n, own], i) => { const x = 352 + i * 34; s += tx(x + 8, 46, n, {a: 'middle', s: 13, c: own ? 'var(--ink)' : 'var(--soft)'}); for (let r = 0; r < 12; r++) s += rc(x, 56 + r * 15, 16, 12, '#ece6da', {op: own ? .25 + srnd() * .7 : .1 + srnd() * .5}); });
+  s += tx(437, 248, 'window 2 of each answer', {a: 'middle', s: 12.5});
+  s += ar(530, 140, 572, 140, id);
+  const cos = [['A', .62, true], ['B', .39], ['C', .41], ['D', .30], ['E', .35]];
+  cos.forEach(([n, v], i) => { const y = 56 + i * 34; s += tx(590, y + 14, n, {s: 13.5, c: 'var(--ink)'}) + rc(608, y + 2, v * 160, 14, '#5a5a66', {r: 2}) + tx(612 + v * 160, y + 14, v.toFixed(2), {s: 12.5, f: 'var(--fm)'}); });
+  s += ar(745, 140, 787, 140, id);
+  [...cos].sort((a, b) => b[1] - a[1]).forEach(([n, v, own], i) => { const y = 56 + i * 34; s += rc(800, y, 160, 26, own ? '#0f3a33' : '#141419', {r: 4, st: own ? 'var(--S)' : '#2c2c33'}) + tx(812, y + 18, `${i + 1}. ${n}  ${v.toFixed(2)}`, {s: 13.5, f: 'var(--fm)', c: own ? 'var(--ink)' : 'var(--soft)'}) + (own ? tx(948, y + 18, 'own', {a: 'end', s: 12.5, c: 'var(--S)', w: 600}) : ''); });
+  s += tx(880, 248, 'own answer first = hit', {a: 'middle', s: 13, c: 'var(--S)', w: 600});
+  s += tx(500, 282, 'Repeat with every answer\'s window 1 as the query.   top-1 = hits ÷ queries.', {a: 'middle', s: 14, c: 'var(--ink)', w: 600}) + tx(500, 302, 'chance = 1 ÷ number of candidates ≈ 0.5–1.7 %.   Similarity values in this sketch are illustrative.', {a: 'middle', s: 13});
+  $('retFig').innerHTML = dsv(1000, 316, s, 'Retrieval computation', id);
+}
+
+// training of up-projections
+let trCur = 'SAE';
+function drawTrain() {
+  const sae = trCur === 'SAE', col = sae ? FC.S : FC.M, id = 't'; _sd = 3; let s = '';
+  const col4 = (x, y, n, c) => { let o = ''; for (let r = 0; r < n; r++) o += rc(x, y + r * 13, 16, 10, c, {op: .3 + srnd() * .6}); return o; };
+  s += tx(70, 30, 'hidden state x', {a: 'middle', w: 600, s: 14, c: 'var(--ink)'}) + col4(62, 70, 10, FC.T) + tx(70, 214, '4,096', {a: 'middle', s: 13, f: 'var(--fm)'}) + tx(70, 232, 'one token,', {a: 'middle', s: 12.5}) + tx(70, 248, 'L18 or L34', {a: 'middle', s: 12.5});
+  s += `<path d="M94,80 L190,52 L190,218 L94,190 Z" fill="${col}" opacity=".16" stroke="${col}"/>` + tx(142, 140, 'encoder', {a: 'middle', s: 13, c: 'var(--ink)'});
+  const lit = new Set([2, 7, 11]);
+  s += tx(215, 30, sae ? 'features' : 'hidden units', {a: 'middle', w: 600, s: 14, c: col});
+  for (let r = 0; r < 13; r++) s += rc(207, 50 + r * 13, 16, 10, sae && !lit.has(r) ? '#18181d' : col, {op: sae ? (lit.has(r) ? .9 : 1) : .3 + srnd() * .6});
+  s += rc(203, 46, 24, 172, 'none', {st: col, sw: 1.5, r: 3, dash: '4 3'});
+  s += tx(215, 236, sae ? '16,384 (4×) / 8,192 (2×)' : '8,192 (2×)', {a: 'middle', s: 12.5, f: 'var(--fm)'}) + tx(215, 252, sae ? 'only 64 non-zero' : 'all non-zero (GELU)', {a: 'middle', s: 12.5}) + tx(215, 268, 'these are the features used', {a: 'middle', s: 12.5, c: col}) + tx(215, 284, 'on this page', {a: 'middle', s: 12.5, c: col});
+  s += `<path d="M240,52 L336,80 L336,190 L240,218 Z" fill="${col}" opacity=".16" stroke="${col}"/>` + tx(288, 140, 'decoder', {a: 'middle', s: 13, c: 'var(--ink)'});
+  s += tx(360, 30, 'rebuilt x̂', {a: 'middle', w: 600, s: 14, c: 'var(--ink)'}) + col4(352, 70, 10, FC.T) + tx(360, 214, '4,096', {a: 'middle', s: 13, f: 'var(--fm)'});
+  s += `<path d="M70,300 V312 H360 V300" fill="none" stroke="var(--chance)" stroke-width="1.5"/>` + tx(215, 332, 'training loss: make x̂ match x (FVU)', {a: 'middle', s: 13.5, c: 'var(--chance)', w: 600});
+  s += tx(215, 350, sae ? 'Adam 2·10⁻⁴, top-64 + AuxK, 2 epochs' : 'Adam 10⁻³, plain reconstruction, 2 epochs', {a: 'middle', s: 12.5});
+  s += rc(430, 230, 200, 110, '#141419', {r: 8, st: '#2c2c33'}) + tx(530, 254, 'Training data', {a: 'middle', s: 14, w: 600, c: 'var(--ink)'}) + tx(530, 276, '1,593 other pilot answers', {a: 'middle', s: 13}) + tx(530, 296, '≈ 25M token states', {a: 'middle', s: 13}) + tx(530, 316, 'none of the 800 scored', {a: 'middle', s: 13});
+  s += ar(428, 300, 372, 326, id, {dash: '4 3'});
+  s += tx(800, 30, 'Check on held-out answers', {a: 'middle', w: 600, s: 14, c: 'var(--ink)'});
+  const qx = 690, qw = 120;
+  for (let L = 1; L <= 12; L++) s += rc(qx, 48 + (12 - L) * 12, qw, 9, L === 8 ? col : '#24242b', {r: 1.5});
+  s += tx(qx + qw / 2, 212, 'Qwen3-8B', {a: 'middle', s: 13}) + tx(qx - 10, 48 + 4 * 12 + 30, 'swap in x̂ at', {a: 'end', s: 12.5, c: col}) + tx(qx - 10, 48 + 4 * 12 + 46, 'its layer', {a: 'end', s: 12.5, c: col});
+  s += ar(372, 120, qx - 4, 48 + 4 * 12 + 4, id, {c: col, q: [520, 60]});
+  s += ar(qx + qw + 4, 64, 862, 64, id) + rc(866, 46, 126, 36, '#141419', {r: 6, st: '#2c2c33'}) + tx(929, 69, 'next-token loss', {a: 'middle', s: 13, c: 'var(--ink)'});
+  s += tx(929, 108, 'compare with', {a: 'middle', s: 12.5}) + tx(929, 126, 'real x and with', {a: 'middle', s: 12.5}) + tx(929, 144, 'x = its average', {a: 'middle', s: 12.5});
+  s += tx(835, 252, 'CE recovered: 1 = as good as real x', {a: 'middle', s: 13, c: 'var(--chance)', w: 600}) + tx(835, 272, 'gate: FVU < 0.35 and CE recovered ≥ 0.5', {a: 'middle', s: 13});
+  s += tx(835, 292, sae ? 'SAE: FVU 0.24–0.38, recovered 0.94–0.96' : 'MLP: FVU 0.011–0.018, recovered 0.999', {a: 'middle', s: 13, f: 'var(--fm)', c: col});
+  $('trainFig').innerHTML = dsv(1000, 362, s, 'Up-projection training', id);
+}
+seg('trSel', [['SAE', 'TopK SAE'], ['MLP', 'MLP']], trCur, v => { trCur = v; drawTrain(); });
+drawTrain();
+
+// whitening
+{
+  const id = 'w'; let s = ''; _sd = 9;
+  const g = () => { let t = 0; for (let i = 0; i < 6; i++) t += srnd(); return t - 3; };
+  const P = Array.from({length: 110}, () => [g(), g()]);
+  const cloud = (cx, cy, sx, sy, rot) => P.map(([a, b]) => { const x = a * sx, y = b * sy, ca = Math.cos(rot), sa = Math.sin(rot); return `<circle cx="${cx + x * ca - y * sa}" cy="${cy + x * sa + y * ca}" r="2.6" fill="#ece6da" opacity=".8"/>`; }).join('');
+  const T = [['raw: one direction is loud', 165], ['find the main directions (PCA)', 500], ['whitened: every direction equal', 835]];
+  s += T.map(([t, x]) => tx(x, 22, t, {a: 'middle', s: 14.5, w: 600, c: 'var(--ink)'})).join('');
+  s += cloud(165, 135, 46, 8, -.42) + cloud(500, 135, 46, 8, -.42) + cloud(835, 135, 26, 26, 0);
+  const ca = Math.cos(-.42), sa = Math.sin(-.42);
+  s += ar(500, 135, 500 + 120 * ca, 135 + 120 * sa, id, {c: 'var(--chance)', w: 2.2}) + ar(500, 135, 500 - 26 * sa, 135 + 26 * ca, id, {c: 'var(--chance)', w: 2.2});
+  s += tx(500 + 124 * ca + 4, 135 + 120 * sa - 6, 'direction 1', {s: 12.5, c: 'var(--chance)'}) + tx(500 - 30 * sa + 6, 135 + 30 * ca + 14, 'direction 2', {s: 12.5, c: 'var(--chance)'});
+  s += ar(300, 135, 345, 135, id) + ar(655, 135, 700, 135, id);
+  s += tx(165, 236, 'cosine is ruled by direction 1', {a: 'middle', s: 13}) + tx(500, 236, 'rotate onto 256 directions', {a: 'middle', s: 13}) + tx(835, 236, 'rescale each to the same spread', {a: 'middle', s: 13});
+  $('whFig').innerHTML = dsv(1000, 250, s, 'Whitening', id);
+}
+
+// metrics
+{
+  const id = 'm'; let s = ''; _sd = 21;
+  const g = () => { let t = 0; for (let i = 0; i < 6; i++) t += srnd(); return t - 3; };
+  const T = [['Domains: η² and accuracy', 125], ['PR: how many directions', 375], ['CKA: same arrangement?', 625], ['Nested windows', 875]];
+  s += T.map(([t, x]) => tx(x, 22, t, {a: 'middle', s: 14.5, w: 600, c: 'var(--ink)'})).join('');
+  [['math', 70, 80], ['code', 170, 85], ['stem', 85, 170], ['chat', 180, 165]].forEach(([d, cx, cy]) => { for (let i = 0; i < 22; i++) s += `<circle cx="${cx + g() * 17}" cy="${cy + g() * 17}" r="3" fill="${DCOL[d]}" opacity=".85"/>`; s += `<circle cx="${cx}" cy="${cy}" r="5" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`; });
+  s += [['math', 52], ['code', 98], ['stem', 144], ['chat', 190]].map(([d, x]) => tx(x, 210, d, {a: 'middle', s: 12.5, c: DCOL[d], w: 600})).join('');
+  s += tx(125, 228, 'η²: share of spread between the', {a: 'middle', s: 12.5}) + tx(125, 244, 'domain centres (rings) vs all spread', {a: 'middle', s: 12.5}) + tx(125, 262, 'accuracy: nearest ring is right?', {a: 'middle', s: 12.5});
+  const b1 = [1, .9, .85, .8, .75, .7, .66, .62, .6, .57], b2 = [1, .14, .1, .08, .07, .06, .05, .05, .04, .04];
+  b1.forEach((v, i) => s += rc(272 + i * 10, 115 - v * 70, 7, v * 70, '#338ced'));
+  b2.forEach((v, i) => s += rc(392 + i * 10, 115 - v * 70, 7, v * 70, '#ece6da'));
+  s += tx(300, 134, 'spread out', {a: 'middle', s: 12.5}) + tx(310, 150, 'PR high: 100–300', {a: 'middle', s: 12.5}) + tx(440, 134, 'one loud direction', {a: 'middle', s: 12.5}) + tx(440, 150, 'PR low: 4–8 (MLP)', {a: 'middle', s: 12.5});
+  s += tx(375, 228, 'bars: variance along each', {a: 'middle', s: 12.5}) + tx(375, 244, 'direction, largest first', {a: 'middle', s: 12.5});
+  const mat = (x0, y0, jit) => { _sd = 33; let o = ''; for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const base = i === j ? 1 : (Math.floor(i / 2) === Math.floor(j / 2) ? .7 : .15); const v = Math.min(1, Math.max(0, base + (i === j ? 0 : (srnd() - .5) * jit))); o += rc(x0 + j * 15, y0 + i * 15, 13, 13, '#338ced', {op: .12 + v * .85}); } return o; };
+  s += mat(530, 60, .2) + mat(630, 60, .35) + tx(574, 165, 'rep A', {a: 'middle', s: 12.5}) + tx(674, 165, 'rep B', {a: 'middle', s: 12.5}) + tx(616, 110, '≈', {a: 'middle', s: 18, c: 'var(--ink)'});
+  s += tx(625, 228, 'window-to-window similarity', {a: 'middle', s: 12.5}) + tx(625, 244, 'pattern of two representations,', {a: 'middle', s: 12.5}) + tx(625, 262, 'compared: 1 = same pattern', {a: 'middle', s: 12.5});
+  s += rc(790, 60, 170, 14, '#26262e', {r: 3}) + rc(875, 60, 85, 14, '#338ced', {r: 3}) + tx(917, 71, '512', {a: 'middle', s: 12, f: 'var(--fm)', c: '#0b0b0d', w: 600}) + `<path d="M790,82 v6 H960 v-6" fill="none" stroke="#ece6da"/>` + tx(875, 106, '1,024-token window containing it', {a: 'middle', s: 12.5});
+  s += ar(820, 200, 940, 160, id, {c: '#338ced', w: 2}) + ar(820, 200, 935, 140, id, {c: '#ece6da', w: 2}) + `<path d="M865,185 Q872,176 868,168" fill="none" stroke="var(--chance)" stroke-width="1.5"/>`;
+  s += tx(875, 228, 'cosine between the two', {a: 'middle', s: 12.5}) + tx(875, 244, 'window vectors (same answer)', {a: 'middle', s: 12.5}) + tx(875, 262, 'small angle = same direction', {a: 'middle', s: 12.5});
+  s += [250, 500, 750].map(x => `<line x1="${x}" x2="${x}" y1="10" y2="266" stroke="var(--grid)"/>`).join('');
+  $('metFig').innerHTML = dsv(1000, 276, s, 'Measurement sketches', id);
+}
 
 // glossary
 const GN = [['Representations (row names)'], ...Object.keys(SHORT).filter(r => !r.includes('-rand')).map(r => [SHORT[r], DESC[r]]), ['… init', 'Any SAE or MLP name + "init": the same network with random, untrained weights. A control: what a random up-projection gives without training.']];
@@ -516,6 +658,16 @@ function render(D) {
   });
   seg('hPair', PAIRS.map(([p, n]) => [p, n]), hp, v => { hp = v; hero(); });
   seg('hK', [['1024','1,024'],['2048','2,048']], '1024', v => { hk = +v; hero(); });
+
+  // ---------- waffle of real hits
+  let wafRep = 'T-aux-mean';
+  const wafDraw = () => {
+    const r = ret(wafRep, 'rand1~rand2', 1024), hits = Math.round(r.top1 * r.n);
+    $('waf').innerHTML = Array.from({length: r.n}, (_, i) => `<i style="${i < hits ? 'background:' + col(wafRep) : ''}"></i>`).join('');
+    $('wafNote').textContent = `${SHORT[wafRep]}: ${hits} of ${r.n} random pairs pick their own answer first (top-1 ${f2(r.top1)}). Each square is one pair, filled = hit (order arbitrary). By chance about ${Math.max(1, Math.round(r.chance * r.n))} would.`;
+  };
+  seg('wafSel', [['T-aux-mean', 'T-aux mean'], ['T-aux-last', 'T-aux last'], ['U150-ctx-L24', 'U150 full'], ['S34-4x-mean', 'SAE L34 4×'], ['M34-2x-mean', 'MLP L34 2×']], wafRep, v => { wafRep = v; wafDraw(); });
+  wafDraw();
 
   // ---------- answer strip
   let sk = 1024;
