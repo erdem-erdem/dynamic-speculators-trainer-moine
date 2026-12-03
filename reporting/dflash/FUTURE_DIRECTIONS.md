@@ -107,6 +107,12 @@ Literature review and small-generator designs W1–W10 (Zhyper-diag, Mix-K at st
 | Block-level routing: mixture-of-LoRA-experts per DFlash block (G6, R27) | open | future_suggestions §7, roadmap R27, ANALYSIS24K #3 |
 | Learned per-prompt scale (R28). M4's per-row oracle coefficient was worth +0.06–0.10 τ; check first on validation → test | open | roadmap R28, [M4.md](M4.md) |
 | Doc-to-LoRA Perceiver / token-level conditioning | open (highest cost) | core-matrix doc §3, §5 |
+| Long horizon, parked 2026-12-03 (user: not now): **incremental refresh** ΔW_t = ΔW_{t−1} + G(window_t, ΔW_{t−1}), a learned update rule; needs unrolled training | parked | longhorizon chat 2026-12-03; `dflash_port/longhorizon/ROADMAP.md` |
+| Long horizon, parked: **LoRA-bank mixing**, the generator outputs only mixing weights over K learned LoRAs; a refresh re-mixes | parked | same |
+| Long horizon, parked: **drafter-error input**, give the generator where the drafter was rejected in the recent window (free from verification) | parked | same |
+| Long horizon, parked: **window-reading generator**, learned queries cross-attend over the window's states and output the LoRA | parked | same |
+| Long horizon, parked: **triggered refresh**, refresh when acceptance drops instead of every P tokens | parked | same |
+| Long horizon, parked: **position-only baseline** ΔW(t), and a static LoRA trained on long traces, as the bars a window-conditioned generator must beat | parked | same |
 
 ## 5. Bounds and positive controls (is there anything to learn?)
 

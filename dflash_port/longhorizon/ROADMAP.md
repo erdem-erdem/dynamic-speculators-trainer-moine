@@ -4,6 +4,10 @@
 > discriminability / no down-projection, an embedding model instead of the encoder; Nemotron first). Method framing
 > and TTS-as-bar: `reporting/dflash/experiment_suggestions/longhorizon_method_ideation_2026-12-02.md`.
 > [m] = measured, with source.
+>
+> **Current focus (2026-12-03, user): WINPROBE**, atomic checks of what windows of thinking answers hold, in target
+> states, UltraBERT-150M/380M, a TopK SAE and (bonus) an MLP up-projection: `dflash_port/winprobe/` (PLAN, TODO,
+> PROGRESS); report `reporting/dflash/WINPROBE.md`. The phases below wait. Ideas beyond the user's are parked in `reporting/dflash/FUTURE_DIRECTIONS.md` §4.
 
 ## Where we start
 
