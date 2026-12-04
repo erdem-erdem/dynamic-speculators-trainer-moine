@@ -49,7 +49,7 @@ By domain (train):
 | stem | 26,980 | 199 | 2,761 | 704 | 79.7 % | 5.4 / 74.5 / 19.0 | 6.2 % | 0.7 % | 0.0 % |
 | chat | 26,980 | 418 | 1,240 | 828 | 59.9 % | 11.3 / 33.5 / 22.4 | 2.0 % | 0.9 % | 0.8 % |
 
-- math + code are 49 % of the rows but 79 % of all tokens (617M of 783M).
+- math + code are 46 % of the rows but 79 % of all tokens (617M of 783M).
 - Validation and test match train closely: thinking means 7,458 and 7,553, answer means 808 and 982, and 1.3 % / 2.3 %
   of rows hit the cap.
 - **OOD v4** (1,010 rows, 4.6M tokens) is shorter overall: mean thinking 3,850, answer 430. aime25 is the long
@@ -97,5 +97,5 @@ numbers: `generation/lengths.parquet` (on HF) and `stats.json` (percentiles per 
 
 - One sample per prompt (seed 0). No correctness filtering. The answers are the target's own distribution, not checked
   for correctness.
-- Code train is ~17 % smaller than the other domains (see above).
+- Code train has 23 % fewer rows than stem or chat (18 % fewer than math) (see above).
 - OOD v4 prompts are shared with the non-thinking OOD v4 set; the contamination notes of that set apply.
