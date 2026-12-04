@@ -291,3 +291,17 @@ def test_serving_export_refuses_block_drafter_runs(tmp_path):
     )
     with pytest.raises(NotImplementedError, match="serving port"):
         export_run(None, tmp_path, tmp_path / "bundle")
+
+
+def test_anchor_basis_supervised():
+    """LHTRAIN cut-point rows: the density counts loss-mask tokens, not the context."""
+    family = drafter_family(_cfg(), _bank(anchor_basis="supervised"))
+    family.check_drafter(_drafter())
+    batch = _batch()
+    batch["loss_mask"] = torch.zeros_like(batch["loss_mask"])
+    batch["loss_mask"][:, : SEQ // 2] = 1
+    extra, _ = family.microbatch(batch, training=True)
+    assert extra["max_anchors"] == family.max_anchors(SEQ // 2)
+    default = drafter_family(_cfg(), _bank())
+    default.check_drafter(_drafter())
+    assert default.microbatch(batch, training=True)[0]["max_anchors"] == default.max_anchors(SEQ)

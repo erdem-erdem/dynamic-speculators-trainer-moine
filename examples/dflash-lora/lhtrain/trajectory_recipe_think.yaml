@@ -1,0 +1,44 @@
+# LHTRAIN Track A (2026-12-04): the thinking-mode Qwen3-8B answers, cut-point release t0001-cut-v1
+# (scripts/dflash_port/lhtrain/build_cut_release.py, derived from t0001-nemotron-100k; local only).
+# Same models / layers as the release's cache_spec (the EAGLE-3 v1 layout); context 40,960 (D: 8K limits lifted).
+models:
+  target: Qwen/Qwen3-8B
+  target_revision: main
+  drafter: RedHatAI/Qwen3-8B-speculator.eagle3
+  drafter_revision: main
+dataset:
+  source: openeurollm/Nemotron-Post-Training-Dataset-v2-decontaminated
+  revision: 789a044d6f305996098ef340b4264cfc022ed12a
+  configuration: default
+  split: math
+  category: math
+  sample_limit: null
+hidden_states:
+  layer_ids: [2, 18, 33, 36]
+  dtype: bfloat16
+  sequence_length: 40960
+responses:
+  context_length: 40960
+  max_tokens: 32768
+lora:
+  rank: 32
+  alpha: 64
+  dropout: 0.05
+  target_modules: [o_proj, v_proj]
+training:
+  token_budget: 40960
+  noise_std: 0.05
+  ttt_steps: 3
+  ttt_step_loss_decay: 1.0
+  gradient_checkpointing: false
+execution:
+  draft_attn_impl: simple_flex_attention
+  n_workers: 1
+conditioning:
+  max_examples: 8
+  states: prompt
+hub:
+  mode: consumer
+  trajectories_repo: erdem-erdem/dyn-spec-qwen3-8b-thinking-v1
+  trajectories_revision: b927a3dd9e9b41416d29254a030e6dcf18fee336
+  release: t0001-cut-v1

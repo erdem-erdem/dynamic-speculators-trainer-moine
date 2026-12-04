@@ -1,0 +1,56 @@
+# LHTRAIN Track A (2026-12-04): newmix/training_recipe_kl_r64.yaml on the thinking cut-point release t0001-cut-v1;
+# changes: dataset/hub (= trajectory_recipe_think.yaml), sequence_length and token_budget 40,960, responses context
+# 40,960, anchor_basis supervised (anchors at 0.0625 of the loss span, not of the 36K-token context).
+models:
+  target: Qwen/Qwen3-8B
+  target_revision: b968826d9c46dd6066d109eabc6255188de91218
+  drafter: z-lab/Qwen3-8B-DFlash-b16
+  # Per box: machine.local.yaml (setup.sh --prepare-drafter) supplies the
+  # commit SHA; real runs refuse while this placeholder is unresolved.
+  drafter_revision: PIN_AT_P0
+dataset:
+  source: openeurollm/Nemotron-Post-Training-Dataset-v2-decontaminated
+  revision: 789a044d6f305996098ef340b4264cfc022ed12a
+  configuration: default
+  split: math
+  category: math
+  sample_limit: null
+hidden_states:
+  # Drafter aux layers (z-lab target_layer_ids [1,9,17,25,33] + 1), then the
+  # final verifier state 36 for supervision.
+  layer_ids: [2, 10, 18, 26, 34, 36]
+  dtype: bfloat16
+  sequence_length: 40960
+responses:
+  context_length: 40960
+  max_tokens: 32768
+lora:
+  rank: 64
+  alpha: 128
+  dropout: 0.05
+  target_modules: [o_proj, v_proj]  # bank-v1 field; train configs set targets
+training:
+  token_budget: 40960
+  noise_std: 0.05  # EAGLE-3 only; DFlash adds no hidden-state noise
+  ttt_steps: 3  # EAGLE-3 only
+  ttt_step_loss_decay: 1.0
+  gradient_checkpointing: false
+  block_drafter:  # presence selects the DFlash family
+    loss_fn: kl_div
+    per_position_loss_weight: dpace
+    dflash_decay_gamma: 4.0  # upstream default
+    dpace_alpha: 0.5  # upstream default
+    anchor_density: 0.0625  # 512 anchors per 8192 tokens (upstream default)
+    validation_anchor_seed: 0
+    anchor_basis: supervised
+execution:
+  draft_attn_impl: simple_flex_attention
+  n_workers: 1
+conditioning:
+  max_examples: 8
+  states: prompt
+hub:
+  mode: consumer
+  trajectories_repo: erdem-erdem/dyn-spec-qwen3-8b-thinking-v1
+  trajectories_revision: b927a3dd9e9b41416d29254a030e6dcf18fee336
+  release: t0001-cut-v1
