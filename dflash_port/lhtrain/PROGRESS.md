@@ -83,3 +83,6 @@
   - A4: server GPU 5, trainer GPU 6, started 14:48 (GPUs freed by the stop; no need to wait).
   - A5: server GPU 0, trainer GPU 1, queued until the 24K lanes print `FEAT24K LANES DONE` and GPUs 0–1 are empty.
   - A1–A3 keep the shared extractor on GPU 7 (now 3 trainers instead of 5).
+- **15:55 UTC: FEAT24K done** (B1 / B2 trained and evaluated). Report `reporting/dflash/FEAT24K.md`: B1 and B2 match B0
+  on validation / test / OOD v4 (all Δ vs B0 within ±0.015 τ, CIs include 0); both beat static and AMB on val/test.
+  Reading controls (domain-mean ΔW, GENDIAG) pending a free GPU. A5 started on GPUs 0/1 (server 0, trainer 1).
