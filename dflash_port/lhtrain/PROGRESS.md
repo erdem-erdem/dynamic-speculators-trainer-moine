@@ -76,3 +76,10 @@
     Data-bound: a second extractor would roughly halve it but takes a trainer GPU (user split: 1 vLLM + 5 trainers).
 - **14:23 UTC: A1–A5 launched** (`scripts/dflash_port/lhtrain/train.sh`, GPUs 2–6, extractor GPU 7, W&B on, key from the
   environment only; logs `output/dflash-lora/lhtrain/logs/train/`; runs `/workspace/yusuf/runs/dflash/think100k/`).
+- **14:47 UTC (user): A4/A5 stopped** (≈ 25 min in, < 50 updates) to un-load the shared extractor; partial dirs renamed
+  `*.killed-20261204-shared-extractor`. They restart from zero, **each with its own extractor**
+  (`scripts/dflash_port/lhtrain/big_arm.sh`; recipes now use ports 8001 / 8002, `/dev/shm/lhtrain-online-a4|a5`,
+  provenance `vllm-provenance-a4|a5`). Same data order, draws, seed and schedule; only timing differs.
+  - A4: server GPU 5, trainer GPU 6, started 14:48 (GPUs freed by the stop; no need to wait).
+  - A5: server GPU 0, trainer GPU 1, queued until the 24K lanes print `FEAT24K LANES DONE` and GPUs 0–1 are empty.
+  - A1–A3 keep the shared extractor on GPU 7 (now 3 trainers instead of 5).

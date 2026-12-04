@@ -34,12 +34,12 @@ architecture:
   condition_dim: 32
 online:
   activation_store: null  # online extraction from the shared server (D4)
-  endpoint: http://127.0.0.1:8000/v1
-  shared_dir: /dev/shm/lhtrain-online
+  endpoint: http://127.0.0.1:8002/v1  # own extractor (user 2026-12-04: one server per big-generator arm)
+  shared_dir: /dev/shm/lhtrain-online-a5
   ram_cache_gib: 64
   summary_pool: last
   summary_window: 1024
   summaries_upfront: false  # inputs pooled from each row's own extraction
-provenance_dir: output/dflash-lora/lhtrain/vllm-provenance
+provenance_dir: output/dflash-lora/lhtrain/vllm-provenance-a5
 adapter:
   head_sharing: per_type
