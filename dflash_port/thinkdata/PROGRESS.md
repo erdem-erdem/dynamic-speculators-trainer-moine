@@ -26,3 +26,10 @@
   ~8K context × 144 KB/token ≈ 47 GB read per step), not by preemption. FP8 KV would roughly double it but changes the
   numerics of the target answers, so it was not used. Projection for the train rows: ~0.75B tokens at ~14K tok/s
   ≈ 15 h, so the run ends around 07:00 UTC on 2026-12-04.
+
+## 2026-12-04
+- 05:00 UTC: 53,472 / 102,210 rows done (0.64B generated tokens). Math is complete, code has 43 rows in flight, and
+  stem (21.5K) and chat (27K) remain. ~17K tok/s in total; ~2 h left.
+- User asked to push the data to HF (token passed via env only; the stored `~/.cache/huggingface/token` is untouched).
+  Target: **private** dataset repo `erdem-erdem/dyn-spec-qwen3-8b-thinking-v1` (the name the release already
+  carries). Script `scripts/dflash_port/thinkdata/upload_hf.py`.
