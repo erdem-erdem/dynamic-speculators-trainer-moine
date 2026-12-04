@@ -23,6 +23,9 @@ Background: [`../longhorizon/PLAN.md`](../longhorizon/PLAN.md) (metric §4, meth
 | D4 | Target states for Track A: **online extraction, shared vLLM servers**, no store. Per-request files in `/dev/shm` (256 GB tmpfs) | user (2026-12-04, after STORAGE.md) |
 | D5 | Track B baselines: the existing NEWMIX 24K big generator r64 (last-token T-aux; test τ 6.163) and static r64 (6.102), same recipe; only the input changes | user |
 | D6 | Track B uses the existing `activation-store-newmix24k` (no extraction). 2 GPUs | user ("everything is available") |
+| D7 | Track A runs **5 arms**: AMB r64 and big generator r64, each with window-mean and last-token-at-c conditions, plus static-long r64 (§3) | user 2026-12-04 |
+| D8 | Track A trains **1 epoch**: 5,556 updates (100K / 18), 783M tokens. More epochs only if the curves are still rising | user |
+| D9 | Eval rows (thinking val 600 / test 600 / OOD v4 1,010; 15M tokens) go into a **small raw eval store** (≈ 0.74 TB), extracted once. Training stays online (D4) | user |
 
 ## 2. Training-code limits to lift (both tracks; Track A needs all of them)
 
@@ -49,6 +52,12 @@ suite runs before any training starts.
 | **A1 AMB-long, window mean** (main) | D2 + D3 | the method |
 | **A2 static-long r64** | static LoRA, same data and steps | separates long data from the generator |
 | **A3 AMB-long, last token at c** | D2 with today's summary type, taken at c | is the window mean better in training, not only in WINPROBE's probe? |
+| **A4 big generator-long, window mean** | big generator r64 (ΔW = B(x)A(x), trunk as NEWMIX `pt256`), cut-point objective, D3 condition | AMB vs big generator on long data (big led AMB by +0.054 τ at 102K short) |
+| **A5 big generator-long, last token at c** | A4 with the last-token condition | the condition question for the big generator too |
+
+All five share the data order, seed, cut-point sampler (P and c draws), schedule (1 epoch = 5,556 updates, 18 rows per
+update, LR 1e-4, KL, warm-up 100) and evaluation. They differ only in the adapter and the condition, so A1−A3 and
+A4−A5 isolate the condition, A1−A4 and A3−A5 the adapter, and A1/A4 − A2 the generator itself.
 | References, no training | base drafter; AMB r64 NEWMIX-102K (existing) with refresh P ∈ {0, …, 2048}; static r64 102K | zero line; today's model zero-shot on long answers |
 
 Evaluation (longhorizon PLAN §4): τ(t) per 1,024-token bin on the thinking validation / test / OOD v4, for every arm ×
@@ -88,17 +97,17 @@ encoded whole (WINPROBE ran UltraBERT on inputs up to 32,768 tokens). In WINPROB
 | A-eval store | ≈ 2 – 3 | 3 | raw eval store of the thinking val / test / OOD v4 (0.74 TB) | fill compare |
 | A-baselines | ≈ 3 – 6 | 3, 4 | base / AMB-102K × P / static-102K on thinking test + OOD | base reproduces R0 drift |
 | A-smoke | ≈ 10 – 11 | 2–7 | 60 updates each of A1/A2/A3 with 1, 2 and 3 servers: s/update and data wait | sets the server:trainer ratio and the epoch count |
-| **A-train** | ≈ 11 – … | 2–7 | e.g. 2 vLLM servers + 3 trainers (A1, A2, A3) + 1 GPU for evals, or 3 + 3, as the smoke says | W&B, private HF snapshots |
+| **A-train** | ≈ 11 – … | 0–7 | 5 trainers (A1–A5) + 3 shared vLLM servers (the 24K track has finished by then). The smoke sets the split; if the trainers are data-bound, the big-generator pair (A4, A5) starts after the AMB pair | W&B, private HF snapshots |
 | A-eval + report | after training | 0–7 | matrix arms × P, curves, AUG, CIs → `reporting/dflash/LHTRAIN.md` | — |
 
-**Track A training time** is unknown until the smoke. The epochs are a decision (§6): 1 epoch = 5,556 updates
-(100K / 18); 3 epochs = 16,667. At an assumed 5–10 s per update, one epoch is 8–15 h and three are 1–2 days.
+**Track A training time** is unknown until the smoke. 1 epoch = 5,556 updates (D8). At an assumed 5–10 s per update,
+that is 8–15 h per arm if the extractors keep up. With 5 trainers on 3 servers (≈ 1.7 trainers per server), expect the
+upper end or more; the smoke gives the number.
 
 ## 6. Open (to decide)
 
-- Track A epochs: 1 (783M tokens, 1.7× the tokens of NEWMIX 102K × 3 epochs) or 3.
-- Track A arms: A1 + A2 + A3 as proposed, or a different set.
-- Eval store for the thinking eval sets (0.74 TB), or online eval.
+- Nothing blocking. Epochs, arms and eval store were decided on 2026-12-04 (D7–D9). The server:trainer split and
+  whether all five arms run at once are measured in the smoke and recorded in PROGRESS.
 
 ## 7. Risks
 
