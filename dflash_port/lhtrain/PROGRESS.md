@@ -39,3 +39,30 @@
 
 - P ∈ {256, 512, 1024, 2048}, equal rows per P; P = 0 is evaluated with the c = 0 adapter kept (PLAN D10).
 - Refresh eval: recompute first, stale K/V second (D11). Implementation by virtual rows (D12).
+
+### 2026-12-04: Track A code (worktree `../lhtrain-wt`, branch `lhtrain-dev`, merged into main)
+
+- 12:23 UTC: my edit of `online_activations.py` / `campaign_train.py` broke the first B1/B2 relaunch at start (lanes import
+  the live tree). Since then Track A code is developed in a git worktree and merged only after tests.
+- W&B 401 on the second relaunch: the pasted key was cut one character short; 12:28 relaunch with the full key (env only).
+- **Window mean** (`online.summary_pool: window_mean`, `summary_window: 1024`): fp32 mean of layers 2–34 over the
+  1,024 positions before the boundary. Recorded as `summary_pool.json` next to a run; evaluation refuses a mismatch.
+  Stored last-token summary entries are never used with another pool.
+- **Cut-point release** `t0001-cut-v1` (`scripts/dflash_port/lhtrain/build_cut_release.py`, local only): 101,200 rows,
+  exactly 25,300 per P; 466.7M tokens to extract per epoch (783M for whole rows), 81.0M supervised. Overlap check in
+  NEWMIX format: 1,200 evaluated rows vs 100,000 train rows by id, prompt hash and full-token hash: 0.
+- **Anchors** (`block_drafter.anchor_basis: supervised`): the density counts loss-span tokens, so a 36K-context row with
+  a 256-token span gets 16 anchors, not 2,250. The default (`packed`) is left out of the drafter identity.
+- **No up-front summaries** (`online.summaries_upfront: false`): the prompt-summary pass would extract prompt + c for
+  every row (almost a second pass); inputs are pooled from each row's own full extraction instead.
+- Recipes `examples/dflash-lora/lhtrain/`: thinking training / trajectory recipes (40,960 context, token budget, responses),
+  A1–A5 and smoke recipes. Dry runs resolve.
+- **Refresh eval** `scripts/dflash_port/lhtrain/refresh_eval.py` (fork, commit 3acf5e7): base drafter identical block
+  for block to `drift.py` on 20 test rows; recompute and stale modes; ~55 rows/min/GPU at P=1024 (≈ 40 GPU-min per arm
+  for 2,210 rows). Target runs in-process, so **the 0.74 TB eval store (D9) is not needed** and was not built.
+  bf16 kernel tiling flips 0–1.7 % of blocks between segmentations (±0.01–0.02 τ per row).
+- Regression: 582 passed, 10 skipped; `test_activation_cache::evicts_lru` fails 2 of 3 times on main too (mtime LRU
+  under load), unrelated.
+- Extractor (`scripts/dflash_port/lhtrain/extractor.sh`, GPU 7, port 8000, `/dev/shm/lhtrain-online`): up 13:56 UTC
+  (`--max-model-len 40961` was refused; 40,960 is the model maximum).
+- 13:57 UTC: smoke, A1–A5 × 40 updates on GPUs 2–6 sharing the one extractor.
