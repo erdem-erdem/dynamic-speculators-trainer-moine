@@ -103,3 +103,20 @@
   Command, once allowed: `HF_TOKEN=… .venv/bin/python scripts/dflash_port/push_matrix.py
   examples/dflash-lora/matrices/feat24k_{tmean,ub150}.yaml --visibility private`.
 - Reference evals (thinking test, 600 rows, recompute, P=0): base τ 3.649; static r64 102K τ 4.225.
+- **17:06 UTC: reference evals done** (`output/dflash-lora/lhtrain/eval/{base,static102k,amb102k}/summary.json`).
+  τ overall and by answer position (1,024-token bins; recompute):
+
+  | Drafter | split | τ | 0K | 2K | 4K | 8K | 12K | 16K | 24K |
+  |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | base | test | 3.649 | 3.62 | 4.49 | 4.24 | 3.61 | 3.02 | 2.68 | 2.45 |
+  | static r64 102K | test | 4.225 | 3.76 | 4.71 | 4.74 | 4.40 | 3.95 | 3.54 | 3.28 |
+  | AMB r64 102K, P=0 | test | 4.266 | 3.73 | 4.69 | 4.74 | 4.46 | 4.09 | 3.71 | 3.44 |
+  | AMB r64 102K, P=256 / 1024 / 2048 | test | 4.260 / 4.261 / 4.259 | | | | | | | |
+  | base | OOD v4 | 3.966 | 3.70 | 4.97 | 4.68 | 3.73 | 2.97 | 2.81 | 3.22 |
+  | static r64 102K | OOD v4 | 4.416 | 3.87 | 5.20 | 5.17 | 4.54 | 3.72 | 3.55 | 3.90 |
+  | AMB r64 102K, P=0 | OOD v4 | 4.391 | 3.84 | 5.14 | 5.10 | 4.51 | 3.80 | 3.67 | 3.94 |
+  | AMB r64 102K, P=256 / 1024 / 2048 | OOD v4 | 4.410 / 4.405 / 4.400 | | | | | | | |
+
+  Reading: all drafters drift (peak at 2–4K, then falling; base loses ~45 % of its τ by 24K). Refreshing the existing
+  AMB (trained only at c = 0 on no-think data) changes τ by ≤ 0.02 at any P: zero-shot refresh does nothing. The
+  Track A arms test whether a model trained for refresh does better.
