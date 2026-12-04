@@ -95,3 +95,11 @@
 - `eval_arms.sh` queued: each arm is evaluated on the GPUs it frees as soon as it is DONE (recompute P 0–2048, then
   stale at P=1024; static P=0); when A1–A3 are all done the shared extractor stops and GPU 7 runs the FEAT24K reading
   controls (B1, B2).
+- **FEAT24K HF push: blocked.** After the digest fix, `push_matrix.py --visibility private` reached HF and got
+  `403 Forbidden: You don't have the rights to create a model under the namespace "erdem-erdem"` (the cached HF login on
+  this box is not erdem-erdem's). Passing the user's token through the environment was refused by the session's
+  permission check, so the pushes wait for the user. Runs are complete locally:
+  `/workspace/yusuf/runs/dflash/newmix24k/newmix24k-generator-attn-r64-3ep-kl-pt256-{tmean,ub150}`.
+  Command, once allowed: `HF_TOKEN=… .venv/bin/python scripts/dflash_port/push_matrix.py
+  examples/dflash-lora/matrices/feat24k_{tmean,ub150}.yaml --visibility private`.
+- Reference evals (thinking test, 600 rows, recompute, P=0): base τ 3.649; static r64 102K τ 4.225.
