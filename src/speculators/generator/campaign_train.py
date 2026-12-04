@@ -25,6 +25,7 @@ from speculators.generator.model import (
     detached_factors,
     factor_parameters,
 )
+from speculators.generator.summary_features import runtime_features
 from speculators.generator.tracking import ExperimentTracker, replay_campaign_history
 from speculators.train.utils import normalize_counted_metrics
 
@@ -628,6 +629,9 @@ def run_training(runtime, job, output, identity, *, lookahead, started=None):  #
         parameters, lr=cfg.optimization.lr, weight_decay=cfg.optimization.weight_decay
     )
     checkpoint = output / "checkpoint.pt"
+    features = runtime_features(runtime)
+    if features is not None and generator is not None:
+        features.record(output)  # evaluation checks it (offline_eval._load_trained)
     epoch_schedule = "epochs" in job
     hub_backups = "hub_repo" in job
     if hub_backups:

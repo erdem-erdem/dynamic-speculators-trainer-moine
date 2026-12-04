@@ -22,6 +22,7 @@ from speculators.data_generation.vllm_client import (
 from speculators.generator.activation_store import ActivationStore
 from speculators.generator.campaign_data import CampaignCorpus
 from speculators.generator.persistent_summaries import PersistentSummaries
+from speculators.generator.summary_features import SummaryFeatures
 
 HIDDEN_STATE_NDIM = 3
 
@@ -94,6 +95,10 @@ class OnlineActivations:
         self.client = client or openai.OpenAI(
             base_url=self.settings.endpoint, api_key="EMPTY", max_retries=0
         )
+        features = self.settings.summary_features
+        self.features = None if features is None else SummaryFeatures(features)
+        if self.features is not None:
+            report(f"Generator inputs from summary features: {self.features.identity}")
         store = self.settings.activation_store
         self.store = None if store is None else ActivationStore(store, bank)
         if self.store is not None:
@@ -197,6 +202,12 @@ class OnlineActivations:
                 raise ValueError("vLLM hidden-state dtype differs from the bank")
             boundary = self.rows[index]["prompt_length"]
             vector = states[boundary - 1, :-1].flatten().float().clone()
+        if self.features is not None:
+            # The generator input comes from the features file only.
+            if summary:
+                raise RuntimeError("Summary extraction requested with summary features")
+            self.ram.put(index, payload)
+            return payload
         with self.lock:
             self.summaries.setdefault(index, vector)
             self.summaries.move_to_end(index)
@@ -206,6 +217,9 @@ class OnlineActivations:
         return payload
 
     def prefetch(self, refs):
+        if self.features is not None:
+            # Summaries come from the features file (get_summary); never extract them.
+            refs = [ref for ref in refs if not ref["summary"]]
         # Never enqueue the entire lookahead: a bounded number of futures also
         # bounds already-decoded CPU tensors waiting for training to consume them.
         with self.lock:
@@ -223,6 +237,8 @@ class OnlineActivations:
                 continue
             if not key[1] and key[0] in self.ram.full:
                 continue
+            if key[1] and self.features is not None:
+                continue  # summaries come from the features file
             if key[1] and (key[0] in self.summaries or (key[0], False) in self.futures):
                 continue
             if len(self.futures) >= self.settings.buffered_examples:
@@ -285,6 +301,15 @@ class OnlineActivations:
         return result
 
     def get_summary(self, index):
+        if self.features is not None:
+            row = self.rows[index]
+            with self.lock:
+                value = self.summaries.get(index)
+            if value is None:
+                value = self.features.get(row["input_ids"][: row["prompt_length"]])
+                with self.lock:
+                    self.summaries.setdefault(index, value)
+            return value
         with self.lock:
             pending = self.futures.get((index, True))
             if index in self.summaries and pending is None:
@@ -386,6 +411,10 @@ class OnlineCorpus(CampaignCorpus):
             len(self.bank.hidden_states.layer_ids) - 1
         )
         self.summary_width = model.fc.weight.shape[1]
+        if self.cache.features is not None:
+            # Runtime.new_generator reads the input width from here.
+            self.summary_width = self.cache.features.width
+            self.summaries = {"last": torch.empty(0, self.summary_width)}
 
     def prepare_summaries(self, names, needed=None):
         return self.summary_store.prepare(
@@ -437,6 +466,8 @@ class OnlineCorpus(CampaignCorpus):
             "prompt_length": row["prompt_length"],
             "condition": "last",
         }
+        if self.cache.features is not None:
+            identity["condition"] = self.cache.features.identity
         return self.summary_root / (digest(identity) + ".pt")
 
     def references(self, indices, *, full):
@@ -444,6 +475,8 @@ class OnlineCorpus(CampaignCorpus):
         for index in dict.fromkeys(indices):
             if full:
                 refs.append({"index": index, "summary": False})
+            elif self.cache.features is not None:
+                continue  # inputs come from the features file, nothing to extract
             elif (
                 index not in self.cache.summaries
                 and not self.summary_path(index).is_file()

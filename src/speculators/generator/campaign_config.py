@@ -43,6 +43,13 @@ class ActivationStoreSettings(Settings):
     mode: Literal["read", "write"]
 
 
+class SummaryFeaturesSettings(Settings):
+    """Precomputed generator inputs per prompt (`generator/summary_features.py`)."""
+
+    path: Path
+    name: str
+
+
 class OnlineSettings(Settings):
     summary_cache_dir: Path = Path("output/generator-summary-cache")
     compiler_cache_dir: Path | None = Path("output/generator-compiler-cache")
@@ -59,6 +66,9 @@ class OnlineSettings(Settings):
     drafter_model_path: Path = Path("models/qwen3-8b-eagle3")
     # None: transient extraction only (unchanged behaviour).
     activation_store: ActivationStoreSettings | None = None
+    # None: the default condition (last prompt token, target layers 2..34).
+    # Otherwise every row's generator input comes from this file (LHTRAIN B1/B2).
+    summary_features: SummaryFeaturesSettings | None = None
 
 
 class CampaignConfig(ExperimentConfig):

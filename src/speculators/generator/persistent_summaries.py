@@ -24,6 +24,15 @@ class PersistentSummaries:
             "dtype": bank.hidden_states.dtype,
             "condition": "last",
         }
+        if cfg.online.summary_features is not None:
+            from speculators.generator.summary_features import (  # noqa: PLC0415
+                SummaryFeatures,
+            )
+
+            # A separate cache per features file; never mixed with "last".
+            self.identity["condition"] = SummaryFeatures(
+                cfg.online.summary_features
+            ).identity
         for key in ("validation_selection", "training_selection"):
             if key in inputs.identity:
                 self.identity[key] = inputs.identity[key]
@@ -42,7 +51,9 @@ class PersistentSummaries:
             "layers": self.identity["layers"],
             "tokens": row["input_ids"][: row["prompt_length"]],
             "prompt_length": row["prompt_length"],
-            "condition": "last",
+            # "last" by default; the features identity otherwise, so no legacy
+            # last-token file is ever imported as a features vector.
+            "condition": self.identity["condition"],
         }
         return self.legacy_root / (digest(identity) + ".pt")
 

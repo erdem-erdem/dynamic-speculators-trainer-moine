@@ -506,6 +506,13 @@ def _load_trained(runtime, job, output):
                     ),
                 )
         return None, checkpoint
+    from speculators.generator.summary_features import (  # noqa: PLC0415
+        check_recorded,
+        runtime_features,
+    )
+
+    # Evaluate under the training conditions: same generator inputs (LHTRAIN B1/B2).
+    check_recorded(output, runtime_features(runtime))
     generator = runtime.new_generator("last")
     generator.load_state_dict(state, strict=True)
     return generator, checkpoint
