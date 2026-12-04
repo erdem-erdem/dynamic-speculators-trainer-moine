@@ -1,0 +1,170 @@
+{
+ "ood_rows": 1010,
+ "ood_duplicate_prompts": 0,
+ "math": {
+  "candidates": 27500,
+  "dropped_ood_overlap": 0,
+  "dropped_other_category_overlap": 0,
+  "dropped_duplicates": 1912,
+  "unique": 25588,
+  "train": 25288,
+  "validation": 150,
+  "test": 150,
+  "train_from_validation_split": 1893
+ },
+ "code": {
+  "candidates": 27500,
+  "dropped_ood_overlap": 0,
+  "dropped_other_category_overlap": 0,
+  "dropped_duplicates": 6448,
+  "unique": 21052,
+  "train": 20752,
+  "validation": 150,
+  "test": 150,
+  "train_from_validation_split": 1213
+ },
+ "stem": {
+  "candidates": 27500,
+  "dropped_ood_overlap": 0,
+  "dropped_other_category_overlap": 0,
+  "dropped_duplicates": 0,
+  "unique": 27500,
+  "train": 26980,
+  "validation": 150,
+  "test": 150,
+  "train_from_validation_split": 1980
+ },
+ "chat": {
+  "candidates": 27500,
+  "dropped_ood_overlap": 0,
+  "dropped_other_category_overlap": 0,
+  "dropped_duplicates": 93,
+  "unique": 27407,
+  "train": 26980,
+  "validation": 150,
+  "test": 150,
+  "train_from_validation_split": 2058
+ },
+ "rows": [
+  {
+   "split": "ood",
+   "category": "aime25",
+   "n": 30
+  },
+  {
+   "split": "ood",
+   "category": "gsm8k",
+   "n": 100
+  },
+  {
+   "split": "ood",
+   "category": "humaneval",
+   "n": 100
+  },
+  {
+   "split": "ood",
+   "category": "livecodebench",
+   "n": 100
+  },
+  {
+   "split": "ood",
+   "category": "math-reasoning",
+   "n": 80
+  },
+  {
+   "split": "ood",
+   "category": "math500",
+   "n": 100
+  },
+  {
+   "split": "ood",
+   "category": "mbpp",
+   "n": 100
+  },
+  {
+   "split": "ood",
+   "category": "mt-bench",
+   "n": 80
+  },
+  {
+   "split": "ood",
+   "category": "qa",
+   "n": 80
+  },
+  {
+   "split": "ood",
+   "category": "rag",
+   "n": 80
+  },
+  {
+   "split": "ood",
+   "category": "summarization",
+   "n": 80
+  },
+  {
+   "split": "ood",
+   "category": "translation",
+   "n": 80
+  },
+  {
+   "split": "test",
+   "category": "chat",
+   "n": 150
+  },
+  {
+   "split": "test",
+   "category": "code",
+   "n": 150
+  },
+  {
+   "split": "test",
+   "category": "math",
+   "n": 150
+  },
+  {
+   "split": "test",
+   "category": "stem",
+   "n": 150
+  },
+  {
+   "split": "train",
+   "category": "chat",
+   "n": 26980
+  },
+  {
+   "split": "train",
+   "category": "code",
+   "n": 20752
+  },
+  {
+   "split": "train",
+   "category": "math",
+   "n": 25288
+  },
+  {
+   "split": "train",
+   "category": "stem",
+   "n": 26980
+  },
+  {
+   "split": "validation",
+   "category": "chat",
+   "n": 150
+  },
+  {
+   "split": "validation",
+   "category": "code",
+   "n": 150
+  },
+  {
+   "split": "validation",
+   "category": "math",
+   "n": 150
+  },
+  {
+   "split": "validation",
+   "category": "stem",
+   "n": 150
+  }
+ ]
+}

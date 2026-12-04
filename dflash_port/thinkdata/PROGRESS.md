@@ -33,3 +33,12 @@
 - User asked to push the data to HF (token passed via env only; the stored `~/.cache/huggingface/token` is untouched).
   Target: **private** dataset repo `erdem-erdem/dyn-spec-qwen3-8b-thinking-v1` (the name the release already
   carries). Script `scripts/dflash_port/thinkdata/upload_hf.py`.
+- 06:48 UTC: **generation done.** 102,210 / 102,210 rows answered, 0 failures, 0 server restarts after the 16:20
+  relaunch. stats run automatically.
+- package (4 min) → `datasets/dyn-spec-qwen3-8b-thinking-v1/releases/t0001-nemotron-100k` (1.1 GB). Loader check on the
+  real release passes (101 subsets, 100,000 train + 1,200 held-out; max seq_len 36,860).
+- Train tokens: 782.9M = prompt 29.3M (3.7 %) + thinking 672.2M (85.9 %) + answer 81.4M (10.4 %). Cap 1.4 %,
+  loop 0.8 %, unclosed think 1.1 %. Final table [`stats_table_final.md`](stats_table_final.md).
+- HF upload → private `erdem-erdem/dyn-spec-qwen3-8b-thinking-v1` @ b927a3dd (262 files; all 222 local files present
+  with equal sizes; no secrets in uploaded files). Card copy: [`HF_DATASET_CARD.md`](HF_DATASET_CARD.md).
+- Report: `reporting/dflash/THINKDATA.md`.
