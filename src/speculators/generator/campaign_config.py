@@ -75,6 +75,10 @@ class OnlineSettings(Settings):
     # positions before the boundary (fewer at the start of a row).
     summary_pool: Literal["last", "window_mean"] = "last"
     summary_window: int = Field(default=1024, ge=1)
+    # False: skip the up-front prompt-summary pass before training; each row's
+    # input is pooled from its own full extraction when its episode runs.
+    # Cut-point rows need this: their "prompt" is prompt + c (up to 36K tokens).
+    summaries_upfront: bool = True
 
 
 class CampaignConfig(ExperimentConfig):

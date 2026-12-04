@@ -1,0 +1,44 @@
+# SMOKE ONLY (LHTRAIN 2026-12-04): 40 updates of a2_static.yaml, 5 trainers on 1 shared extractor; no hub, no W&B.
+# LHTRAIN Track A A2 (user 2026-12-04): static LoRA r64 (no generator).
+# Data: thinking cut-point release t0001-cut-v1 (100,000 train rows, one (P, c) draw each, P in 256/512/1024/2048 with
+# equal rows; loss on [prompt + c, prompt + c + P)). 1 epoch = 5,556 updates of 18 rows. Target states online from the
+# shared vLLM (no store); generator input pooled at the boundary prompt + c. Plan: dflash_port/lhtrain/PLAN.md §3, D10-D12.
+# All five arms share data order, seed, schedule and evaluation; they differ only in adapter and input pool.
+extends: ../common.yaml
+name: lhtrain-smoke-static-lora-attn-r64-1ep-kl
+family: baseline
+arm: static_lora
+repo_id: erdem-erdem/dyn-spec-dflash-lhtrain-smoke
+training_recipe: lhtrain/training_recipe_kl_r64_think.yaml  # paths resolve from common.yaml
+trajectory_recipe: lhtrain/trajectory_recipe_think.yaml
+trajectories_path: datasets/dyn-spec-qwen3-8b-thinking-v1
+categories: [math, code, stem, chat]
+expected_validation_examples: 50
+wandb:
+  name_prefix: dflash-
+evaluation_rows:
+  rows_per_subset: 50
+  seed: 20261203
+  test_subset: null
+  donor_subset: null
+pool:
+  train_subsets: [math-00000, math-00001, math-00002, math-00003, math-00004, math-00005, math-00006, math-00007, math-00008, math-00009, math-00010, math-00011, math-00012, math-00013, math-00014, math-00015, math-00016, math-00017, math-00018, math-00019, math-00020, math-00021, math-00022, math-00023, math-00024, math-00025, code-00000, code-00001, code-00002, code-00003, code-00004, code-00005, code-00006, code-00007, code-00008, code-00009, code-00010, code-00011, code-00012, code-00013, code-00014, code-00015, code-00016, code-00017, code-00018, code-00019, code-00020, stem-00000, stem-00001, stem-00002, stem-00003, stem-00004, stem-00005, stem-00006, stem-00007, stem-00008, stem-00009, stem-00010, stem-00011, stem-00012, stem-00013, stem-00014, stem-00015, stem-00016, stem-00017, stem-00018, stem-00019, stem-00020, stem-00021, stem-00022, stem-00023, stem-00024, stem-00025, stem-00026, chat-00000, chat-00001, chat-00002, chat-00003, chat-00004, chat-00005, chat-00006, chat-00007, chat-00008, chat-00009, chat-00010, chat-00011, chat-00012, chat-00013, chat-00014, chat-00015, chat-00016, chat-00017, chat-00018, chat-00019, chat-00020, chat-00021, chat-00022, chat-00023, chat-00024, chat-00025, chat-00026]
+  validation_subsets: [chat-00000, chat-00002, chat-00004, code-00000, code-00002, code-00004, math-00000, math-00002, math-00004, stem-00000, stem-00002, stem-00004]
+  test_subsets: [chat-00001, chat-00003, chat-00005, code-00001, code-00003, code-00005, math-00001, math-00003, math-00005, stem-00001, stem-00003, stem-00005]
+  rows: datasets/dyn-spec-qwen3-8b-thinking-v1/releases/t0001-cut-v1/eval_splits.json
+optimization:
+  pretraining_updates: 40  # smoke
+  pretraining_validation_interval: 40
+  token_budget: 40960
+architecture:
+  decoder_width: 256
+  condition_dim: 32
+online:
+  activation_store: null  # online extraction from the shared server (D4)
+  endpoint: http://127.0.0.1:8000/v1
+  shared_dir: /dev/shm/lhtrain-online
+  ram_cache_gib: 64
+  summary_pool: last
+  summary_window: 1024
+  summaries_upfront: false  # inputs pooled from each row's own extraction
+provenance_dir: output/dflash-lora/lhtrain/vllm-provenance

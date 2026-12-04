@@ -87,6 +87,10 @@ class BlockDrafter(Settings):
     # Anchors per packed token (upstream default 512 / 8192).
     anchor_density: float = Field(gt=0, le=1)
     validation_anchor_seed: int = Field(ge=0)
+    # LHTRAIN (2026-12-04): what the density counts. "packed": every packed token
+    # (unchanged default). "supervised": loss-mask tokens only, so a long-context
+    # row with a short loss span (cut-point rows) keeps the density of the span.
+    anchor_basis: Literal["packed", "supervised"] = "packed"
 
 
 class Training(Settings):

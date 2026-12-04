@@ -131,3 +131,17 @@ def test_campaign_trains_with_window_mean(online_campaign):  # noqa: F811
     recorded = [json.loads(p.read_text()) for p in cfg.output_root.rglob("summary_pool.json")]
     assert recorded
     assert all(r == {"pool": "window_mean", "window": 3} for r in recorded)
+
+
+def test_no_upfront_summaries_pools_from_full_rows(online_campaign):  # noqa: F811
+    """summaries_upfront false: no prompt-only requests; inputs come from the rows' own
+    full extractions (cut-point rows, whose prompt is prompt + c)."""
+    cfg, _, requests = online_campaign
+    cfg.online.summaries_upfront = False
+    cfg.online.summary_pool = "window_mean"
+    rows = load_local_inputs(cfg).rows
+    lengths = {r["prompt_length"] for r in rows}
+    full = {r["seq_len"] for r in rows}
+    assert campaign.run_campaign(cfg, "all")["runs"] == 4
+    assert requests
+    assert not [r for r in requests if len(r) in lengths - full]

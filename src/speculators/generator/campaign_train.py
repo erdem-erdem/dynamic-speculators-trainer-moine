@@ -732,7 +732,12 @@ def run_training(runtime, job, output, identity, *, lookahead, started=None):  #
         if progress and tracker.new_destination and cfg.wandb.layout == "sections":
             replay_campaign_history(tracker, history, timing)
         preparation = {"seconds": 0.0}
-        if generator is not None and hasattr(runtime.corpus, "prepare_summaries"):
+        online = runtime_online(runtime)
+        if (
+            generator is not None
+            and hasattr(runtime.corpus, "prepare_summaries")
+            and (online is None or online.summaries_upfront)
+        ):
             report(f"{job['label']}: preparing persistent prompt summaries")
             needed = None
             if job.get("validation_row_ids"):

@@ -175,6 +175,8 @@ class DFlashFamily(DrafterFamily):
 
     def microbatch(self, batch, *, training):
         length = batch["input_ids"].shape[-1]
+        if self.settings.anchor_basis == "supervised":
+            length = int(batch["loss_mask"].sum())
         kwargs = {"max_anchors": self.max_anchors(length), **self.pad(batch)}
         if training:
             return kwargs, nullcontext()
@@ -225,4 +227,7 @@ class DFlashFamily(DrafterFamily):
         return states
 
     def identity(self):
-        return {"family": self.name, **self.settings.model_dump(mode="json")}
+        values = self.settings.model_dump(mode="json")
+        if values.get("anchor_basis") == "packed":
+            del values["anchor_basis"]  # default: identities of earlier runs unchanged
+        return {"family": self.name, **values}
