@@ -4,7 +4,7 @@
 # its own files (online_activations.py), so N trainers can share this server.
 #   GPU=7 scripts/dflash_port/lhtrain/extractor.sh          # foreground; run under setsid nohup for a session
 # Settings come from the A1 recipe (target path, served name, layers, shared dir, endpoint, provenance dir).
-# Context 40,960 (+1): the longest thinking row is 36,860 tokens. Chunked prefill is off (the File backend needs
+# Context 40,960 (the model maximum): the longest thinking row is 36,860 tokens + 1 generated. Chunked prefill is off (the File backend needs
 # whole-request prefill), so max-num-batched-tokens must hold the longest request.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -38,6 +38,6 @@ CUDA_VISIBLE_DEVICES="$GPU" exec .venv-vllm/bin/python scripts/launch_vllm.py tr
   --hidden-states-backend file --hidden-states-path "$SHARED" \
   --strict-provenance --provenance-dir "$PROV" \
   -- --served-model-name "$SERVED" --host 127.0.0.1 --port "$PORT" --dtype bfloat16 \
-  --max-model-len 40961 --max-num-batched-tokens "$BATCH_TOKENS" --max-num-seqs "$SEQS" \
+  --max-model-len 40960 --max-num-batched-tokens "$BATCH_TOKENS" --max-num-seqs "$SEQS" \
   --gpu-memory-utilization "$MEM" --enforce-eager \
   --no-enable-prefix-caching --no-enable-chunked-prefill
