@@ -13,6 +13,7 @@ and rules and links to `FINDINGS.md`, `GUIDE_CORRECTED.md`, `PLAN.md` and the de
 - **Future directions and experiment ideas (one index, status + source):** `reporting/dflash/FUTURE_DIRECTIONS.md`. Latest results: `reporting/dflash/AMB.md` (five-way comparison on NEWMIX).
 - **AMB rank sweep (done 2026-12-02):** report `reporting/dflash/AMB_RANK.md`, page https://claude.ai/artifact/E1JJncCzaN1juggdxmj81r (source `reporting/dflash/pages/amb_rank/`), working record `dflash_port/amb_rank/`. r4–r1024: quality rises to r256–r512, then flat.
 - **WINPROBE (2026-12-03):** report `reporting/dflash/WINPROBE.md`, page https://claude.ai/artifact/GDyMVtr32cteNiGWWyqEWd (source `reporting/dflash/pages/winprobe/`), working record `dflash_port/winprobe/` (PLAN, TODO, PROGRESS), code `scripts/dflash_port/winprobe/`. What 512–2,048-token windows of Nemotron thinking answers hold in target states, UltraBERT-150M/380M, TopK SAE 2×/4× and an MLP 2× up-projection.
+- **Storage and activation stores (inventory, sizes, sources, how to recreate; living):** `dflash_port/STORAGE.md`.
 - **THINKDATA (2026-12-03):** thinking-mode Qwen3-8B answers (T 0.6, 32K cap) for 100K Nemotron train + 600 val + 600 test + OOD v4: release `datasets/dyn-spec-qwen3-8b-thinking-v1/releases/t0001-nemotron-100k`, report `reporting/dflash/THINKDATA.md`, HF (private) `erdem-erdem/dyn-spec-qwen3-8b-thinking-v1`, working record `dflash_port/thinkdata/`, code `scripts/dflash_port/thinkdata/`. The training code's 8K length limits must be lifted before use.
 
 ## Provenance
