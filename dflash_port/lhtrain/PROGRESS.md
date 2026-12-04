@@ -30,3 +30,12 @@
 - Recipes `examples/dflash-lora/feat24k/generator_r64_24k_{tmean,ub150}.yaml`: B0's recipe plus `summary_features`
   only. Matrices `matrices/feat24k_{tmean,ub150}.yaml`. Launcher `scripts/dflash_port/feat24k/run.sh` (lanes on GPUs
   0 / 1 start when their features file exists; HF private).
+- Features built: `tmean` 27,410 prompts (24,000 of the 51,410 not in the 24K store; 308 s), `ultrabert150m` 51,410
+  prompts (810 s). Generator regression with the change: 580 passed, 10 skipped (`logs/regression_featB.log`).
+- 12:02 / 12:13 UTC: both lanes failed at W&B init (no API key on this box; logs kept as `*_nowandb_fail.log`).
+  12:19 UTC: relaunched with the user's key passed through the environment only (not written to disk).
+
+### 2026-12-04: Track A decisions (user)
+
+- P ∈ {256, 512, 1024, 2048}, equal rows per P; P = 0 is evaluated with the c = 0 adapter kept (PLAN D10).
+- Refresh eval: recompute first, stale K/V second (D11). Implementation by virtual rows (D12).

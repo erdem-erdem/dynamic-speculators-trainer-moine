@@ -18,14 +18,17 @@ Background: [`../longhorizon/PLAN.md`](../longhorizon/PLAN.md) (metric §4, meth
 | # | Decision | Source |
 |---|---|---|
 | D1 | Track A data: all 100,000 train rows of `t0001-nemotron-100k`. Eval: its validation 600 / test 600 and OOD v4 1,010 (thinking answers) | user (AMB r64, all 100K) |
-| D2 | Track A arm: **AMB r64** (shared A, B; per-refresh 64×64 core), cut-point objective over P ∈ {0, 256, 512, 1024, 2048}, one model for all P (longhorizon PLAN §5) | user |
+| D2 | Track A arm: **AMB r64** (shared A, B; per-refresh 64×64 core), cut-point objective over P ∈ {256, 512, 1024, 2048} (D10), one model for all P (longhorizon PLAN §5) | user |
 | D3 | Refresh condition: **trailing-window mean** of the target's aux layers 2/10/18/26/34 (20,480 dims, raw) over the 1,024 tokens before the refresh point c. At c = 0 (answer start) that is the last 1,024 prompt tokens. Replaces today's last-token summary | user (WINPROBE: window means identify their trace, last token is weak) |
 | D4 | Target states for Track A: **online extraction, shared vLLM servers**, no store. Per-request files in `/dev/shm` (256 GB tmpfs) | user (2026-12-04, after STORAGE.md) |
 | D5 | Track B baselines: the existing NEWMIX 24K big generator r64 (last-token T-aux; test τ 6.163) and static r64 (6.102), same recipe; only the input changes | user |
 | D6 | Track B uses the existing `activation-store-newmix24k` (no extraction). 2 GPUs | user ("everything is available") |
 | D7 | Track A runs **5 arms**: AMB r64 and big generator r64, each with window-mean and last-token-at-c conditions, plus static-long r64 (§3) | user 2026-12-04 |
 | D8 | Track A trains **1 epoch**: 5,556 updates (100K / 18), 783M tokens. More epochs only if the curves are still rising | user |
-| D9 | Eval rows (thinking val 600 / test 600 / OOD v4 1,010; 15M tokens) go into a **small raw eval store** (≈ 0.74 TB), extracted once. Training stays online (D4) | user |
+| D9 | Eval rows (thinking val 600 / test 600 / OOD v4 1,010; 15M tokens) go into a **small raw eval store** (≈ 0.74 TB), extracted once. Training stays online (D4). Note (mine, 2026-12-04): the refresh eval below runs the target in-process (as `drift.py`), so it may not need the store; decide when the eval harness is written | user |
+| D10 | Training P ∈ {256, 512, 1024, 2048} with **equal rows per P**; refresh points c ∈ {0, P, 2P, …}. P = 0 (no refresh) is an evaluation setting only: the c = 0 adapter is kept for the whole answer | user 2026-12-04 |
+| D11 | Refresh eval: **recompute first** (the drafter context is re-run with the new adapter at each refresh), **stale K/V second** (serving-faithful) | user 2026-12-04 |
+| D12 | Implementation: **virtual rows**. Each training row draws P, then c; it becomes `input_ids = answer[:prompt + c + P + 16]`, `prompt_length = prompt + c`, loss on [prompt + c, prompt + c + P). The whole existing pipeline (summary at the boundary, length input = boundary position, anchors in the loss mask) then applies unchanged. Window mean = a new summary kind over the 1,024 tokens before the boundary | mine |
 
 ## 2. Training-code limits to lift (both tracks; Track A needs all of them)
 
@@ -61,7 +64,7 @@ A4−A5 isolate the condition, A1−A4 and A3−A5 the adapter, and A1/A4 − A2
 | References, no training | base drafter; AMB r64 NEWMIX-102K (existing) with refresh P ∈ {0, …, 2048}; static r64 102K | zero line; today's model zero-shot on long answers |
 
 Evaluation (longhorizon PLAN §4): τ(t) per 1,024-token bin on the thinking validation / test / OOD v4, for every arm ×
-P ∈ {0, 256, 512, 1024, 2048}. Stale-KV refresh (serving-faithful) is the primary setting. Report AUG(T) at
+P ∈ {0, 256, 512, 1024, 2048}. Recompute refresh is the primary setting, stale K/V second (D11). Report AUG(T) at
 T = 4K / 8K / 16K / 32K and paired stratified bootstrap CIs. The fixed-row view (rows ≥ T) corrects for survivorship.
 
 **Eval extraction:** the eval rows are fixed (2,210 rows, 15M tokens) and every arm × P evaluates them. A raw eval
