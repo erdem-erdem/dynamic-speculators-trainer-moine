@@ -153,9 +153,7 @@ def eval_donors(job, defaults):
     return tuple(defaults) if job.get("donor_subsets") else ("correct",)
 
 
-def configuration_digest(resolved):
-    """Digest of what determines results: the resolved configuration and
-    training recipe, without operational toggles (W&B, HF push, store mode)."""
+def _digest_values(resolved):
     values = resolved.cfg.model_dump(mode="json")
     values["resolved_training_recipe"] = resolved.bank.model_dump(mode="json")
     values.pop("wandb")
@@ -164,7 +162,42 @@ def configuration_digest(resolved):
         values.pop("pool", None)
     if values["online"]["activation_store"] is not None:
         values["online"]["activation_store"].pop("mode")
-    return digest(values)
+    return values
+
+
+def configuration_digest(resolved):
+    """Digest of what determines results: the resolved configuration and
+    training recipe, without operational toggles (W&B, HF push, store mode)."""
+    return digest(_digest_values(resolved))
+
+
+# Fields added after runs were recorded, newest group first: (container path, key, default). A record written before
+# a group existed matches the configuration with that group (and every newer one) removed, as long as the fields
+# hold their defaults; a non-default value is a real change and never matches an older record.
+LATER_FIELDS = [
+    [(("online",), "summaries_upfront", True),  # LHTRAIN Track A, 2026-12-04
+     (("resolved_training_recipe", "training", "block_drafter"), "anchor_basis", "packed")],
+    [(("online",), "summary_pool", "last"), (("online",), "summary_window", 1024)],  # LHTRAIN, 2026-12-04
+    [(("online",), "summary_features", None)],  # LHTRAIN Track B, 2026-12-04
+]
+
+
+def configuration_digests(resolved):
+    """The current digest, then the digests an older record of the same configuration carries."""
+    values = _digest_values(resolved)
+    out = [digest(values)]
+    for group in LATER_FIELDS:
+        for path, key, default in group:
+            container = values
+            for part in path:
+                container = (container or {}).get(part)
+            if container is None or key not in container:
+                continue
+            if container[key] != default:
+                return out
+            container.pop(key)
+        out.append(digest(values))
+    return out
 
 
 def gpus():

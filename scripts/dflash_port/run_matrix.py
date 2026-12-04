@@ -31,7 +31,7 @@ from run_arm import (
     DEFAULT_MACHINE,
     DEFAULT_OUTPUT_ROOT,
     MODES,
-    configuration_digest,
+    configuration_digests,
     record_name,
     resolve,
 )
@@ -97,7 +97,7 @@ def plan_entry(entry, tier, args):
     if record.is_file():
         saved = json.loads(record.read_text())
         done = saved["status"] == "completed"
-        if done and saved["configuration_digest"] != configuration_digest(resolved):
+        if done and saved["configuration_digest"] not in configuration_digests(resolved):
             raise ValueError(
                 f"{record} is completed for a different configuration than "
                 f"{entry['recipe']} now resolves to; move it away to rerun"
