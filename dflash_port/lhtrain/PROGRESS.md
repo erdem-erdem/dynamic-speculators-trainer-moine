@@ -66,3 +66,13 @@
 - Extractor (`scripts/dflash_port/lhtrain/extractor.sh`, GPU 7, port 8000, `/dev/shm/lhtrain-online`): up 13:56 UTC
   (`--max-model-len 40961` was refused; 40,960 is the model maximum).
 - 13:57 UTC: smoke, A1–A5 × 40 updates on GPUs 2–6 sharing the one extractor.
+- **Smoke result** (13:57–14:23 UTC, A1–A5 × 40 updates, one extractor): all five trained, validated and saved;
+  window-mean arms wrote `summary_pool.json`; `/dev/shm/lhtrain-online` empty afterwards (no leaked files).
+  - GPU memory ≈ 25 GB per trainer at 40,960-token microbatches.
+  - Compute ≈ 1 s/update (drafter forward + backward ≈ 0.8–0.9 s); the rest is data wait on the shared extractor.
+    40 updates took 353–398 s (≈ 9–10 s/update, falling to 4.6–5.4 s by updates 30–40).
+  - Validation (600 held-out cut rows) ≈ 7–10 min with all five validating at once.
+  - Projection for 1 epoch: ≈ 14 h training + ≈ 2 h validation (12 passes) per arm, all five in parallel.
+    Data-bound: a second extractor would roughly halve it but takes a trainer GPU (user split: 1 vLLM + 5 trainers).
+- **14:23 UTC: A1–A5 launched** (`scripts/dflash_port/lhtrain/train.sh`, GPUs 2–6, extractor GPU 7, W&B on, key from the
+  environment only; logs `output/dflash-lora/lhtrain/logs/train/`; runs `/workspace/yusuf/runs/dflash/think100k/`).
