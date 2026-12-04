@@ -120,3 +120,10 @@
   Reading: all drafters drift (peak at 2–4K, then falling; base loses ~45 % of its τ by 24K). Refreshing the existing
   AMB (trained only at c = 0 on no-think data) changes τ by ≤ 0.02 at any P: zero-shot refresh does nothing. The
   Track A arms test whether a model trained for refresh does better.
+- 17:55 UTC: `scripts/dflash_port/lhtrain/analysis.py` (cells × P, AUG(T) vs base at 4/8/16/32K pooled and fixed-row,
+  paired stratified bootstrap) → `output/dflash-lora/lhtrain/analysis/analysis.json`. On the references (500
+  resamples): AMB-102K refresh − P=0 on **test**: Δτ −0.004 to −0.007, all CIs include 0; on **OOD v4**: +0.019
+  [+0.011, +0.027] at P=256, shrinking to +0.010 [+0.001, +0.018] at P=2048 (fixed-row AUG 16K, 67 rows: +0.028
+  [+0.014, +0.044] at P=256). The earlier note "zero-shot refresh does nothing" holds on test but not exactly on OOD:
+  a small positive effect there. AUG 32K CIs are wide (few rows past 16K: test 104 rows ≥ 16K).
+  Progress at 17:49: A1 1,420 / A2 1,500 / A3 1,480 / A4 1,790 / A5 1,170 of 5,556; ETA A4/A5 ≈ 00:00, A1–A3 ≈ 03:00 UTC.
