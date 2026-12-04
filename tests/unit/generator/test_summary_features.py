@@ -94,3 +94,40 @@ def test_missing_prompt_fails_loudly(online_campaign, tmp_path):  # noqa: F811
     cfg.online.summary_features = SummaryFeaturesSettings(path=path, name="tmean")
     with pytest.raises(KeyError, match="No tmean features"):
         campaign.run_campaign(cfg, "all")
+
+
+def test_window_mean_pool(online_campaign):  # noqa: F811
+    from speculators.generator.summary_features import (  # noqa: PLC0415
+        check_pool,
+        pool_states,
+        record_pool,
+        summary_condition,
+    )
+
+    cfg, _, _ = online_campaign
+    states = torch.randn(10, 3, 4, dtype=torch.bfloat16)
+    assert torch.equal(pool_states(states, 7, cfg.online), states[6, :-1].flatten().float())
+    assert summary_condition(cfg.online) == "last"
+    cfg.online.summary_pool, cfg.online.summary_window = "window_mean", 4
+    expected = states[3:7, :-1].float().mean(0).flatten()
+    assert torch.allclose(pool_states(states, 7, cfg.online), expected)
+    # fewer positions than the window at the start of a row
+    assert torch.allclose(pool_states(states, 2, cfg.online), states[:2, :-1].float().mean(0).flatten())
+    assert summary_condition(cfg.online) == {"pool": "window_mean", "window": 4}
+    run = cfg.output_root / "pool-run"
+    run.mkdir(parents=True)
+    check_pool(run, None)
+    record_pool(run, cfg.online)
+    check_pool(run, cfg.online)
+    with pytest.raises(ValueError, match="summary pool"):
+        check_pool(run, None)
+
+
+def test_campaign_trains_with_window_mean(online_campaign):  # noqa: F811
+    cfg, _, _ = online_campaign
+    cfg.online.summary_pool = "window_mean"
+    cfg.online.summary_window = 3
+    assert campaign.run_campaign(cfg, "all")["runs"] == 4
+    recorded = [json.loads(p.read_text()) for p in cfg.output_root.rglob("summary_pool.json")]
+    assert recorded
+    assert all(r == {"pool": "window_mean", "window": 3} for r in recorded)

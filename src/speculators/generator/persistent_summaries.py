@@ -8,6 +8,7 @@ from safetensors.torch import load, save_file
 
 from speculators.bank.artifacts import digest, write_json
 from speculators.bank.progress import report
+from speculators.generator.summary_features import summary_condition
 
 
 class PersistentSummaries:
@@ -22,17 +23,10 @@ class PersistentSummaries:
             },
             "layers": bank.hidden_states.layer_ids,
             "dtype": bank.hidden_states.dtype,
-            "condition": "last",
+            # "last" by default; the window-mean pool or the features identity
+            # otherwise, each in its own cache.
+            "condition": summary_condition(cfg.online),
         }
-        if cfg.online.summary_features is not None:
-            from speculators.generator.summary_features import (  # noqa: PLC0415
-                SummaryFeatures,
-            )
-
-            # A separate cache per features file; never mixed with "last".
-            self.identity["condition"] = SummaryFeatures(
-                cfg.online.summary_features
-            ).identity
         for key in ("validation_selection", "training_selection"):
             if key in inputs.identity:
                 self.identity[key] = inputs.identity[key]

@@ -69,6 +69,12 @@ class OnlineSettings(Settings):
     # None: the default condition (last prompt token, target layers 2..34).
     # Otherwise every row's generator input comes from this file (LHTRAIN B1/B2).
     summary_features: SummaryFeaturesSettings | None = None
+    # LHTRAIN Track A (2026-12-04): how the default condition pools the target's
+    # states before the row's boundary (prompt_length). "last": the last token
+    # (unchanged default). "window_mean": fp32 mean over the `summary_window`
+    # positions before the boundary (fewer at the start of a row).
+    summary_pool: Literal["last", "window_mean"] = "last"
+    summary_window: int = Field(default=1024, ge=1)
 
 
 class CampaignConfig(ExperimentConfig):

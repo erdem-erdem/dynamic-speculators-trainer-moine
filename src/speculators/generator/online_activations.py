@@ -22,7 +22,11 @@ from speculators.data_generation.vllm_client import (
 from speculators.generator.activation_store import ActivationStore
 from speculators.generator.campaign_data import CampaignCorpus
 from speculators.generator.persistent_summaries import PersistentSummaries
-from speculators.generator.summary_features import SummaryFeatures
+from speculators.generator.summary_features import (
+    SummaryFeatures,
+    pool_states,
+    summary_condition,
+)
 
 HIDDEN_STATE_NDIM = 3
 
@@ -130,8 +134,11 @@ class OnlineActivations:
         tokens = (
             row["input_ids"][: row["prompt_length"]] if summary else row["input_ids"]
         )
-        if self.store is not None:
-            stored = self.store.get(tokens, summary=summary)
+        # Stored summary entries are last-token vectors: other pools never read
+        # or write them (full entries are pool-independent).
+        store = self.store if not summary or self.settings.summary_pool == "last" else None
+        if store is not None:
+            stored = store.get(tokens, summary=summary)
             if stored is not None:
                 self._add(store_hits=1)
                 return self._accept(index, summary, stored, tokens)
@@ -163,9 +170,7 @@ class OnlineActivations:
             # 2026-11-28: 0.44 s vs 3.0 s for 18 rows of 1,450 tokens).
             payload = {k: v.clone() for k, v in load_file(path).items()}
             result = self._accept(index, summary, payload, tokens)
-            if self.store is not None and self.store.put(
-                tokens, result, summary=summary
-            ):
+            if store is not None and store.put(tokens, result, summary=summary):
                 self._add(store_writes=1)
             self._add(
                 requests=1,
@@ -201,7 +206,7 @@ class OnlineActivations:
             if states.dtype != getattr(torch, self.bank.hidden_states.dtype):
                 raise ValueError("vLLM hidden-state dtype differs from the bank")
             boundary = self.rows[index]["prompt_length"]
-            vector = states[boundary - 1, :-1].flatten().float().clone()
+            vector = pool_states(states, boundary, self.settings)
         if self.features is not None:
             # The generator input comes from the features file only.
             if summary:
@@ -318,11 +323,10 @@ class OnlineActivations:
             full = self.futures.get((index, False))
         if full is not None:
             payload = full.result()
-            return (
-                payload["hidden_states"][self.rows[index]["prompt_length"] - 1, :-1]
-                .flatten()
-                .float()
-                .clone()
+            return pool_states(
+                payload["hidden_states"],
+                self.rows[index]["prompt_length"],
+                self.settings,
             )
         key = (index, True)
         future = self._future(index, True)
@@ -464,10 +468,12 @@ class OnlineCorpus(CampaignCorpus):
             "layers": self.bank.hidden_states.layer_ids,
             "tokens": row["input_ids"][: row["prompt_length"]],
             "prompt_length": row["prompt_length"],
-            "condition": "last",
+            "condition": (
+                self.cache.features.identity
+                if self.cache.features is not None
+                else summary_condition(self.cache.settings)
+            ),
         }
-        if self.cache.features is not None:
-            identity["condition"] = self.cache.features.identity
         return self.summary_root / (digest(identity) + ".pt")
 
     def references(self, indices, *, full):

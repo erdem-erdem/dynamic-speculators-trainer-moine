@@ -119,3 +119,54 @@ def check_recorded(directory, features):
 def runtime_features(runtime):
     """The features of a runtime's corpus, or None (default condition)."""
     return getattr(getattr(runtime.corpus, "cache", None), "features", None)
+
+
+def summary_condition(online):
+    """The identity of the generator's input for caches and records: "last"
+    (default), the window-mean pool, or a features file's identity."""
+    if online.summary_features is not None:
+        return SummaryFeatures(online.summary_features).identity
+    if online.summary_pool == "last":
+        return "last"
+    return {"pool": online.summary_pool, "window": online.summary_window}
+
+
+def pool_states(states, boundary, online):
+    """Generator input from extracted states [T, layers, width] (last layer is the
+    supervision layer and is excluded) for a row whose boundary is `boundary`."""
+    if online.summary_pool == "last":
+        return states[boundary - 1, :-1].flatten().float().clone()
+    start = max(0, boundary - online.summary_window)
+    return states[start:boundary, :-1].float().mean(0).flatten().clone()
+
+
+POOL_RECORD = "summary_pool.json"
+
+
+def record_pool(directory, online):
+    """Record a non-default pool next to a run (the default writes nothing, so
+    earlier runs are unchanged)."""
+    if online is not None and online.summary_pool != "last":
+        condition = {"pool": online.summary_pool, "window": online.summary_window}
+        (Path(directory) / POOL_RECORD).write_text(json.dumps(condition) + "\n")
+
+
+def check_pool(directory, online):
+    """Evaluate with the pool the run was trained with."""
+    path = Path(directory) / POOL_RECORD
+    recorded = json.loads(path.read_text()) if path.is_file() else "last"
+    current = (
+        "last"
+        if online is None or online.summary_pool == "last"
+        else {"pool": online.summary_pool, "window": online.summary_window}
+    )
+    if recorded != current:
+        raise ValueError(
+            f"Run {directory} was trained with summary pool {recorded}, "
+            f"this evaluation uses {current}"
+        )
+
+
+def runtime_online(runtime):
+    """The online settings of a runtime's corpus, or None (local, default pool)."""
+    return getattr(getattr(runtime.corpus, "cache", None), "settings", None)
