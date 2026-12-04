@@ -86,3 +86,12 @@
 - **15:55 UTC: FEAT24K done** (B1 / B2 trained and evaluated). Report `reporting/dflash/FEAT24K.md`: B1 and B2 match B0
   on validation / test / OOD v4 (all Δ vs B0 within ±0.015 τ, CIs include 0); both beat static and AMB on val/test.
   Reading controls (domain-mean ΔW, GENDIAG) pending a free GPU. A5 started on GPUs 0/1 (server 0, trainer 1).
+- 16:01 UTC: A5 extractor up (GPU 0, port 8002); A5 trainer GPU 1, W&B e298813d4c8d9e5e; ≈ 3.2 s/update.
+- FEAT24K push to HF (private) had failed: today's new config fields changed the run-record digest of every earlier
+  run. Fix (`run_arm.configuration_digests`): a record written before a field existed still matches while that field
+  holds its default. Pushes re-run.
+- 16:19 UTC: reference refresh evals (`eval_refs.sh`) co-located on trainer GPUs 2–4 (their trainers wait on the shared
+  extractor; GPU util 0–4 % before): base (P=0), static r64 102K (P=0), AMB r64 102K (P 0–2048); test then OOD v4.
+- `eval_arms.sh` queued: each arm is evaluated on the GPUs it frees as soon as it is DONE (recompute P 0–2048, then
+  stale at P=1024; static P=0); when A1–A3 are all done the shared extractor stops and GPU 7 runs the FEAT24K reading
+  controls (B1, B2).
