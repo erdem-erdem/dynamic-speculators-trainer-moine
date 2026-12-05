@@ -169,6 +169,7 @@ def pairs():
         p += [(f"{g}@P{q}/{rc}-once", f"{g}@P{q}/{rc}") for q in (256, 1024)]
         p += [(f"{g}@P{q}/{rc}-once", f"{g}@P0/{rc}") for q in (256, 1024)]
         p += [(f"{g}@P{q}/{rc}-xrow", f"{g}@P{q}/{rc}") for q in (0, 256)]
+        p.append((f"{g}@P256/{rc}-xrow", f"{g}@P0/{rc}"))
     for period in PERIODS:  # condition and adapter contrasts at equal P
         p += [(f"A1 AMB window@P{period}/{rc}", f"A3 AMB last@P{period}/{rc}"),
               (f"A4 big window@P{period}/{rc}", f"A5 big last@P{period}/{rc}"),

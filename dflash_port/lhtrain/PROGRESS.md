@@ -182,3 +182,19 @@
   FEAT24K controls). Replaced by `eval_final.sh`: per A1–A3 arm, test and OOD in parallel (A2: GPUs 3 + 5; A1: 2 + 6;
   A3: 4 + 0), A1/A3 also stale at 1024 and the once/xrow source controls; stops the shared extractor after
   "TRAIN LANES DONE". Log `logs/eval_final.log`.
+- 01:07 UTC: **xrow on test** (adapters from the previous row's conditions, same category, at its matching boundary;
+  1,000 resamples):
+
+  | Δτ (test) | A4 big window | A5 big last |
+  |---|---|---|
+  | xrow − own, P=0 | −0.015 [−0.036, +0.009] | −0.015 [−0.036, +0.010] |
+  | xrow − own, P=256 | −0.126 [−0.169, −0.089] | −0.079 [−0.120, −0.045] |
+  | xrow P=256 − own P=0 | +0.542 [+0.443, +0.648] | +0.237 [+0.193, +0.286] |
+  | own P=256 − own P=0 | +0.667 [+0.541, +0.803] | +0.316 [+0.259, +0.376] |
+
+  Reading: at the prompt (P=0) the row's own condition is worth ≈ 0.015 (a same-category donor does almost as
+  well: the domain-router picture of NEWMIX). Inside the answer, the row's own content is worth 0.08–0.13 τ, and about
+  80 % of the refresh gain (A4 0.54 of 0.67, A5 0.24 of 0.32) survives with another row's content at a similar
+  position. Candidate reading: most of the gain is position/phase-dependent (a generic "deep in a thinking answer"
+  adapter, plus the length input), a smaller part row-specific. Caveat: the donor is the neighbouring row of the
+  same category in id order, its boundary differs (its own prompt length + c), and once/xrow were run on one seed.
