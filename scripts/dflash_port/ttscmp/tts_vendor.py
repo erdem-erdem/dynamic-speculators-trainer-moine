@@ -143,6 +143,7 @@ class TTSUpdater:
         self._optimizer = torch.optim.Adam(self._step_params, lr=cfg.lr)
         self.update_ct = 0
         self.nonfinite_ct = 0
+        self.finite_all = None
 
     # DFlashTTSState.reset / _restore: weights, masters and optimizer state back to the pretrained values.
     def reset(self) -> None:
@@ -155,6 +156,11 @@ class TTSUpdater:
         self._optimizer.state.clear()
         self._free_grads()
         self.update_ct = 0
+        self.finite_all = None
+
+    def all_finite(self) -> bool:
+        """Whether every update since the last reset was finite (one host sync)."""
+        return True if self.finite_all is None else bool(self.finite_all)
 
     def _free_grads(self) -> None:
         for p in self._params:
@@ -175,10 +181,12 @@ class TTSUpdater:
                 if master.grad is not None:
                     param.copy_(master)
 
-    def backward_and_step(self, loss: torch.Tensor) -> bool:
+    def backward_and_step(self, loss: torch.Tensor, eager_check: bool = True) -> bool:
         """`_backward_and_step`, synchronous, tp_size == 1. Returns whether the update was finite.
 
-        As in the repo, a non-finite update restores the pretrained weights (there: at the next fence)."""
+        As in the repo, a non-finite update restores the pretrained weights (there: at the next fence).
+        `eager_check=False` (ours, for speed): no host sync; the finiteness is accumulated on the GPU in
+        `self.finite_all` and read with `all_finite()`; the caller re-runs with the eager check if it is False."""
         self._free_grads()
         loss.backward()
         if self._step_params is not self._params:
@@ -193,6 +201,9 @@ class TTSUpdater:
             self._write_back_masters()
         self._free_grads()
         self.update_ct += 1
+        if not eager_check:
+            self.finite_all = finite if self.finite_all is None else (self.finite_all & finite)
+            return True
         if not bool(finite):
             self.nonfinite_ct += 1
             self.reset()

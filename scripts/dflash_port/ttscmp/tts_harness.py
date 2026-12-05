@@ -159,7 +159,20 @@ def accept(draft_tok, tgt_arg, anchor, T):
 
 
 def walk_row(drafter, updater, cfg, states, ids, prompt_len, *, update=True, target_mode="ref", exact_fn=None):
-    """Walk one row. Returns (grid answer positions, grid τ, rounds [(answer pos, τ, updated)])."""
+    """Walk one row. Returns (grid answer positions, grid τ, rounds [(answer pos, τ, updated)]).
+
+    Updates run without a per-round host sync; if any update of the row was non-finite, the row is walked again with
+    the authors' eager check (a non-finite update restores the pretrained weights)."""
+    out = _walk_row(drafter, updater, cfg, states, ids, prompt_len, update=update, target_mode=target_mode,
+                    exact_fn=exact_fn, eager_check=False)
+    if updater is not None and update and not updater.all_finite():
+        print("non-finite update: re-walking the row with the eager check", flush=True)
+        out = _walk_row(drafter, updater, cfg, states, ids, prompt_len, update=update, target_mode=target_mode,
+                        exact_fn=exact_fn, eager_check=True)
+    return out
+
+
+def _walk_row(drafter, updater, cfg, states, ids, prompt_len, *, update, target_mode, exact_fn, eager_check):
     dev = states.device
     T = len(ids)
     ids_t = torch.tensor(ids, device=dev)
@@ -201,11 +214,56 @@ def walk_row(drafter, updater, cfg, states, ids, prompt_len, *, update=True, tar
             else:
                 rows = exact_fn(a, draft_tok)
             div, ce = compute_loss(cfg, draft_hidden=hid[None], target_logits=rows, lm_head_weight=lm_w)
-            updater.backward_and_step(total_loss(cfg, div, ce))
+            updater.backward_and_step(total_loss(cfg, div, ce), eager_check=eager_check)
         rounds.append((a - prompt_len, tau, fire))
         a += tau
         r += 1
     return grid - prompt_len, grid_tau, rounds
+
+
+# ------------------------------------------------------------------------------------------------ exact verify
+class ExactVerifier:
+    """The target's verify logits for a drafted block, as their verify pass computes them ("exact").
+
+    One target forward over the whole answer keeps every layer's K/V; a block at anchor a is verified on top of the
+    K/V of positions < a (the committed answer; on a greedy answer the committed tokens are the answer's tokens).
+    Returns logits [16, vocab] for tokens [x_a, d_1..d_15] at positions a..a+15; row k predicts position a+k+1."""
+
+    def __init__(self, target, ids, device):
+        from transformers import DynamicCache  # noqa: PLC0415
+
+        self.DynamicCache, self.target = DynamicCache, target
+        self.ids = torch.tensor(ids, device=device)
+        with torch.no_grad():
+            out = target.model(input_ids=self.ids[None], use_cache=True)  # no head over the answer
+        self.kv = [(layer.keys, layer.values) for layer in out.past_key_values.layers]
+
+    @torch.no_grad()
+    def __call__(self, a, draft_tok):
+        block = draft_tok.clone()
+        block[0] = self.ids[a]
+        cache = self.DynamicCache([(k[:, :, :a], v[:, :, :a]) for k, v in self.kv], config=self.target.config)
+        pos = torch.arange(a, a + BLOCK, device=block.device)
+        out = self.target(input_ids=block[None], position_ids=pos[None], cache_position=pos, past_key_values=cache,
+                          use_cache=True)
+        return out.logits[0]
+
+
+def load_rows_any(split):
+    """`refresh_eval.load_rows`, or the answers of a live run: "live:<run_dir>:<arm>" (outputs/*__<arm>.jsonl from
+    `live/run_live.py`): (rid, benchmark, prompt + answer ids, prompt length)."""
+    if not split.startswith("live:"):
+        import refresh_eval as rev  # noqa: PLC0415
+
+        return rev.load_rows(split)
+    _, run_dir, arm = split.split(":")
+    rows = []
+    for f in sorted(Path(run_dir).glob(f"outputs/*__{arm}.jsonl")):
+        for line in f.read_text().splitlines():
+            r = json.loads(line)
+            if r.get("output_ids") and r.get("prompt_ids_match"):
+                rows.append((r["rid"], f.name.split("__")[0], r["prompt_ids"] + r["output_ids"], len(r["prompt_ids"])))
+    return sorted(rows, key=lambda r: (r[1], r[0]))
 
 
 # --------------------------------------------------------------------------------------------------------- run
@@ -238,11 +296,12 @@ def run(args):
 
     device = "cuda"
     out = Path(args.out)
-    dst = out / args.split / f"P0_{variant_name(args)}" / f"shard{args.shard}.json"
+    split_dir = args.split if not args.split.startswith("live:") else "live_" + args.split.split(":")[2]
+    dst = out / split_dir / f"P0_{variant_name(args)}" / f"shard{args.shard}.json"
     if dst.exists():
         print("done already")
         return
-    rows = rev.load_rows(args.split)[args.shard::args.nshards]
+    rows = load_rows_any(args.split)[args.shard::args.nshards]
     if args.max_resp:  # smoke tests only: short answers
         rows = [r for r in rows if len(r[2]) - r[3] <= args.max_resp]
     if args.limit:
@@ -272,8 +331,11 @@ def run(args):
         ids = [int(x) for x in ids]
         states = rev.target_states(target, ids, device)
         tr = time.time()
+        nf0 = 0 if updater is None else updater.nonfinite_ct
+        exact_fn = ExactVerifier(target, ids, device) if args.target_mode == "exact" else None
         pos, taus, rounds = walk_row(drafter, updater, cfg, states, ids, plen, update=not args.no_update,
-                                     target_mode=args.target_mode)
+                                     target_mode=args.target_mode, exact_fn=exact_fn)
+        del exact_fn
         resp = ids[plen:]
         think_end = resp.index(THINK_END) + 1 if THINK_END in resp else len(resp)
         allm = np.ones(len(pos), bool)
@@ -281,8 +343,10 @@ def run(args):
         recs.append({"id": rid, "category": cat, "prompt_length": plen, "resp_len": len(resp),
                      "think_end": think_end, "tau_sum": float(taus.sum()), "blocks": len(taus),
                      "bins": {"all": _bins(pos, taus, allm), "reasoning": _bins(pos, taus, reason)},
+                     **({"walk_taus": [t for _, t, _ in rounds]} if args.split.startswith("live:") else {}),
                      "walk": {"rounds": len(rounds), "tokens": int(sum(t for _, t, _ in rounds)),
                               "updates": int(sum(f for _, _, f in rounds)), "bins": _walk_bins(rounds)},
+                     "nonfinite_updates": 0 if updater is None else updater.nonfinite_ct - nf0,
                      "seconds": round(time.time() - tr, 2)})
         del states
         new += 1

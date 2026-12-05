@@ -98,3 +98,29 @@
 
   - The order is the same as LHTRAIN's: refreshed generators at P = 256 are above A2 static, which is above the
     102K-trained adapters, which are above base.
+- 06:50 UTC: **V5 (lr = 0 on 20 short lhood rows)** comes close but misses my criterion:
+  - Grid τ 4.6052 vs base 4.6136, i.e. mean Δ −0.0084 per block over 1,915 blocks; 12 of 20 rows differ.
+  - Walk AL is 3.555 against a grid τ of 4.605. Serving anchors land right after a rejected (harder) token, so walk AL
+    is lower; V6 calibrates it against live.
+  - Diagnosis on the worst row (Δ −12, one anchor at τ 3 vs 14):
+    - It already shows with a one-shot cache, so the incremental appends are not the cause.
+    - The flip is at a slot where the reference's top-two bf16 logits are **exactly tied** (gap 0.0).
+    - Hidden states differ by ≤ 0.6 on |h| ≈ 80, one bf16 ulp: cuDNN SDPA vs FlexAttention, and different GEMM tilings.
+  - The logic itself is exact (V3/V4), and lr = 0 leaves the weights bit-equal.
+  - Open: is the bias one-sided? A forward-only check on 300 rows (with a CI) is running.
+  - Either way, the TTS effect is reported against the harness's own lr = 0 / frozen walk as well as against base.
+- 06:50 UTC: lazy finite check:
+  - The update no longer syncs the host each round. The flag accumulates on the GPU and is read at the row end.
+  - Any non-finite update makes the row be re-walked with the authors' eager check.
+  - The parity tests keep the eager default.
+- 06:55 UTC: P3 preparation:
+  - Their prompts are rendered with `render_prompts.py` into `output/dflash-lora/ttscmp/live/prompts`.
+  - **GPQA◇ is gated** for the cached HF login: skipped, and the token was not touched.
+  - z-lab drafter downloaded at revision 9b41424b to `external/tts/models/`. Its SHA-256 c7028780… equals our local
+    copy's.
+  - `live/run_live.py`: their `run_bs1.main()` unchanged, plus the answers (output ids and prompt ids) for the harness
+    re-walk.
+  - `live/drive.py`: a GPU pool, one (arm, benchmark) per server, accept logs per arm, provenance.
+  - Harness additions: `ExactVerifier` (the target on the drafted block over the answer's KV, as their verify) and a
+    `live:<run_dir>:<arm>` row source.
+  - The live smoke (AIME25, 2 prompts, 4K cap, both arms, GPUs 1 and 2) started at 06:27.
