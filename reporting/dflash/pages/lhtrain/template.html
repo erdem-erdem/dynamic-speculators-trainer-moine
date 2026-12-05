@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LHTRAIN Refresh Results</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* VOICE work: a research report read by the team, numbers first
+   IDEA the lab notebook page of the long-horizon drift study, same look as the drift plan page
+   PICTURE τ by answer position for every arm, base drafter in orange as on the drift page
+   COLOUR the drift page's palette: orange base, teal static, blues/purples generators, grey references
+   TYPE Space Grotesk titles, IBM Plex Sans text, Plex Mono numbers
+   LAYOUT finding + figures, then the big curve chart, then the paired differences and controls */
+:root{
+  --bg:#f7f8fa;--panel:#fff;--fg:#1a1d23;--muted:#5d6472;--faint:#e3e6eb;--grid:#eceef2;--accent:#3d4bd6;
+  --base:#f47230;--ref1:#8a93a3;--ref2:#b4bac6;--static:#00a888;--a1:#8a6dde;--a3:#5a3fc0;--a4:#4b9df2;--a5:#1f5fc4;--tts:#b5c800;
+  --f-display:"Space Grotesk",system-ui,sans-serif;--f-body:"IBM Plex Sans",system-ui,sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#14161b;--panel:#1c1f26;--fg:#e9ebef;--muted:#9aa1ad;--faint:#2c3039;--grid:#262a32;--accent:#8d97ff;
+  --base:#f58447;--ref1:#7d8593;--ref2:#596070;--static:#19c09f;--a1:#a893f0;--a3:#8b74ea;--a4:#6db2ff;--a5:#3f86ec;--tts:#cfe23a;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14161b;--panel:#1c1f26;--fg:#e9ebef;--muted:#9aa1ad;--faint:#2c3039;--grid:#262a32;--accent:#8d97ff;
+  --base:#f58447;--ref1:#7d8593;--ref2:#596070;--static:#19c09f;--a1:#a893f0;--a3:#8b74ea;--a4:#6db2ff;--a5:#3f86ec;--tts:#cfe23a;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 var(--f-body);overflow-x:clip}
+.wrap{max-width:1080px;margin:0 auto;padding:40px max(16px,4vw) 64px;display:flex;flex-direction:column;gap:40px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.15}
+h1{font-size:clamp(1.6rem,3.4vw,2.2rem);font-weight:600;max-width:30ch}
+h2{font-size:1.35rem;font-weight:600}
+p{margin:0}
+section{display:flex;flex-direction:column;gap:14px}
+.lede{color:var(--muted);max-width:76ch}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.tile{background:var(--panel);border:1px solid var(--faint);border-radius:8px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.tile b{font:600 1.6rem/1.15 var(--f-display);font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:.86rem}
+.panel{background:var(--panel);border:1px solid var(--faint);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;font-size:.86rem;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:500 .8rem var(--f-mono);border:1px solid var(--faint);background:var(--bg);color:var(--fg);border-radius:999px;padding:6px 12px;cursor:pointer;min-height:34px}
+.chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chip i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.fig{position:relative;height:420px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.small{height:240px}
+svg text{font-family:var(--f-mono);font-size:11px;fill:var(--muted)}
+svg text.lab{paint-order:stroke;stroke:var(--panel);stroke-width:4px;font-size:11px}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--faint);border-radius:6px;padding:8px 10px;font:12px/1.5 var(--f-mono);box-shadow:0 4px 14px rgba(0,0,0,.14);white-space:nowrap;display:none;z-index:2}
+.note{font-size:.86rem;color:var(--muted);max-width:84ch}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.86rem;font-variant-numeric:tabular-nums}
+th,td{padding:6px 9px;border-bottom:1px solid var(--faint);text-align:right;white-space:nowrap}
+th{font:500 .74rem var(--f-mono);color:var(--muted)}
+th:first-child,td:first-child{text-align:left}
+td.pos{color:var(--static)}td.neg{color:var(--base)}
+.bars{display:flex;flex-direction:column;gap:6px}
+.brow{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) 150px;gap:10px;align-items:center;font-size:.85rem}
+.brow .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .val{font:12px var(--f-mono);text-align:right;white-space:nowrap}
+.track{position:relative;height:18px}
+.track .zero{position:absolute;top:-3px;bottom:-3px;width:1px;background:var(--muted)}
+.track .bar{position:absolute;top:3px;height:12px;border-radius:2px}
+.track .ci{position:absolute;top:8px;height:2px;background:var(--fg);opacity:.55}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+ul.obs{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;max-width:84ch}
+code{font:.86em var(--f-mono);background:var(--faint);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+@media (max-width:720px){.two{grid-template-columns:1fr}.fig{height:340px}.brow{grid-template-columns:110px minmax(0,1fr) 112px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<section>
+  <h1>Long thinking training removes the drift; refreshed generators add ≈ 0.2 τ on top</h1>
+  <p class="lede">LHTRAIN Track A, 2026-12-05. Five drafter adapters trained 1 epoch on Qwen3-8B thinking answers cut at refresh points, evaluated teacher-forced on the thinking test (600 rows) and OOD v4 (1,010 rows). τ = accepted length per 16-token block incl. the bonus token; refresh period P = answer tokens between two generator calls. One seed per arm.</p>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<section>
+  <h2>τ by answer position</h2>
+  <p class="note">The base drafter (orange, as on the drift page) falls after 2–4K tokens. A static LoRA trained on the same long thinking data (A2, teal) rises instead. Generators beat it only when they refresh; at P = 0 their prompt-end adapter falls behind deeper into the answer.</p>
+  <div class="panel">
+    <div class="ctrl">
+      <span>Split</span><div class="chips" id="splitC"></div>
+      <span>Generator refresh P</span><div class="chips" id="pC"></div>
+    </div>
+    <div class="chips" id="seriesC"></div>
+    <div class="fig" id="curve"><svg></svg><div class="tip"></div></div>
+    <p class="note">Pooled over the rows still alive in each 1,024-token bin; faded segments have fewer than 50 rows (the longest answers only). The strip under the axis counts the rows per bin.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Against the static adapter trained on the same data</h2>
+  <p class="note">Δτ against A2 (paired, 95 % bootstrap CI, stratified by category). Without refresh every generator is below A2; with refresh every generator is above it, on test and OOD.</p>
+  <div class="two">
+    <div class="panel"><b>P = 0 (prompt-end adapter for the whole answer)</b><div class="bars" id="b0"></div></div>
+    <div class="panel"><b>P = 256 (refreshed)</b><div class="bars" id="b256"></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>All arms</h2>
+  <div class="panel scroll"><table id="cellT"></table></div>
+  <p class="note">AUG(T) = mean gain over the base drafter across the 1,024-token bins below T. P = 512 is within 0.01 of P = 256 for every arm.</p>
+</section>
+
+<section>
+  <h2>What the refresh carries</h2>
+  <p class="note">Controls at the arm's own P (Δτ vs the same arm). <b>once</b>: one refresh at c = P, then held. <b>xrow</b>: adapters from a neighbouring row's condition. <b>pos</b>: only the length input refreshed. <b>cond</b>: only the condition refreshed. <b>stale</b>: K/V cache kept across refreshes (P = 1024).</p>
+  <div class="panel scroll"><table id="ctrlT"></table></div>
+  <ul class="obs">
+    <li>The whole gain comes from the refreshed condition: pos equals P = 0 and cond equals P = 256 exactly (A4, A5).</li>
+    <li>A neighbouring row's condition keeps 68–83 % of the gain: most of it says where the answer is in its progression, 0.08–0.13 τ is row-specific.</li>
+    <li>The period hardly matters (256 ≈ 2048), but holding one in-answer adapter loses 0.1–0.35. Stale K/V costs ≤ 0.03.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Condition and adapter</h2>
+  <div class="panel scroll"><table id="conT"></table></div>
+  <p class="note">Window mean and last token end equal once refreshed; at P = 0 the window mean (a mean over the prompt's last 1,024 tokens) is far worse. The big generator leads AMB by ≈ 0.09 at P = 256, with 19× more trainable parameters.</p>
+</section>
+
+<section>
+  <h2>Training validation</h2>
+  <div class="panel"><div class="chips" id="histL"></div><div class="fig small" id="hist"><svg></svg></div>
+  <p class="note">τ on cut-point validation rows (the P tokens after a refresh point), every 500 updates. All arms still rise at the end of the single epoch.</p></div>
+</section>
+
+<section>
+  <h2>Limits</h2>
+  <ul class="obs">
+    <li>One seed, one epoch; seed spread unmeasured. Teacher-forced τ, not live serving; the cost of a generator call every P tokens is not measured.</li>
+    <li>Late bins are thin (test: 103 rows at 16K, 37 at 24K); the fixed-row AUG on rows ≥ 16K gives the same margins against A2.</li>
+    <li>Full report: <code>reporting/dflash/LHTRAIN.md</code>; analysis: <code>scripts/dflash_port/lhtrain/analysis.py</code>; evaluation: <code>scripts/dflash_port/lhtrain/refresh_eval.py</code>.</li>
+  </ul>
+</section>
+</div>
+<script>
+{
+const D=__DATA__;
+const ARMS=[
+ {k:"base",n:"Base drafter",c:"--base",gen:false,w:2.6},
+ {k:"static102k",n:"Static r64 102K (no-think)",c:"--ref1",gen:false,w:1.6},
+ {k:"amb102k",n:"AMB r64 102K (no-think)",c:"--ref2",gen:true,w:1.6,dash:"5 4"},
+ {k:"A2 static",n:"A2 static r64",c:"--static",gen:false,w:2.6},
+ {k:"A1 AMB window",n:"A1 AMB, window",c:"--a1",gen:true,w:1.8},
+ {k:"A3 AMB last",n:"A3 AMB, last token",c:"--a3",gen:true,w:1.8},
+ {k:"A4 big window",n:"A4 big, window",c:"--a4",gen:true,w:1.8},
+ {k:"A5 big last",n:"A5 big, last token",c:"--a5",gen:true,w:2.4}];
+const st={split:"test",P:256,on:new Set(ARMS.map(a=>a.k))};
+const col=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const f3=v=>v==null?"–":v.toFixed(3),sg=v=>v==null?"–":(v>=0?"+":"−")+Math.abs(v).toFixed(3);
+const cell=(arm,P,split,mode="recompute")=>{const a=ARMS.find(x=>x.k===arm);const p=a&&!a.gen?0:P;return D.cells[split][`${arm}@P${p}/${mode}`]};
+const pair=(a,b,split)=>D.pairs[split]?.[`${a} vs ${b}`];
+// tiles
+const T=D.cells.test;
+const tiles=[["Base drafter, test τ",T["base@P0/recompute"].tau,"falls 4.49 → 2.45 from 2K to 24K"],
+ ["A2 static, same thinking data",T["A2 static@P0/recompute"].tau,"drift removed without a generator"],
+ ["A5 big generator, refresh 256",T["A5 big last@P256/recompute"].tau,"+"+pair("A5 big last@P256/recompute","A2 static@P0/recompute","test").pooled.d.toFixed(3)+" vs A2"],
+ ["Refresh gain, A5 (P 256 − 0)",pair("A5 big last@P256/recompute","A5 big last@P0/recompute","test").pooled.d,"all from the refreshed condition"]];
+document.getElementById("tiles").innerHTML=tiles.map(([a,b,c])=>`<div class="tile"><span>${a}</span><b>${b.toFixed(3)}</b><span>${c}</span></div>`).join("");
+// controls
+const chips=(id,items,cur,fn)=>{const el=document.getElementById(id);el.innerHTML=items.map(([v,l])=>`<button class="chip" data-v="${v}" aria-pressed="${v==cur}">${l}</button>`).join("");el.onclick=e=>{const b=e.target.closest("button");if(!b)return;fn(b.dataset.v);for(const x of el.children)x.setAttribute("aria-pressed",x===b)}};
+chips("splitC",[["test","Test (600)"],["ood","OOD v4 (1,010)"]],st.split,v=>{st.split=v;all()});
+chips("pC",[[0,"0"],[256,"256"],[1024,"1024"],[2048,"2048"]],st.P,v=>{st.P=+v;drawCurve()});
+const sc=document.getElementById("seriesC");
+sc.innerHTML=ARMS.map(a=>`<button class="chip" data-k="${esc(a.k)}" aria-pressed="true"><i style="background:var(${a.c})"></i>${esc(a.n)}</button>`).join("");
+sc.onclick=e=>{const b=e.target.closest("button");if(!b)return;const k=b.dataset.k;st.on.has(k)?st.on.delete(k):st.on.add(k);b.setAttribute("aria-pressed",st.on.has(k));drawCurve()};
+// curve chart
+const box=document.getElementById("curve"),svg=box.querySelector("svg"),tip=box.querySelector(".tip");
+function drawCurve(){
+ const W=box.clientWidth,H=box.clientHeight,m={l:40,r:W<520?12:128,t:12,b:46},iw=W-m.l-m.r,ih=H-m.t-m.b;
+ const nb=33,x=i=>m.l+(i+.5)/nb*iw;let vmax=6;for(const a of ARMS){if(!st.on.has(a.k))continue;const c=cell(a.k,st.P,st.split);if(c)for(let i=0;i<nb;i++)if(c.curve[i]!=null)vmax=Math.max(vmax,c.curve[i])}const ymax=2*Math.ceil(vmax/2),y=v=>m.t+ih-v/ymax*ih;
+ const rows=cell("base",0,st.split).rows;
+ let g="";
+ for(let v=0;v<=ymax;v+=2)g+=`<line x1="${m.l}" x2="${m.l+iw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ for(let i=0;i<nb;i+=W<520?8:4)g+=`<text x="${x(i)}" y="${m.t+ih+16}" text-anchor="middle">${i}K</text>`;
+ const rmax=Math.max(...rows);
+ for(let i=0;i<nb;i++){const h=10*rows[i]/rmax;g+=`<rect x="${x(i)-iw/nb/2+1}" y="${m.t+ih+34-h}" width="${Math.max(1,iw/nb-2)}" height="${h}" fill="var(--faint)"/>`}
+ g+=`<text x="${m.l}" y="${H-2}">answer position (tokens) · bars: rows per bin</text><text x="${m.l+4}" y="${m.t+10}">τ</text>`;
+ const labs=[];
+ for(const a of ARMS){if(!st.on.has(a.k))continue;const c=cell(a.k,st.P,st.split);if(!c)continue;
+  let seg="",fade="",last=null;
+  for(let i=0;i<nb;i++){const v=c.curve[i];if(v==null)continue;const pt=`${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+   if(c.rows[i]>=50){seg+=(seg?" L":"M")+pt;last=[i,v]}else{fade+=(fade?" L":"M")+pt}}
+  const prev=c.rows.findIndex(r=>r<50);if(prev>0&&c.curve[prev-1]!=null)fade=`M${x(prev-1).toFixed(1)},${y(c.curve[prev-1]).toFixed(1)} L`+fade.slice(1);
+  g+=`<path d="${fade}" fill="none" stroke="var(${a.c})" stroke-width="${a.w}" opacity=".32" ${a.dash?`stroke-dasharray="${a.dash}"`:""}/>`;
+  g+=`<path d="${seg}" fill="none" stroke="var(${a.c})" stroke-width="${a.w}" ${a.dash?`stroke-dasharray="${a.dash}"`:""} stroke-linejoin="round"/>`;
+  if(last)labs.push({y:y(last[1]),x:x(last[0]),a,c})}
+ if(W>=520){labs.sort((p,q)=>p.y-q.y);for(let i=1;i<labs.length;i++)labs[i].y=Math.max(labs[i].y,labs[i-1].y+13);
+  for(const l of labs)g+=`<text class="lab" x="${m.l+iw+6}" y="${l.y+4}" style="fill:var(${l.a.c})">${esc(l.a.n.split(",")[0].replace(" (no-think)",""))}</text>`}
+ g+=`<line id="hov" y1="${m.t}" y2="${m.t+ih}" stroke="var(--muted)" stroke-dasharray="2 3" opacity="0"/>`;
+ svg.innerHTML=g;
+ svg.onmousemove=e=>{const r=svg.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-m.l)/iw*nb);if(i<0||i>=nb){tip.style.display="none";return}
+  const hv=svg.querySelector("#hov");hv.setAttribute("x1",x(i));hv.setAttribute("x2",x(i));hv.setAttribute("opacity",1);
+  const lines=ARMS.filter(a=>st.on.has(a.k)).map(a=>{const c=cell(a.k,st.P,st.split);return c&&c.curve[i]!=null?[a,c.curve[i]]:null}).filter(Boolean).sort((p,q)=>q[1]-p[1]);
+  tip.innerHTML=`<b>${i}–${i+1}K · ${rows[i]} rows</b><br>`+lines.map(([a,v])=>`<span style="color:var(${a.c})">■</span> ${esc(a.n)} ${v.toFixed(2)}`).join("<br>");
+  tip.style.display="block";const tx=e.clientX-r.left;tip.style.left=Math.min(Math.max(8,tx+14),W-tip.offsetWidth-8)+"px";tip.style.top="16px"};
+ svg.onmouseleave=()=>{tip.style.display="none";const hv=svg.querySelector("#hov");if(hv)hv.setAttribute("opacity",0)};
+}
+const roC=new ResizeObserver(drawCurve);roC.observe(box);
+// bars vs A2
+function bars(id,P){
+ const L=["A1 AMB window","A3 AMB last","A4 big window","A5 big last"],R=[];
+ for(const k of L){const p=pair(`${k}@P${P}/recompute`,"A2 static@P0/recompute",st.split);if(p)R.push([k,p.pooled])}
+ const lo=-.55,hi=.3,pc=v=>(v-lo)/(hi-lo)*100;
+ document.getElementById(id).innerHTML=R.map(([k,p])=>{const a=ARMS.find(x=>x.k===k);const l=Math.min(pc(0),pc(p.d)),w=Math.abs(pc(p.d)-pc(0));
+  return `<div class="brow"><span class="lbl">${esc(a.n)}</span><div class="track"><div class="zero" style="left:${pc(0)}%"></div><div class="bar" style="left:${l}%;width:${w}%;background:var(${a.c})"></div><div class="ci" style="left:${pc(p.ci[0])}%;width:${pc(p.ci[1])-pc(p.ci[0])}%"></div></div><span class="val">${sg(p.d)} [${sg(p.ci[0])}, ${sg(p.ci[1])}]</span></div>`}).join("");
+}
+// tables
+function tables(){
+ const s=st.split,rowsH=[];
+ const order=[["base",[0]],["static102k",[0]],["amb102k",[0,256,1024]],["A2 static",[0]],["A1 AMB window",[0,256,1024,2048]],["A3 AMB last",[0,256,1024,2048]],["A4 big window",[0,256,1024,2048]],["A5 big last",[0,256,1024,2048]]];
+ for(const [k,Ps] of order)for(const P of Ps){const c=D.cells[s][`${k}@P${P}/recompute`];if(!c)continue;const a=ARMS.find(x=>x.k===k);
+  const dA2=k==="A2 static"?null:pair(`${k}@P${P}/recompute`,"A2 static@P0/recompute",s);
+  rowsH.push(`<tr><td><span style="color:var(${a.c})">■</span> ${esc(a.n)}</td><td>${a.gen?P:"–"}</td><td>${f3(c.tau)}</td><td>${f3(c.macro)}</td><td>${sg(c.aug8k)}</td><td>${sg(c.aug16k)}</td><td>${sg(c.aug32k)}</td><td class="${dA2?(dA2.pooled.ci[0]>0?"pos":dA2.pooled.ci[1]<0?"neg":""):""}">${dA2?sg(dA2.pooled.d):"–"}</td></tr>`)}
+ document.getElementById("cellT").innerHTML=`<thead><tr><th>Drafter</th><th>P</th><th>τ</th><th>macro τ</th><th>AUG 8K</th><th>AUG 16K</th><th>AUG 32K</th><th>Δ vs A2</th></tr></thead><tbody>${rowsH.join("")}</tbody>`;
+ const G=["A1 AMB window","A3 AMB last","A4 big window","A5 big last"];
+ const ctl=[["stale − recompute (P 1024)",g=>[`${g}@P1024/stale`,`${g}@P1024/recompute`]],["once@256 − P 256",g=>[`${g}@P256/recompute-once`,`${g}@P256/recompute`]],["once@1024 − P 1024",g=>[`${g}@P1024/recompute-once`,`${g}@P1024/recompute`]],["xrow − own, P 0",g=>[`${g}@P0/recompute-xrow`,`${g}@P0/recompute`]],["xrow − own, P 256",g=>[`${g}@P256/recompute-xrow`,`${g}@P256/recompute`]],["pos − P 0",g=>[`${g}@P256/recompute-pos`,`${g}@P0/recompute`]],["cond − P 256",g=>[`${g}@P256/recompute-cond`,`${g}@P256/recompute`]]];
+ const cv=(p)=>p?`${sg(p.pooled.d)} <span style="color:var(--muted)">[${sg(p.pooled.ci[0])}, ${sg(p.pooled.ci[1])}]</span>`:"–";
+ document.getElementById("ctrlT").innerHTML=`<thead><tr><th>Control (${s==="test"?"test":"OOD v4"})</th>${G.map(g=>`<th>${esc(ARMS.find(a=>a.k===g).n)}</th>`).join("")}</tr></thead><tbody>${ctl.map(([n,f])=>`<tr><td>${n}</td>${G.map(g=>`<td>${cv(pair(...f(g),s))}</td>`).join("")}</tr>`).join("")}</tbody>`;
+ const con=[["window − last, AMB (A1 − A3)","A1 AMB window","A3 AMB last"],["window − last, big (A4 − A5)","A4 big window","A5 big last"],["big − AMB, window (A4 − A1)","A4 big window","A1 AMB window"],["big − AMB, last (A5 − A3)","A5 big last","A3 AMB last"]];
+ document.getElementById("conT").innerHTML=`<thead><tr><th>Contrast (${s==="test"?"test":"OOD v4"})</th><th>P = 0</th><th>P = 256</th></tr></thead><tbody>${con.map(([n,a,b])=>`<tr><td>${n}</td>${[0,256].map(P=>`<td>${cv(pair(`${a}@P${P}/recompute`,`${b}@P${P}/recompute`,s))}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+// training history
+const hb=document.getElementById("hist"),hs=hb.querySelector("svg");
+document.getElementById("histL").innerHTML=Object.keys(D.history).map(k=>{const a=ARMS.find(x=>x.k===k);return `<span class="chip" style="cursor:default"><i style="background:var(${a.c})"></i>${esc(a.n)} · ${(D.history[k].params/1e6).toFixed(1)}M params · ${D.history[k].hours} h</span>`}).join("");
+function drawHist(){
+ const W=hb.clientWidth,H=hb.clientHeight,m={l:44,r:14,t:10,b:28},iw=W-m.l-m.r,ih=H-m.t-m.b,lo=4.6,hi=5.0;
+ const x=u=>m.l+u/5556*iw,y=v=>m.t+ih-(v-lo)/(hi-lo)*ih;let g="";
+ for(let v=lo;v<=hi+1e-9;v+=.1)g+=`<line x1="${m.l}" x2="${m.l+iw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${v.toFixed(1)}</text>`;
+ for(const u of [0,1000,2000,3000,4000,5000])g+=`<text x="${x(u)}" y="${H-8}" text-anchor="middle">${u}</text>`;
+ for(const [k,h] of Object.entries(D.history)){const a=ARMS.find(x=>x.k===k);const pts=h.points.filter(p=>p[0]>0);
+  g+=`<path d="${pts.map((p,i)=>(i?"L":"M")+x(p[0]).toFixed(1)+","+y(p[1]).toFixed(1)).join(" ")}" fill="none" stroke="var(${a.c})" stroke-width="2"/>`}
+ hs.innerHTML=g;
+}
+const roH=new ResizeObserver(drawHist);roH.observe(hb);
+function all(){drawCurve();bars("b0",0);bars("b256",256);tables()}
+all();
+}
+</script>
+</body>
+</html>
