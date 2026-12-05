@@ -1,0 +1,156 @@
+{
+ "run": "/workspace/yusuf/runs/amb_full/amb-full/newmixfull-amb-attn-r64-3ep-kl-pt256/pretraining/newmixfull-amb-attn-r64-3ep-kl-pt256",
+ "rows": 600,
+ "rho_capacity": {
+  "available": 256,
+  "design_limit": 256,
+  "pr_pooled": 2.045589333261155,
+  "per_type": {
+   "k_proj": {
+    "rho": 0.26530206666534045,
+    "pr": 2.5344928280505266
+   },
+   "o_proj": {
+    "rho": 0.676582533097819,
+    "pr": 1.770821701039912
+   },
+   "q_proj": {
+    "rho": 0.3293931616043854,
+    "pr": 2.3644073301021415
+   },
+   "v_proj": {
+    "rho": 0.2901984569749965,
+    "pr": 2.072917923601385
+   }
+  },
+  "utilisation_pooled": 0.007990583333051388
+ },
+ "prompt_info": {
+  "loss_own": 0.4715491827329,
+  "gap_same": 0.0012460025399923524,
+  "gap_cross": 0.010574027374386785,
+  "gap_null": 0.004708957411348802,
+  "condition": {
+   "dim": 32,
+   "pr": 3.0383511783052723,
+   "centroid_accuracy": 0.8483333333333334,
+   "chance": 0.16666666666666666
+  }
+ },
+ "loss_attribution": {
+  "tau_validation": {
+   "method": "shapley over role groups",
+   "init": 5.806830738427934,
+   "final": 6.278577264031168,
+   "change": 0.47174652560323427,
+   "attribution": {
+    "reading": 0.038287510085735534,
+    "trunk": 0.20983496276877833,
+    "writing": -0.0331388321292921,
+    "static": 0.25676288487801247
+   },
+   "share_of_drop": {
+    "reading": 0.08116119146140255,
+    "trunk": 0.44480446888391395,
+    "writing": -0.07024711435217595,
+    "static": 0.5442814540068593
+   },
+   "alone": {
+    "reading": 0.0,
+    "trunk": 0.0,
+    "writing": 0.0,
+    "static": 0.2899017170073046
+   },
+   "residual": 5.551115123125783e-17,
+   "rows": 120,
+   "subsets": {
+    "reading": 5.806830738427934,
+    "none": 5.806830738427934,
+    "reading+trunk": 5.806830738427934,
+    "trunk": 5.806830738427934,
+    "reading+writing": 5.806830738427934,
+    "writing": 5.806830738427934,
+    "reading+static": 6.096732455435238,
+    "static": 6.096732455435238,
+    "reading+trunk+writing": 5.806830738427934,
+    "trunk+writing": 5.806830738427934,
+    "reading+static+trunk": 6.096732455435238,
+    "static+trunk": 6.096732455435238,
+    "reading+static+writing": 5.657641167958258,
+    "static+writing": 5.517072261000776,
+    "reading+static+trunk+writing": 6.278577264031168,
+    "static+trunk+writing": 6.172283526007386
+   }
+  },
+  "objective_train": {
+   "method": "shapley over role groups",
+   "init": 0.4499798165218597,
+   "final": 0.43889662708306393,
+   "change": -0.01108318943879577,
+   "attribution": {
+    "reading": -0.0024441383525446864,
+    "trunk": -0.01990393348416653,
+    "writing": 0.0090420698468768,
+    "static": 0.0022228125510386438
+   },
+   "share_of_drop": {
+    "reading": 0.22052662422147057,
+    "trunk": 1.7958669383105992,
+    "writing": -0.8158364428226585,
+    "static": -0.20055711970941106
+   },
+   "alone": {
+    "reading": 0.0,
+    "trunk": 0.0,
+    "writing": 0.0,
+    "static": -0.006819257295838155
+   },
+   "residual": 0.0,
+   "rows": 60,
+   "subsets": {
+    "reading": 0.4499798165218597,
+    "none": 0.4499798165218597,
+    "reading+trunk": 0.4499798165218597,
+    "trunk": 0.4499798165218597,
+    "reading+writing": 0.4499798165218597,
+    "writing": 0.4499798165218597,
+    "reading+static": 0.44316055922602154,
+    "static": 0.44316055922602154,
+    "reading+trunk+writing": 0.4499798165218597,
+    "trunk+writing": 0.4499798165218597,
+    "reading+static+trunk": 0.44316055922602154,
+    "static+trunk": 0.44316055922602154,
+    "reading+static+writing": 0.5011370735005035,
+    "static+writing": 0.5008835506633176,
+    "reading+static+trunk+writing": 0.43889662708306393,
+    "static+trunk+writing": 0.448757688105638
+   }
+  }
+ },
+ "movement": {
+  "reading": {
+   "update_ratio": 0.0003449620901346323,
+   "moved_ratio": 0.7068241783500259,
+   "numel": 10589856
+  },
+  "trunk": {
+   "update_ratio": 0.00011261703821244278,
+   "moved_ratio": 0.10881492304845515,
+   "numel": 289312
+  },
+  "writing": {
+   "update_ratio": 0.0008648674621343955,
+   "moved_ratio": 1.0,
+   "numel": 4194304
+  },
+  "static": {
+   "update_ratio": 0.0005324190115559766,
+   "moved_ratio": 0.9929339910138714,
+   "numel": 8536064
+  },
+  "reading_over_writing_update_ratio": 0.3988612189008761,
+  "reading_over_writing_moved_ratio": 0.7068241783500259,
+  "lr_final": 0.0001
+ },
+ "seconds": 507.1842920780182
+}

@@ -51,10 +51,10 @@ OOD). Δ against AMB r64 100K, 95 % paired bootstrap CI over rows, stratified by
 ## Implementation status
 
 - Training, validation re-evaluation, test, OOD v4, private publish and hub snapshots: done.
-- Reading controls: done 2026-12-05 09:02 (section below). Posthoc dynamics: running. Both had failed in the launcher's
-  first attempt failed. `gendiag/common.py` always requested activation-store read mode, and this run has no store.
-  It was fixed on 2026-12-05 (store mode only when the recipe has a store), and both are rerunning against a live
-  extractor (`ANALYSES_ONLY=1 scripts/dflash_port/amb_full/run.sh`). Results are added here when they finish.
+- Reading controls (done 09:02) and posthoc dynamics (done 09:16): sections below. The launcher's first attempt
+  failed because `gendiag/common.py` always requested activation-store read mode and this run has no store. Fixed on
+  2026-12-05 (store mode only when the recipe has a store); rerun against a live extractor with
+  `ANALYSES_ONLY=1 scripts/dflash_port/amb_full/run.sh` (08:31–09:16).
 - GENDIAG training-time logs (every 250 updates; snapshots at 2.5K–175K): `/workspace/yusuf/runs/amb_full/full/gendiag/`;
   summaries `output/dflash-lora/amb_full/gendiag_{summary,steps}.json` (probe series via `amb_rank/aggregate.gendiag`).
 
@@ -80,6 +80,29 @@ Own-adapter τ: 6.472 (full), 6.323 (100K r64), 6.380 (100K r512).
 - The prompt-specific part is low-dimensional. Keeping the mean plus 4 principal directions of the own ΔW recovers
   the own τ within the CI; 1 direction does not (−0.037).
 - Files: `/workspace/yusuf/runs/amb_full/full/analysis_controls.json` (copy in `dflash_port/amb_full/`).
+
+## Post-hoc dynamics (`backbones/posthoc_dynamics.py`; final checkpoint vs reconstructed init, 600 validation rows)
+
+| measure | AMB r64 full | r64 100K | r128 100K | r512 100K |
+|---|---|---|---|---|
+| ρ o_proj / q / k / v | 0.68 / 0.33 / 0.27 / 0.29 | 0.50 / 0.28 / 0.20 / 0.25 | 0.65 / 0.39 / 0.30 / 0.32 | 0.58 / 0.32 / 0.27 / 0.23 |
+| participation ratio (pooled) | 2.05 | 1.39 | 2.11 | 2.61 |
+| objective gap: same-domain / other-domain / null prompt | 0.0012 / 0.0106 / 0.0047 | 0.0005 / 0.0057 / 0.0033 | 0.0004 / 0.0066 / 0.0034 | 0.0005 / 0.0053 / 0.0059 |
+| condition PR / domain centroid acc. | 3.04 / 0.85 | 2.31 / 0.79 | 2.99 / 0.82 | 4.86 / 0.89 |
+| train-mode val τ init → final | 5.81 → 6.28 | 5.81 → 6.13 | 5.81 → 6.14 | 5.81 → 6.18 |
+| straight-path share: static / trunk / writing / reading | 54 / 44 / −7 / 8 % | 65 / 7 / 23 / 5 % | 64 / 27 / 4 / 5 % | −50 / 260 / −133 / 23 % |
+| reading / writing final update ratio | 0.40 | 0.75 | 0.78 | 0.45 |
+
+- Prompt dependence and the dimension of the prompt-specific space are larger than for r64 on 100K and about equal
+  to r128 on 100K, at the same rank and parameter count.
+- Building the adapter from another prompt of the same domain raises the training objective 2.4× more than at
+  100K (0.0012 vs 0.0005). This agrees with the reading controls.
+- **Straight-path attribution:** the static A, B still carry the largest share (54 %), but the trunk share rises
+  from 7 % to 44 % and the writing heads turn slightly negative. That is the interaction pattern the rank sweep
+  showed from r256 on. The shares are a split of one path, not of the training trajectory.
+- The final AdamW update ratio of reading to writing is 0.40, lower than at 100K (0.75). The reading side still
+  moved 0.71 of its final norm from init (0.62 at 100K).
+- Files: `/workspace/yusuf/runs/amb_full/full/analysis_posthoc.json` (copy in `dflash_port/amb_full/`).
 
 ## Training-time measurements (GENDIAG, 96 validation probe rows)
 

@@ -94,6 +94,8 @@ def main():
     refs = {"amb100k_r64": ROOT / "output/dflash-lora/amb/controls/controls_100k.json",
             "amb100k_r512": ROOT / "output/dflash-lora/amb_rank/controls/controls_r512.json"}
     data["controls_refs"] = {k: json.loads(v.read_text())["summary"] for k, v in refs.items() if v.is_file()}
+    data["posthoc_refs"] = {f"amb100k_r{r}": json.loads((ROOT / f"output/dflash-lora/amb_rank/posthoc/posthoc_r{r}.json").read_text())
+                            for r in (64, 128, 512)}
     for name in ("controls", "posthoc"):
         path = LAUNCH / f"analysis_{name}.json"
         if path.is_file():

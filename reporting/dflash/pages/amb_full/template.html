@@ -70,7 +70,7 @@ code{font-size:13px;overflow-wrap:anywhere}
 <body>
 <header class="band strip"><div class="wrap">
   <h1>Training AMB r64 on the full 1.2M rows raises test τ by 0.14 over the 100K run</h1>
-  <p id="sub">AMB core generator (ΔW = B·M(x)·A, rank 64) trained for 199,182 updates on all 1,195,092 NEWMIX training rows, with hidden states extracted online by vLLM. Evaluated on the same NEWMIX validation/test rows and OOD v4 as the 100K runs; one seed per arm, paired bootstrap over rows (10,000 resamples, stratified by domain).</p>
+  <p id="sub">AMB core generator (ΔW = B·M(x)·A, rank 64) trained for 199,182 updates on all 1,195,092 NEWMIX training rows, with hidden states extracted online by vLLM. Unlike at 100K, the adapters now depend measurably on the row's own prompt, beyond its domain. Evaluated on the same NEWMIX validation/test rows and OOD v4 as the 100K runs; one seed per arm, paired bootstrap over rows (10,000 resamples, stratified by domain).</p>
   <div class="figs" id="figs"></div>
 </div></header>
 
@@ -229,7 +229,29 @@ if(an.controls){
   <div class="scroll"><table><thead><tr><th>replace own adapter with</th><th>AMB r64, full</th><th>AMB r64, 100K</th><th>AMB r512, 100K</th></tr></thead><tbody>`+
   V.map(([k,n,d])=>`<tr><td>${esc(n)}${d?`<br><span style="color:var(--mute);font-size:13px">${esc(d)}</span>`:""}</td><td><b>${cell(an.controls,k)}</b></td><td>${cell(RF.amb100k_r64,k)}</td><td>${cell(RF.amb100k_r512,k)}</td></tr>`).join("")+`</tbody></table></div>`;
 }
-if(an.posthoc&&window.POSTHOC){ah+=window.POSTHOC(an.posthoc)}
+if(an.posthoc){
+  const PR=D.posthoc_refs||{}, cols=[["full",an.posthoc,"AMB r64, full"],["r64",PR.amb100k_r64,"r64, 100K"],["r128",PR.amb100k_r128,"r128, 100K"],["r512",PR.amb100k_r512,"r512, 100K"]].filter(c=>c[1]);
+  const f=(v,d=3)=>v==null?"–":v.toFixed(d), pct=v=>v==null?"–":Math.round(v*100)+"%";
+  const rows=[
+    ["ρ, o_proj","prompt dependence of ΔW per projection",p=>f(p.rho_capacity.per_type.o_proj.rho)],
+    ["ρ, q / k / v","",p=>["q_proj","k_proj","v_proj"].map(t=>f(p.rho_capacity.per_type[t].rho,2)).join(" / ")],
+    ["participation ratio","directions the prompt-specific ΔW uses (pooled)",p=>f(p.rho_capacity.pr_pooled,2)],
+    ["loss gap, same domain","training-objective increase with a same-domain prompt's adapter",p=>f(p.prompt_info.gap_same,4)],
+    ["loss gap, other domain","",p=>f(p.prompt_info.gap_cross,4)],
+    ["loss gap, null condition","",p=>f(p.prompt_info.gap_null,4)],
+    ["condition PR / domain acc.","geometry of the 32-d prompt condition",p=>f(p.prompt_info.condition.pr,2)+" / "+f(p.prompt_info.condition.centroid_accuracy,2)],
+    ["τ gain init → final","train-mode validation τ along the straight path",p=>{const t=p.loss_attribution.tau_validation;return f(t.init,2)+" → "+f(t.final,2)}],
+    ["share: static A, B","",p=>pct(p.loss_attribution.tau_validation.share_of_drop.static)],
+    ["share: trunk","",p=>pct(p.loss_attribution.tau_validation.share_of_drop.trunk)],
+    ["share: writing heads","",p=>pct(p.loss_attribution.tau_validation.share_of_drop.writing)],
+    ["share: reading","",p=>pct(p.loss_attribution.tau_validation.share_of_drop.reading)],
+    ["reading / writing final update","AdamW step size ratio at the end",p=>f(p.movement.reading_over_writing_update_ratio,2)]
+  ];
+  ah+=`<h3 style="font-size:20px;margin:28px 0 6px">Post-hoc dynamics: higher ρ and a wider prompt-specific space; the τ gain is attributed more to the trunk</h3>
+  <p class="lede">From the final checkpoint against the reconstructed initial generator: 600 validation rows; attribution of the straight path θ_init → θ_final on validation τ, where interaction terms can make shares negative. The 100K rows come from the rank sweep (same script).</p>
+  <div class="scroll"><table><thead><tr><th>measure</th>${cols.map(c=>`<th>${esc(c[2])}</th>`).join("")}</tr></thead><tbody>`+
+  rows.map(([n,d,g])=>`<tr><td>${esc(n)}${d?`<br><span style="color:var(--mute);font-size:13px">${esc(d)}</span>`:""}</td>${cols.map((c,i)=>`<td>${i?"":"<b>"}${esc(g(c[1]))}${i?"":"</b>"}</td>`).join("")}</tr>`).join("")+`</tbody></table></div>`;
+}
 if(!an.posthoc){ah+=`<div class="pending" style="margin-top:16px">Post-hoc dynamics (ρ, participation ratio, loss attribution) are running and will be added here.</div>`}
 ana.innerHTML=ah;
 

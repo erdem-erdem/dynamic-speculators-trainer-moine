@@ -15,7 +15,8 @@
 - [x] After the run (automatic): eval / test / OOD v4, private publish (2026-12-05, no restarts)
 - [x] τ comparison vs AMB r64 / r512 / static r64 100K (`output/dflash-lora/amb_full/compare_vs_100k.md`)
 - [x] Report `reporting/dflash/AMB_FULL.md` + page https://claude.ai/artifact/A7aV5hxkKEBDPXFZoohQv2
-- [ ] Reading controls + posthoc_dynamics (fixed for online runs; rerunning `ANALYSES_ONLY=1 run.sh`) → report + page
-- [ ] GENDIAG summary (update ratios, ρ over the snapshots) → report + page
+- [x] Reading controls + posthoc_dynamics (fixed for online runs; `ANALYSES_ONLY=1 run.sh` 08:31–09:16) → report + page
+- [x] GENDIAG summary (probe series, gradient shares) → report + page
+- [ ] Optional: GENDIAG snapshot analyses (controls / ρ at 2.5K–175K snapshots), compute-matched 100K control (train 100K rows for 199K updates) — not requested
 - [ ] Optional cleanup of own test files: `datasets/.../releases/n0002-pkgtest`, `release-work/n0002-pkgtest`,
       smoke repos `erdem-erdem/dyn-spec-dflash-smoke-amb-full-{launcher,resume}` (private) — ask before deleting repos

@@ -168,3 +168,9 @@ Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (
   the 100K run's 17K updates on fresh rows.
 - Report `reporting/dflash/AMB_FULL.md`; page https://claude.ai/artifact/A7aV5hxkKEBDPXFZoohQv2 (source
   `reporting/dflash/pages/amb_full/`, `scripts/dflash_port/amb_full/build_page.py`).
+- **Analyses done** (`ANALYSES_ONLY=1 run.sh`, extractor 08:33–08:42, controls 08:42–09:02, posthoc 09:02–09:16;
+  GPUs free after 09:16). Reading controls: domain-mean ΔW −0.025 [−0.034, −0.016] vs own (100K: −0.005 n.s.);
+  same-domain swap −0.049 (100K −0.015). Posthoc: ρ o_proj 0.68 (100K 0.50), PR 2.05 (1.39), same-domain
+  objective gap 0.0012 (0.0005); straight-path τ shares static 54 % / trunk 44 % / writing −7 % / reading 8 %.
+  Records copied to `dflash_port/amb_full/analysis_{controls,posthoc}.json`. Uploaded to the private HF repo under
+  `analysis/` (GENDIAG diag.jsonl, controls, posthoc, comparison; commit 34db82e). Report and page updated.
