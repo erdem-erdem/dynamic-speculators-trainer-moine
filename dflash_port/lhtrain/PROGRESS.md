@@ -178,3 +178,7 @@
   [−0.008, +0.006], B1 tmean −0.012 [−0.020, −0.004], B2 UltraBERT −0.008 [−0.015, −0.001]: prompt-wide inputs give a
   small non-zero per-row part, B0 none. Added to `reporting/dflash/FEAT24K.md`. `eval_arms.sh`'s GPU-7 controls step
   will redo them at the end (same outputs); I stop it then.
+- 01:10 UTC: `eval_arms.sh` stopped (A4/A5 parts done; it would have run A1–A3 test → OOD serially and repeated the
+  FEAT24K controls). Replaced by `eval_final.sh`: per A1–A3 arm, test and OOD in parallel (A2: GPUs 3 + 5; A1: 2 + 6;
+  A3: 4 + 0), A1/A3 also stale at 1024 and the once/xrow source controls; stops the shared extractor after
+  "TRAIN LANES DONE". Log `logs/eval_final.log`.
