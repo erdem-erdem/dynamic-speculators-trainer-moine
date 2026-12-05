@@ -1,99 +1,263 @@
-# TTSCMP: trained drafters on the drift page, and Test-Time Speculation as the baseline to beat (plan, 2026-12-05)
+# TTSCMP: trained drafters on the drift page, and Test-Time Speculation as the baseline to beat (plan)
 
-Requested by the user on 2026-12-05:
+Started 2026-12-05. Rewritten 2026-12-05 06:00 UTC after a first-hand reading of the TTS paper (all 31 pages) and the
+repo's protocol, design documents, update code and tests. The rewrite centres the plan on **reusing their repository**:
+their server is the ground truth, their loss is vendored, and their tests and reference implementation are the oracles
+for our version. Work items: `TODO.md`. Log: `PROGRESS.md`. Code: `scripts/dflash_port/ttscmp/`.
 
-1. The LHTRAIN artifact. **Done:** https://claude.ai/artifact/TLdw3mHpH3AZWXvjKSUD9z (source
-   `reporting/dflash/pages/lhtrain/`, built by `scripts/dflash_port/lhtrain/build_page.py`).
+## 0. Requests and constraints
+
+The user asked on 2026-12-05 for three things:
+
+1. The LHTRAIN artifact. **Done:** https://claude.ai/artifact/TLdw3mHpH3AZWXvjKSUD9z.
 2. On the "Long-Horizon Drift Plan" page (https://claude.ai/artifact/N4C4f1pRH7sj56JaNfpw4e, source
-   `reporting/dflash/pages/longhorizon/`), the section "Does the base drafter drift?" shows the base drafter's τ by
-   answer position (orange) for NEWMIX and Nemotron. Add every trained model to that graph and evaluation.
-3. Implement **Test-Time Speculation** (TTS; Kumar, Sanghavi, Das, arXiv 2605.09329, NeurIPS 2026; code
-   github.com/avinkumarUT/test-time-speculation, cloned read-only to `../external/tts/repo`) and draw it as a
-   green-yellow dotted line: the method to outperform.
+   `reporting/dflash/pages/longhorizon/`), add every trained model to the chart in "Does the base drafter drift?"
+   (base: orange; τ by answer position). Do this for NEWMIX and Nemotron.
+3. **Test-Time Speculation** (TTS; Kumar, Sanghavi, Das; arXiv 2605.09329 v3; github avinkumarUT/test-time-speculation)
+   applied and drawn as a **green-yellow dotted line**: the method to outperform.
 
-Commit regularly; the user pushes at the end. Working record: this directory (PLAN, TODO, PROGRESS). Code:
-`scripts/dflash_port/ttscmp/`.
+The user's follow-up instructions:
+- "get help from their setup-repo whenever we can. no need to reinvent the wheel".
+- "what we do needs to be correctly implemented-smoke tested".
+- Detailed PLAN, PROGRESS and TODO files.
+- Commit regularly. Never push; the user pushes.
 
-## 1. What the drift page measures (examined)
+Local copies:
+- Repo: `/workspace/yusuf/dyn-spec/external/tts/repo`, read-only. Its commit is in `../external/tts/logs/repo_sha.txt`.
+- Paper: `external/tts/paper.pdf`.
+- Their venv: `external/tts/venv`.
+- License: Apache-2.0. Vendored code keeps their notice and names the commit.
 
-- `drift.py` (`scripts/dflash_port/longhorizon/`): one HF target forward per row, the base z-lab drafter at anchors
-  every 16th answer position, τ = leading run of draft slots equal to the target argmax + 1, pooled per 1,024-token
-  bin. `refresh_eval.py` is identical to it for the base drafter (selftest, 2026-12-04).
-- **NEWMIX panel** (`data.drift`): 2,210 thinking answers in `output/dflash-lora/longhorizon/evals_think`
-  (groups newmix-test 600, newmix-validation 600, ood-v4 1,010), sets "newmix", "ood", "all".
-  - The OOD v4 prompts equal the release's OOD v4 prompts, but **the answers are other samples** (16 of 1,010
-    identical). So LHTRAIN's OOD numbers cannot be dropped in; every model is evaluated on these 2,210 rows.
-- **Nemotron panel** (`data.drift_nemotron`): 2,400 pilot answers (`longhorizon/pilot_nemotron`) on
-  `r0002-100k` **train** prompts. **All 2,393 distinct pilot prompts are in the Track A training set**
-  (`t0001-nemotron-100k` train, checked 2026-12-05). Trained models cannot be shown on these rows. The Nemotron
-  panel for trained models uses the held-out thinking test (600 rows; same 4 categories), where every LHTRAIN model
-  and the base are already evaluated (`output/dflash-lora/lhtrain/eval/*/test`). The page keeps the base curve on the
-  pilot rows and says which rows each curve uses.
+## 1. What the drift page measures
 
-## 2. TTS: the method (examined; repo + paper, 2026-12-05)
+`scripts/dflash_port/longhorizon/drift.py` works as follows:
+- One HF target forward per row.
+- The base z-lab drafter is run at anchors every 16th answer position.
+- τ is the leading run of draft slots that equal the target's argmax, plus 1.
+- τ is pooled per 1,024-token answer bin.
 
-TTS adapts the speculator **during generation** by online distillation from the verify pass. The paper's
-acceptance-length runs for Qwen3-8B + DFlash (Table 1) are batch size 1, **full-weight** mode, with:
-- **Drafter:** `z-lab/Qwen3-8B-DFlash-b16`, the same drafter as our base.
-- **Update schedule:** stride **S = 1** (one update every verify round), **lr 1e-5**, 1 Adam step on that round only.
-- **Optimizer:** Adam with betas (0.9, 0.999), eps 1e-8, no weight decay, fp32 master weights and moments, gradient
-  clip 1.0.
-- **Loss `lk`:** −log Σ_x min(p, q) on the 15 drafted positions, all of them (no acceptance mask), weighted by
-  exp(−k/7), normalised.
-- **Targets:** target rows 0..14 pair with draft positions 1..15.
-- **Trainable parameters:** all drafter weights the block uses (q/k/v, norms, o, MLP); fc, hidden_norm,
-  embedding and lm_head (the target's) stay frozen.
-- **Context K/V are never recomputed:** each committed token keeps the K/V of the weights current when it was
-  appended. Tokens are appended before the update of the same round.
-- **Per request:** the drafter resets at the start of every request; there is no warm-up and no phase reset.
+`refresh_eval.py` gives the same result for the base drafter (selftest, 2026-12-04).
 
-Repo files: `python/sglang/srt/speculative/{dflash_tts.py,dflash_lora_tts.py,tts_loss.py,dflash_worker.py}`;
-defaults in `server_args.py`; protocol in `experiments/tts/README.md`, `run_bs1.py`.
-- **Paper/code inconsistency:** the paper text says DFlash uses KL, the repo's bs=1 protocol uses `lk`. We follow the
-  code.
-- **lr:** the paper never states its bs=1 lr; 1e-5 comes from the repo.
+**NEWMIX panel** (`data.drift`):
+- 2,210 thinking answers (T 0.6) in `output/dflash-lora/longhorizon/evals_think`.
+- Groups: newmix-test 600, newmix-validation 600, ood-v4 1,010.
+- Its OOD answers are other samples than the release's OOD v4 answers (16 of 1,010 identical). So every model is
+  re-scored on these rows (P1).
 
-Paper results for Qwen3-8B, AL DFlash → TTS:
+**Nemotron panel** (`data.drift_nemotron`):
+- The rows are 2,400 pilot answers on `r0002-100k` train prompts.
+- All 2,393 distinct prompts are in the Track A training set, so trained models cannot be shown on these rows.
+- The trained-model curves use the held-out thinking test (600 rows), where all LHTRAIN models are already evaluated.
+- The page keeps the base pilot curve and labels which rows each curve uses.
 
-| Benchmark | DFlash | TTS | Gain |
-|---|---:|---:|---:|
-| AIME25 | 3.1 | 4.2 | +33 % |
-| LiveCodeBench | 2.9 | 4.5 | +55 % |
-| MATH500 | 3.8 | 4.3 | |
+## 2. TTS, read first-hand
 
-The gain grows with output length (Fig. 5: AIME24 +15 % at 0–10K, +78 % at 10–20K, +183 % at 20–30K). A per-request
-LoRA mode (rank 16 on q/o/gate_up/down, lr 1e-4, k/v frozen) exists for batched serving.
+### 2.1 Paper
 
-## 3. Design decisions (mine; the user can override)
+Method (§4.1, Algorithm 1):
+- After every speculate–verify round, take one gradient step on the drafter, using the canvas that was just drafted
+  and verified.
+- The loss is Σ_k w_k · D(p_k ‖ q_k) over the C canvas positions, with p the target and q the drafter. w_k decreases
+  with k and is "reused from the training codebase of each speculator".
+- Equation (1) adds λ·KL(q_t ‖ q) as a regulariser.
+- For EAGLE-3 the paper uses the LK loss: −Σ_k w_k log Σ_x min(p, q).
+- The drafter resets at every request (§7, App. E.1).
 
-| # | Decision | Why |
+Strided updates (§6.5, App. D):
+- The update fires every S rounds and uses only that round's signal.
+- It runs asynchronously on a side stream.
+- S = 1 gives the highest AL (Table 11). S = 5–10 gives the best throughput.
+
+Setup:
+- Temperature 0, up to 32K new tokens.
+- 32 sequences per benchmark (30 for AIME), drawn with a fixed seed.
+- Hardware: 8× RTX PRO 6000.
+- Benchmarks (App. B, Table 8):
+  - AIME24 (MathArena I + II) and AIME25.
+  - MATH-500, level 5 only.
+  - OlympiadBench Math and Physics (English, text only).
+  - GPQA◇.
+  - TheoremQA.
+  - LiveCodeBench v6, hard only.
+
+Qwen3-8B + `z-lab/Qwen3-8B-DFlash-b16` (Table 1; S = 1). AL is DFlash → TTS:
+
+| Benchmark | AL | Gain |
 |---|---|---|
-| T1 | **Re-implement TTS in our teacher-forced harness** (`scripts/dflash_port/ttscmp/tts_eval.py`), with the repo's bs=1 defaults (full-weight, S=1, lr 1e-5, lk, γ 7, clip 1.0, fp32 Adam, reset per row) | Our metric is teacher-forced τ on fixed answers; running their SGLang fork live gives a different metric on different (freshly generated) answers. The in-harness version is directly comparable to every curve on both pages |
-| T2 | **Serving-faithful update schedule:** walk each answer in verify rounds as SGLang would. Draft at anchor a, accept τ tokens against the reference answer, next anchor a + τ, commit context K/V for [a, a + τ) with the current (pre-update) weights, then one update. Update targets are the target's distributions at the reference positions a … a+14 (the approximation the repo's README calls (b)) | The number and timing of updates match serving: ≈ answer length / τ rounds, ≈ 3–4× the 16-grid. A target re-run on the drafted tokens every round (exact past the first rejection) is ≈ 2,000 extra 8B forwards per row; it stays an optional check (T6) |
-| T3 | **Measure on the same 16-grid as every other curve:** each grid anchor g is scored with the weights the serving walk has when it reaches g, and with the stale context K/V of that moment | Keeps τ(t), AUG and the paired bootstrap identical to LHTRAIN and the drift page. The walk's own AL (tokens / rounds) is reported too, for comparison with the paper |
-| T4 | **Stale context K/V cache, incremental** (per layer: K/V of the fc features with the k_proj/v_proj/k_norm of the time), single-block forward written against our DFlash modules | The DFlash context K/V depend only on the target features and that layer's k/v weights, so an exact incremental cache is cheap. Recomputing with the latest weights would deviate from TTS |
-| T5 | Arms: **TTS on the base drafter** (the paper's method, the line to beat); optional **TTS-LoRA** (r16, lr 1e-4); optional **TTS on top of A2 / A5** (complementary?) | The first is what was asked; the others answer "can TTS and our generators stack?" |
-| T6 | Validation before the full runs: (a) lr = 0 reproduces the base grid τ (exactly, up to bf16 tiling); (b) lk loss and weights against an independent computation; (c) on OOD v4's AIME25 and LiveCodeBench rows, compare TTS's relative AL gain with the paper's Table 1 (+33 %, +55 %) and the length trend of its Fig. 5; (d) optional: their SGLang fork live at bs=1 on a few AIME/LCB prompts if it installs in a separate venv within ≈ 1 h | Faithfulness of the re-implementation |
-| T7 | Drift page: one model-selector for the "Does the base drafter drift?" chart. Base stays orange; TTS green-yellow dotted (#b5c800 light / #cfe23a dark); trained models in the LHTRAIN colours; generators at P = 256 (P = 0 selectable). Same change on the LHTRAIN page | As asked |
+| AIME24 | 3.3 → 4.6 | +38.5 % |
+| AIME25 | 3.1 → 4.2 (Table 11: 4.1) | +33.1 % |
+| GPQA◇ | 3.2 → 4.7 | +47.3 % |
+| LCB | 2.9 → 4.5 | +55.2 % |
+| MATH-500 | 3.8 → 4.3 | +13.3 % |
+| OlyBench-Math | 2.7 → 4.1 | +50.3 % |
+| OlyBench-Phy | 2.8 → 4.3 | +53.1 % |
+| TheoremQA | 3.5 → 4.3 | +22.8 % |
 
-## 4. Steps
+Gain by output length (Fig. 5):
+
+| Benchmark | 0–10K | 10–20K | 20–30K |
+|---|---|---|---|
+| AIME24 | +15 % | +78 % | +183 % |
+| LCB | +17 % | +123 % | +245 % |
+
+Other results (context only):
+- Tables 2 and 16: gains also on long-context-trained drafters (GPT-OSS EAGLE-3 long-context, LongSpec).
+- Table 14: per-request TTS beats cross-request OSD at lr 1e-4.
+
+### 2.2 Repository (what produced Table 1)
+
+**Protocol** (`experiments/tts/README.md`, `run_bs1.py`):
+- One request at a time (`--max-running-requests 1`), radix cache off.
+- `--enable-deterministic-inference`, temperature 0, `max_new_tokens` 32,768.
+- Thinking on in the chat template (`render_prompts.py`: `enable_thinking=True`).
+- Arms `baseline` and `tts_s1`, one server per arm.
+- Flags: `--speculative-dflash-tts-enable --speculative-dflash-tts-lr 1e-5 --speculative-dflash-tts-freq 1
+  --speculative-tts-loss lk`.
+- AL = completion tokens / verify rounds, bonus token included, which equals our τ, averaged over requests.
+
+**Update** (`python/sglang/srt/speculative/dflash_tts.py`, `DFLASH_TTS_DESIGN.md`):
+
+*Block layout*
+- Block position 0 holds the bonus token; positions 1..B−1 are drafted.
+- Draft position k is scored against target verify row k − 1, giving rows 0..B−2.
+- The target verify rows come from the target run on the **drafted** block.
+- Draft logits are `final_norm(hidden) @ lm_headᵀ`, with the target's head detached.
+
+*Loss*
+- `lk` (the default): −log Σ_x min(p, q), computed in fp32 (`tts_loss.lk_per_position`).
+- `kl` (used in the batched LoRA runs, λ 0.9): λ·KL(p‖q) + (1−λ)·CE(q, argmax q). This regulariser differs from
+  the paper's λ·KL(q_t‖q).
+- Position weights: w = exp(−k/γ) with γ = 7, for k = 0..B−2. The loss is Σ w·ℓ / Σ w. Every drafted position counts;
+  there is no acceptance mask (`compute_loss`, `_position_weights`).
+
+*Trainable parameters*
+- Every parameter the block forward uses: q/k/v (via `qkv_proj`), `q_norm`, `k_norm`, `o_proj`, the MLP, all layer
+  norms and the final norm.
+- `fc` and `hidden_norm` get no gradient.
+- There is no embedding or head of the drafter's own; it uses the target's.
+
+*Context K/V*
+- Context K/V are constants of the update.
+- Each committed token keeps the K/V projection of the weights current when it was appended ("stale").
+- Tokens committed in a round are appended **before** that round's update.
+
+*Step*
+- `loss.backward()`, then the gradients are cast to fp32 onto **fp32 master** copies.
+- Then `clip_grad_norm_(1.0)`, one `torch.optim.Adam(lr)` step (0.9 / 0.999 / 1e-8, no weight decay), and the masters
+  are copied back into the bf16 weights (`_backward_and_step`, `_write_back_masters`).
+- Updates below bf16 spacing accumulate in the masters.
+
+*Lifecycle*
+- At every prefill the weights, masters and Adam state are restored bit-exactly and the stride counter resets
+  (`reset`).
+- An update fires on rounds with `round_idx % S == 0`, starting at the first decode round.
+- The update in the round where the request finishes is skipped.
+- A non-finite update restores the pretrained weights.
+
+**Tooling we reuse:**
+- `--speculative-accept-log-dir`, which writes one file per request with `num_correct_drafts` per verify round.
+- `examples/tts/accept_length_curve.py`, which bins AL by output length (Fig. 5).
+
+**Tests** (`test/registered/spec/dflash_tts/`, no checkpoint or server needed):
+- `test_tts_loss.py`: the loss vs a float64 formula.
+- `test_dflash_tts.py`: the state, loss, weights, stride, reset, and fp32-master update vs a reference.
+- `test_dflash_block_forward.py`: the block forward and gradients vs `reference_forward`, an independent float64
+  implementation.
+- `bf16_reference.py`.
+
+### 2.3 Discrepancies, and what we follow
+
+| Point | Paper | Repo | We follow |
+|---|---|---|---|
+| Loss for DFlash | KL + λ KL(q_t‖q) (Alg. 1); LK "for EAGLE-3" | `lk` default; bs = 1 protocol passes `lk` | **Repo** (`lk`): it is the code and protocol behind Table 1. `kl` as an optional arm |
+| lr | not stated for bs = 1 (1e-4 for LoRA and the OSD comparison) | 1e-5 (`run_bs1.py --tts-lr`, server default) | **Repo** (1e-5) |
+| Regulariser | KL(q_t‖q) | none in `lk`; self-CE in `kl` | Repo |
+| Update target | the target's p on the canvas | the target's verify logits on the drafted block | Live: theirs. Harness: §3 T3 |
+
+## 3. Strategy: reuse first, write only what our metric needs
+
+| Need | Their part we reuse | What we write |
+|---|---|---|
+| Ground truth for TTS on Qwen3-8B + z-lab DFlash | Their SGLang fork **unchanged**: `run_bs1.py`, `render_prompts.py`, `benchmarks.py`, server flags, accept logs, `accept_length_curve.py` | A wrapper that adds `--speculative-accept-log-dir` (through `--extra-server-args`), local model paths and provenance |
+| Their method is correct in our install | Their unit tests, run in their venv | nothing |
+| TTS curves comparable to our drift curves (teacher-forced τ on fixed answers, 16-grid, same rows as every model) | **Vendored verbatim:** `lk_per_position`, `compute_loss` (lk + kl), `_position_weights`; the update follows `_backward_and_step` (fp32 masters, clip, Adam, write-back) | `tts_harness.py`: a block forward on our DFlash module names with a stale per-layer context K/V cache (follows `DFlashBlockForward.block_hidden`); the serving walk; grid scoring; reset per row |
+| Our block forward and update are right | Their `reference_forward` (float64) and `DFlashBlockForward` and `DFlashTTSState` on a toy model, as oracles | Parity tests in `scripts/dflash_port/ttscmp/tests/`, run in their venv (our modules need only torch) |
+| Our harness reproduces serving | Live accept logs and greedy answers from step P3 | Calibration: our harness on the same answers, round-by-round comparison |
+
+Why not use only the live server for the page:
+- The page's curves are teacher-forced τ on fixed T 0.6 answers, at a 16-token grid, on the same rows for every model.
+- A live run generates new greedy answers, has another metric (AL per round), and cannot run our generator adapters.
+
+So the line on the page comes from the harness, and the live runs prove the harness right. The live runs are also
+shown as their own panel: a reproduction of Fig. 5 on our hardware.
+
+## 4. Design decisions (mine; the user can override)
+
+| # | Decision |
+|---|---|
+| T1 | **TTS arm = repo bs = 1 defaults:** full-weight, S = 1, lr 1e-5, `lk`, γ = 7, clip 1.0, fp32 masters + Adam (0.9, 0.999, 1e-8), no weight decay, reset per row, synchronous step (async only hides latency; same math) |
+| T2 | **Serving walk in the harness.** Round r drafts at anchor a_r with the current weights W_r. Accept τ_r against the answer. Append context K/V of [a_r, a_r + τ_r) with W_r. One update. a_{r+1} = a_r + τ_r. The walk starts at the first answer position, the first decode round after prefill. There is no update in the row's last round (as the repo does) |
+| T3 | **Update target.** *exact* (calibration only, greedy answers): the target forward on the drafted block [x_a, d_1..d_15] on top of a KV cache of the committed answer; rows 0..14 are p. *ref* (all teacher-forced rows): p = the target's logits at reference positions a..a+14, from the row's one target forward. The two agree up to and including the first rejected position; *ref* differs after it. P5 measures the gap on greedy answers. T 0.6 answers have no served trajectory, so *ref* is the only definition there |
+| T4 | **Stale context K/V, incremental:** per layer, K/V of fc-projected target features with that layer's k_proj/v_proj/k_norm at append time. RoPE is applied at the absolute position (as in the serving cache) |
+| T5 | **Metrics:** (a) **grid τ** = the page's metric: each grid anchor g in [a_r, a_r + τ_r) is scored with W_r and the cache of that moment (one no-grad block forward; g = a_r reuses the round's draft); (b) **walk AL** = answer tokens / rounds, binned by position like `accept_length_curve.py`. Curves and the paired bootstrap use (a) |
+| T6 | **Models with TTS:** base (the line to beat). Optional: TTS on top of A2 and A5 (stack?), the TTS-LoRA mode (r16 α32 on q/o/gate_up/down, lr 1e-4, `kl` λ 0.9), TTS with `kl` |
+| T7 | **Page:** one model selector in "Does the base drafter drift?". Base orange. TTS green-yellow dotted (#b5c800 light, #cfe23a dark). Trained models in LHTRAIN colours. Generators at P = 256 (P = 0 selectable). Nemotron: held-out test rows for all models plus the base pilot curve, labelled. Same TTS line on the LHTRAIN page |
+
+## 5. Validation ladder (each step must pass before the next)
+
+| # | Check | Pass criterion |
+|---|---|---|
+| V0 | Their unit tests in their venv: `test_tts_loss.py`, `test_dflash_tts.py`, `test_dflash_block_forward.py` | All PASS (proves the install and their code) |
+| V1 | Live Qwen3-8B replication of Table 1: their `run_bs1.py`, baseline vs `tts_s1`, 7 benchmarks × 32 (GPQA if the gated set is accessible), with accept logs | Baseline AL within ±0.3 of Table 1; TTS gain of the same sign and comparable size (±⅓ of the paper's relative gain) per benchmark; Fig. 5 trend (gain grows with length) on AIME24 and LCB |
+| V2 | Vendored loss = theirs: `compute_loss` and `lk_per_position` vs their `DFlashTTSState.compute_loss` and their float64 formula | max abs diff ≤ 1e-6 (fp32), both losses, random logits |
+| V3 | Our block forward = theirs: our function on toy weights (random config, separate q/k/v and gate/up) vs their `reference_forward` (float64, after fusing to qkv/gate_up), forward and all gradients; plus vs their `DFlashBlockForward` | Relative error ≤ 1e-5 (fp32 toy) |
+| V4 | Our update = theirs: one and five updates on the toy model vs `DFlashTTSState.step` (fp32 masters, bf16 weights) | Bit-equal bf16 weights, or ≤ 1 bf16 ulp |
+| V5 | Harness with lr = 0 on 20 real rows: grid τ = the base model's grid τ from `refresh_eval.py`; also the block forward with cache vs our `_backbone_forward` logits at the same anchors | τ identical on ≥ 99.5 % of anchors (bf16 kernel ties); mean τ difference ≤ 0.002 |
+| V6 | Harness baseline walk on the live baseline answers (V1) vs the live accept logs | Mean AL within ±2 %; round-by-round accept count equal on ≥ 95 % of rounds while the walks stay aligned |
+| V7 | Harness TTS (*exact*) on the live TTS answers vs the live TTS accept logs; *ref* on the same answers | *exact*: AL per benchmark within ±5 % of live, the same length trend. *ref* vs *exact* gap recorded and stated on the page |
+
+If V6 or V7 fails, the harness is fixed before any P6 run. If a gap cannot be closed (for example, bf16 drift between
+the SGLang kernels and HF), it is measured and reported.
+
+## 6. Phases
 
 | Phase | What | GPUs | Output |
 |---|---|---|---|
 | P0 | This plan, TODO, PROGRESS; commit | — | docs |
-| P1 | `refresh_eval.py --split lhnewmix` (and `lhood`): the 2,210 drift-page rows from `longhorizon/evals_think`. Evaluate base (must equal the drift page's curve), static102k, amb102k (P 0/256), A2, A1, A3, A4, A5 (P 0/256) | 8, ≈ 1 h | `output/dflash-lora/ttscmp/eval/<model>/` |
-| P2 | TTS harness: stale-cache single-block forward, serving walk, grid scoring, Adam/fp32 masters; unit checks T6 a/b; smoke on 20 rows | 1 | `scripts/dflash_port/ttscmp/tts_eval.py` |
-| P3 | TTS sanity vs the paper (T6c) on OOD AIME25 + LCB (130 rows) | 2–4 | PROGRESS note |
-| P4 | Full TTS runs: thinking test 600 + OOD v4 1,010 (release answers, for LHTRAIN) and the 2,210 drift-page rows. Estimate ≈ 30–100 s per row → ≈ 50 GPU-h, ≈ 6 h on 8 GPUs (measure in P2) | 8 | eval dirs as P1 |
-| P5 | Analysis: TTS cells and pairs (best arm − TTS, A2 − TTS) in `lhtrain/analysis.py` and a drift-page summary; drift page + LHTRAIN page rebuilt and republished; report section `reporting/dflash/TTSCMP.md` | — | pages, report |
-| P6 | Optional (T5, T6d): TTS-LoRA, TTS on A2/A5, live SGLang check | as free | — |
+| P1 | Drift-page rows (2,210; `--split lhnewmix/lhood`) for base, static102k, amb102k, A2, A1, A3, A4, A5; generators at P 0 and 256 (running since 05:24) | 8, ≈ 1 h | `output/dflash-lora/ttscmp/eval/<model>/<split>/` |
+| P2 | Install their fork in `external/tts/venv` (`uv pip install ./repo/python[all]`); V0 | 0–1 | `external/tts/logs/` |
+| P3 | Live runs (V1): render prompts (`render_prompts.py qwen3-8b`); `run_bs1.py --model qwen3-8b --target models/qwen3-8b --draft <z-lab local> --arms baseline,tts_s1` plus accept logs; one benchmark per GPU; Fig. 5 curves with `accept_length_curve.py` | 8, ≈ 2–4 h | `output/dflash-lora/ttscmp/live/` |
+| P4 | Harness: `tts_vendor.py` (vendored), `tts_harness.py`; tests V2–V5 | 1 | code + test logs |
+| P5 | Calibration V6/V7 on the live answers (all 7–8 benchmarks or a 64-row subset) | 2–8 | PROGRESS note, `ttscmp/calib/` |
+| P6 | Full harness TTS (*ref*): thinking test 600 and OOD v4 1,010 (release answers, for the LHTRAIN page) and the 2,210 drift-page rows. Cost measured in P4; first guess 40–100 s per row, so ≈ 40–100 GPU-h, ≈ 5–12 h on 8 GPUs | 8 | `output/dflash-lora/ttscmp/eval/tts_base/` |
+| P7 | Analysis: TTS cells and pairs (each model − TTS) in `lhtrain/analysis.py` and a drift-page summary; drift page + LHTRAIN page rebuilt and republished; `reporting/dflash/TTSCMP.md` | — | pages, report |
+| P8 | Optional (T6): TTS on A2/A5; TTS-LoRA; `kl`; live runs of static adapters merged into the drafter (static102k, A2) with and without TTS, in their server | as free | — |
 
-## 5. Risks and open points
+## 7. Paths
 
-- **Teacher forcing.** Answers were sampled at T 0.6, and TTS adapts toward the target's argmax/distribution on
-  these reference answers. The same caveat holds for every arm, but TTS learns from them online, so its τ reflects
-  how well it fits this particular answer as it unfolds.
-- **Approximation (b) of the update target** after the first rejection: if TTS's in-harness gain falls short of the
-  paper on AIME/LCB, run the exact variant (target forward on the drafted block, T2) on a subset.
-- **Cost.** A full-weight Adam step on ≈ 1 B parameters every round dominates. If it is slower than ≈ 100 s per row,
-  shard rows over GPUs (no cross-row state) and keep P4 to test + OOD + NEWMIX.
+| What | Path |
+|---|---|
+| Their code, venv, install log | `/workspace/yusuf/dyn-spec/external/tts/{repo,venv,logs}` |
+| Our code | `scripts/dflash_port/ttscmp/` (`eval_drift_rows.sh`, `tts_vendor.py`, `tts_harness.py`, `live/`, `tests/`) |
+| Outputs | `output/dflash-lora/ttscmp/{eval,live,calib,logs}/` |
+| Report | `reporting/dflash/TTSCMP.md` |
+| Pages | `reporting/dflash/pages/{longhorizon,lhtrain}/` |
+
+Live runs write provenance next to their outputs:
+- the repo SHA,
+- the server command lines,
+- the local model paths with checkpoint SHA-256,
+- the JSONL records.
+
+## 8. Risks and open points
+
+- **Teacher forcing on T 0.6 answers.** TTS adapts toward the target's distribution along a sampled answer. The
+  greedy serving case is covered by V6/V7; the page states that the line is the harness version, validated against
+  live serving.
+- **Install.** Their fork pins torch 2.11 and flashinfer 0.6.11. If it does not build or run on the H100 / driver
+  580 / CUDA 13 stack, fall back to their CPU-runnable tests (`TTS_TEST_DEV=cpu`) for V0, and do V2–V4 without the
+  live run. V1, V6 and V7 would then be missing, and the report says so.
+- **GPQA is gated.** Skip it if the cached HF login has no access. Do not change the token.
+- **Cost.** A full-weight Adam step on ≈ 1 B parameters every round. If P6 exceeds ≈ 12 h on 8 GPUs, run the drift-page
+  rows first (the user's chart), then test, then OOD.
+- **Other users' GPUs.** Use only free GPUs; never touch other processes.
