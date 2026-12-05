@@ -9,9 +9,8 @@ generator r64, `pt256`, KL + D-PACE, 3 epochs = 4,000 updates of 18 rows, LR 1e-
 - **B2, UltraBERT-150M (`ultrabert150m`)**: the prompt text (the Qwen prompt tokens decoded verbatim) encoded by
   UltraBERT-150M, mean over non-special tokens, hidden layers 12/18/24 concatenated (2,304 dims).
 
-**Status.** Training and offline evaluation (validation, test and OOD v4) are complete. The reading controls
-(domain-mean ΔW, the GENDIAG stage probe) have **not** run yet: they are queued until a GPU frees up (all eight are
-on LHTRAIN Track A until ≈ 23:00 UTC).
+**Status.** Training, offline evaluation (validation, test and OOD v4) and the GENDIAG reading controls
+(`controls.py`, 2026-12-05) are complete. The GENDIAG stage probe has not run.
 
 Plan: [`dflash_port/lhtrain/PLAN.md`](../../dflash_port/lhtrain/PLAN.md) §4. Working record:
 [`dflash_port/lhtrain/PROGRESS.md`](../../dflash_port/lhtrain/PROGRESS.md).
@@ -93,6 +92,38 @@ On OOD v4, no single benchmark separates B1 or B2 from B0: every per-benchmark C
 
 All three generators are still rising at update 4,000, as B0 was.
 
+## Reading controls (2026-12-05)
+
+GENDIAG `controls.py` on each generator's 600 validation rows (100 per domain), exactly as for B0 in NEWMIX.md
+(`--split val --per-category 100`). Outputs: `output/dflash-lora/feat24k/controls/controls_{tmean,ub150}.json`
+(B0: `output/dflash-lora/newmix/controls/controls_24k.json`); logs
+`output/dflash-lora/lhtrain/logs/eval/controls_{tmean,ub150}_early.log`. Δτ against the row's own generated LoRA,
+95 % paired bootstrap within subset (2,000 draws). controls.py pools τ slightly differently from the main analysis
+(own τ: B0 6.282, B1 6.288, B2 6.291).
+
+| Variant (what replaces the row's own LoRA) | B0 last token | B1 tmean | B2 UltraBERT |
+|---|---:|---:|---:|
+| no LoRA (base) | −0.294 [−0.319, −0.270] | −0.301 [−0.327, −0.277] | −0.304 [−0.329, −0.280] |
+| LoRA of a row from another domain (swap_cross) | −0.074 [−0.090, −0.060] | −0.085 [−0.100, −0.071] | −0.066 [−0.081, −0.052] |
+| decoder fed the mean condition (zbar) | −0.030 [−0.043, −0.019] | −0.036 [−0.049, −0.023] | −0.028 [−0.040, −0.018] |
+| mean ΔW over all rows ("average patch") | −0.029 [−0.041, −0.017] | −0.030 [−0.043, −0.018] | −0.029 [−0.040, −0.018] |
+| LoRA of another row, same domain (swap_same) | −0.015 [−0.024, −0.006] | −0.028 [−0.038, −0.017] | −0.021 [−0.031, −0.012] |
+| **mean ΔW of the row's domain (centroid)** | **−0.001 [−0.008, +0.006]** | **−0.012 [−0.020, −0.004]** | **−0.008 [−0.015, −0.001]** |
+| ΔW̄ + top-1 principal direction (pca_1) | −0.003 [−0.013, +0.007] | −0.010 [−0.020, +0.000] | −0.018 [−0.027, −0.010] |
+| ΔW̄ + top-4 principal directions (pca_4) | +0.002 [−0.004, +0.007] | −0.003 [−0.009, +0.004] | −0.003 [−0.008, +0.002] |
+
+Share of rows where the own LoRA beats the centroid: B0 0.42, B1 0.44, B2 0.42 (ties count as not higher). PCA of the
+per-row ΔW deviations, variance explained by the top 1 / 4 directions: B0 46 % / 93 %, B1 53 % / 89 %, B2 48 % / 94 %.
+
+- **The per-row part is non-zero with a prompt-wide input, and zero with B0's last token.** Replacing the row's LoRA
+  by its domain mean costs B1 −0.012 and B2 −0.008 (both CIs exclude 0), against −0.001 for B0. A same-domain donor
+  also costs more (−0.028 / −0.021 vs −0.015).
+- **It is small and does not show up in τ.** The per-row part (≈ 0.01) is about the size of the bootstrap half-width,
+  and B1/B2 − B0 on validation (+0.007 / +0.010) is not resolved. Domain routing (centroid − mean, ≈ 0.02 for all
+  three) and the average patch are the same for all inputs.
+- The 102K B0 generator reached a centroid cost of −0.016 [−0.027, −0.006] with 4× more data (NEWMIX.md). At 24K,
+  B1 and B2 sit between B0-24K and B0-102K on this control.
+
 ## Observations (not conclusions)
 
 - **B1 and B2 match B0 on every split.** No difference against B0 is distinguishable from zero (validation, test,
@@ -110,8 +141,8 @@ All three generators are still rising at update 4,000, as B0 was.
 - One seed per arm. Earlier seed-to-seed spread on NEWMIX 24K is not measured for the generator. The differences
   against B0 are of the same size as the bootstrap half-width (≈ 0.011–0.016), which covers row resampling only, not
   training noise.
-- **Reading controls pending.** Is the per-row part of ΔW larger with a prompt-wide input than with B0's last token?
-  The domain-mean ΔW control and the GENDIAG probe will answer this; they run when a GPU is free.
+- Reading controls: one run each (600 validation rows); the per-row part (≈ 0.01) is near the resolution of the
+  bootstrap and is not tested across seeds. The GENDIAG stage probe was not run.
 - UltraBERT variant: one choice (150M, layers 12/18/24, mean pool) was tested, without a sweep. WINPROBE ranked U150-ctx
   highest on whitened retrieval, but that is retrieval, not acceptance.
 - tmean covers only prompts whose states are in the newmix24k store. That is every row the runs used, but the

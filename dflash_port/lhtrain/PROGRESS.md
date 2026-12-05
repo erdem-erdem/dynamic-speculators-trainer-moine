@@ -174,3 +174,7 @@
     generator's adapter depends on the position input (boundary b) or on slowly changing content; holding an early
     adapter for 20K tokens loses. xrow (other row's condition at a similar boundary) separates content from position.
   - Stale K/V: A5 −0.013 [−0.017, −0.010] test, −0.003 OOD.
+- 01:02 UTC: **FEAT24K reading controls done** (GPUs 5/6, 14 min each). Centroid (domain-mean ΔW) − own: B0 −0.001
+  [−0.008, +0.006], B1 tmean −0.012 [−0.020, −0.004], B2 UltraBERT −0.008 [−0.015, −0.001]: prompt-wide inputs give a
+  small non-zero per-row part, B0 none. Added to `reporting/dflash/FEAT24K.md`. `eval_arms.sh`'s GPU-7 controls step
+  will redo them at the end (same outputs); I stop it then.
