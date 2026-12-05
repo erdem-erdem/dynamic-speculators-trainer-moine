@@ -11,7 +11,7 @@ Legend: [x] done · [~] running · [ ] open. V# = validation step (PLAN §5).
       (`test_tts_loss.py`, `test_dflash_block_forward.py` `reference_forward`, `bf16_reference.py`),
       `accept_length_curve.py`, `benchmarks.py`, `render_prompts.py`
 - [x] PLAN rewritten around reuse; TODO; PROGRESS
-- [ ] Commit
+- [x] Commit
 
 ## P1 Trained models on the drift-page rows
 - [x] `scripts/dflash_port/ttscmp/eval_drift_rows.sh`: 8 models × lhnewmix + lhood, generators at P 0 and 256
@@ -25,22 +25,22 @@ Legend: [x] done · [~] running · [ ] open. V# = validation step (PLAN §5).
       (`logs/build_src_pyproject.diff`; that extension serves only `--grpc-mode`)
 - [x] V0 (all pass): `test_tts_loss.py`, `test_dflash_tts.py`, `test_dflash_block_forward.py` (GPU, then `TTS_TEST_DEV=cpu` if
       the GPU path fails); log PASS/FAIL counts
-- [ ] Server smoke: `sglang.launch_server` with Qwen3-8B + z-lab DFlash (local paths), `--speculative-dflash-tts-enable`,
+- [x] Server smoke (live smoke 2, 2026-12-05 06:52): `sglang.launch_server` with Qwen3-8B + z-lab DFlash (local paths), `--speculative-dflash-tts-enable`,
       1 short request; check the log lines "DFlash TTS enabled (full-weight)" and "request summary: … updates=…"
 
 ## P3 Live ground truth (V1)
-- [ ] `render_prompts.py qwen3-8b` (GPQA: skip if gated for the cached login)
-- [ ] Wrapper `scripts/dflash_port/ttscmp/live/run_live.sh`: their `run_bs1.py` with `--target models/qwen3-8b`,
+- [x] `render_prompts.py qwen3-8b` (GPQA: skip if gated for the cached login)
+- [x] Wrapper (`live/run_live.py` + `live/drive.py`; `--mem-fraction 0.55`, absolute paths): their `run_bs1.py` with `--target models/qwen3-8b`,
       `--draft <z-lab local>`, `--extra-server-args "--speculative-accept-log-dir …"`, one benchmark per GPU, provenance
       (repo SHA, commands, checkpoint SHA-256)
-- [ ] Smoke: 2 prompts × 2 arms on one GPU
-- [ ] Full: 7–8 benchmarks × 32 (30 AIME) × {baseline, tts_s1}
+- [x] Smoke: 2 prompts × 2 arms (smoke 1: TTS OOM at 0.75; smoke 2 passed)
+- [~] Full: 7 benchmarks × **8 prompts** (cost; TTS serves at 21 tok/s) × {baseline, tts_s1}, GPUs 0–2 (`runs_n8`)
 - [ ] Table vs paper Table 1; AL vs output length (`accept_length_curve.py`) vs Fig. 5; PROGRESS; commit
 
 ## P4 Harness TTS (ours, teacher-forced)
-- [ ] `tts_vendor.py`: `lk_per_position`, `compute_loss`, `position_weights` copied with the Apache-2.0 notice and
+- [x] `tts_vendor.py`: `lk_per_position`, `compute_loss`, `position_weights` copied with the Apache-2.0 notice and
       the commit SHA
-- [ ] `tts_harness.py`:
+- [x] `tts_harness.py`:
       - block forward on our DFlash modules, with a stale per-layer context K/V cache
       - the serving walk (T2)
       - update targets *exact* and *ref* (T3)
@@ -48,11 +48,11 @@ Legend: [x] done · [~] running · [ ] open. V# = validation step (PLAN §5).
       - grid τ + walk AL (T5)
       - reset per row
       - `--lr 0` mode
-- [ ] V2: loss vs theirs (their venv)
-- [ ] V3: block forward and gradients vs their `reference_forward` (float64) and `DFlashBlockForward`
-- [ ] V4: 1 and 5 updates vs `DFlashTTSState.step` (bf16 weights, fp32 masters)
+- [x] V2: loss vs theirs (their venv)
+- [x] V3: block forward and gradients vs their `reference_forward` (float64) and `DFlashBlockForward`
+- [x] V4: 1 and 5 updates vs `DFlashTTSState.step` (bf16 weights, fp32 masters)
 - [x] V5: `--lr 0`: no bias over 300 rows (Δτ +0.00025, CI ±0.003; bf16 tie flips only)
-- [ ] Time per row measured; P6 cost estimate in PROGRESS; commit
+- [x] Time per row measured; P6 cost estimate in PROGRESS; commit
 
 ## P5 Calibration on live answers (V6, V7)
 - [ ] Harness baseline walk on the live baseline answers vs the live accept logs (AL ±2 %, rounds ≥ 95 % equal)
@@ -60,8 +60,8 @@ Legend: [x] done · [~] running · [ ] open. V# = validation step (PLAN §5).
 - [ ] *ref* vs *exact* gap; PROGRESS; commit
 
 ## P6 Full harness TTS runs (*ref*)
-- [ ] Drift-page rows: lhnewmix + lhood (2,210)
-- [ ] Thinking test 600, OOD v4 release 1,010
+- [~] `run_harness.sh` on GPUs 3–7: lhnewmix + lhood (2,210), then thinking test 600
+- [ ] OOD v4 release 1,010
 - [ ] Merge; PROGRESS; commit
 
 ## P7 Analysis, pages, report

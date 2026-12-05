@@ -124,14 +124,14 @@
   - Harness additions: `ExactVerifier` (the target on the drafted block over the answer's KV, as their verify) and a
     `live:<run_dir>:<arm>` row source.
   - The live smoke (AIME25, 2 prompts, 4K cap, both arms, GPUs 1 and 2) started at 06:27.
-- 07:35 UTC: **V5 forward-only check (300 lhood rows, 35,693 anchors), harness vs `score_anchors`:**
+- 06:30 UTC: **V5 forward-only check (300 lhood rows, 35,693 anchors), harness vs `score_anchors`:**
   - 98.73 % of anchors are equal; flips go both ways (234 up, 218 down).
   - Mean Δτ is +0.00025, 95 % CI [−0.0028, +0.0032]. **No bias**, so the 20-row −0.008 was noise from bf16 tie flips.
   - The incremental cache is not bit-equal to a one-shot cache (0/30 rows). That is expected from different GEMM
     shapes, and it causes no bias.
   - V5 is passed on this criterion.
-- 07:35 UTC: drift page republished with the trained drafters (version 1796452451-c4b5).
-- 07:40 UTC: **live smoke 1 (06:27; AIME25, 2 prompts, 4K cap):**
+- 06:34 UTC: drift page republished with the trained drafters (version 1796452451-c4b5).
+- 06:36 UTC: **live smoke 1 (06:27; AIME25, 2 prompts, 4K cap):**
   - Baseline works: AL 3.875 on prompt 0. Results, answers (`outputs/*.jsonl`) and accept logs are written.
   - **The TTS arm failed:** "DFlash TTS enabled (full-weight) … trainable_params=1048626432" appeared, then the
     warm-up update ran out of memory ("Tried to allocate 96 MiB … 5 MiB free"). After 3 failed updates TTS disabled
@@ -145,4 +145,31 @@
     - `--mem-fraction 0.55` (passed through to run_bs1's own flag, the same for both arms).
     - `--out` and `--prompts` resolved to absolute paths.
     - The first smoke's accept logs were moved to `smoke/accept_run1`. They are one integer per round (= their format).
-  - Smoke 2 (both arms at 0.55; the baseline also checks that the pool size does not change answers) started at 07:40.
+  - Smoke 2 (both arms at 0.55; the baseline also checks that the pool size does not change answers) started at 06:37.
+- 06:52 UTC: **live smoke 2 passed** (AIME25, first 2 prompts, 4K cap, both arms at `--mem-fraction 0.55`):
+
+  | arm | prompt 0 AL | prompt 1 AL | tok/s |
+  |---|---|---|---|
+  | baseline | 3.875 | 3.690 | 104 / 100 |
+  | tts_s1 | 4.112 | 4.016 | 21 / 23 |
+
+  - The baseline answers are **bit-identical** to smoke 1's (at 0.75), with the same AL. So the pool size does not
+    change outputs (`--enable-deterministic-inference`, as in run_bs1).
+  - TTS server log:
+    - "DFlash TTS enabled (full-weight) … loss=lk lr=1.00e-05 freq=1 gamma=7.00 grad_clip=1.00 async=True
+      trainable_params=1048626432".
+    - Per request: "rounds=996 updates=995" and "rounds=1020 updates=1019". Every round updates except the last, as
+      in the code.
+    - max_abs_weight_change reaches 3.9e-3.
+  - On these two prompts TTS gains +6 % and +9 % in AL at 4K tokens. The paper's AIME25 figure is 3.1 → 4.2 at 32K.
+  - Accept logs (`accept/<arm>/<rid>.txt`) and answers (`outputs/*.jsonl`, prompt_ids_match = True) are written.
+  - **TTS serving is 5× slower here** (≈ 190 ms per round against ≈ 40). The harness profile was ≈ 55 ms for a
+    forward + backward + step. The cause is not investigated: it is a throughput matter, and the comparison is in AL.
+- 06:55 UTC: **deviation from the paper's protocol (cost): live on the first 8 prompts per benchmark, not 32.**
+  - At 21 tok/s, 32 prompts × up to 32K tokens is ≈ 14 GPU-h per TTS benchmark.
+  - 8 prompts × 7 benchmarks × 2 arms ≈ 27 GPU-h on GPUs 0–2.
+  - `drive.py --gpus 0,1,2 --arms tts_s1,baseline --num-prompts 8 --out output/dflash-lora/ttscmp/live/runs_n8`
+    (log `logs/live_n8.log`). GPQA◇ is gated, so it is skipped.
+- 06:50 UTC: **P6 started** (`run_harness.sh`, GPUs 3–7, one process per GPU; splits lhnewmix → lhood → test).
+  - A first launch with two processes per GPU ran out of memory: each process reaches ~42 GB on long rows. It was
+    stopped and its partial output deleted.
