@@ -78,6 +78,19 @@ def main():
         },
         "analyses": {},
     }
+    gd = ROOT / "output/dflash-lora/amb_full"
+    if (gd / "gendiag_summary.json").is_file():
+        probes = json.loads((gd / "gendiag_summary.json").read_text())["probes"]
+        steps = json.loads((gd / "gendiag_steps.json").read_text())
+        keep = lambda xs: [x for i, x in enumerate(xs) if i % 4 == 0 or i == len(xs) - 1]  # noqa: E731
+        data["gendiag"] = {
+            "probes": [[p["update"], p["dyn_ratio"], p["effective_rank"], p["centroid_accuracy"], p["mean_norm"]]
+                       for p in keep(probes) if p["update"] >= 250],
+            "gshare": [[s["update"], *(s["gshare"].get(r, 0.0) for r in ("reading", "trunk", "writing", "static"))]
+                       for s in keep(steps) if s["update"] >= 250],
+            # rank-sweep references (AMB r32 / r128 on 100K rows, final update 17,000; amb_rank/gendiag)
+            "refs": {"r32": [0.2531, 1.0414, 0.4167], "r128": [0.3075, 2.1603, 0.7708]},
+        }
     for name in ("controls", "posthoc"):
         path = LAUNCH / f"analysis_{name}.json"
         if path.is_file():

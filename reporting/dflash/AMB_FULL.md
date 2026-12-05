@@ -55,8 +55,30 @@ OOD). Δ against AMB r64 100K, 95 % paired bootstrap CI over rows, stratified by
   first attempt failed. `gendiag/common.py` always requested activation-store read mode, and this run has no store.
   It was fixed on 2026-12-05 (store mode only when the recipe has a store), and both are rerunning against a live
   extractor (`ANALYSES_ONLY=1 scripts/dflash_port/amb_full/run.sh`). Results are added here when they finish.
-- GENDIAG training-time logs (every 250 updates; snapshots at 2.5K–175K): `/workspace/yusuf/runs/amb_full/full/gendiag/`.
-  Not summarised yet.
+- GENDIAG training-time logs (every 250 updates; snapshots at 2.5K–175K): `/workspace/yusuf/runs/amb_full/full/gendiag/`;
+  summaries `output/dflash-lora/amb_full/gendiag_{summary,steps}.json` (probe series via `amb_rank/aggregate.gendiag`).
+
+## Training-time measurements (GENDIAG, 96 validation probe rows)
+
+| update | dyn ratio (prompt dependence of ΔW) | effective rank of the prompt-specific part | domain centroid acc. | mean ‖ΔW‖ |
+|---|---|---|---|---|
+| 14,500 | 0.236 | 1.33 | 0.82 | 225 |
+| 31,250 | 0.315 | 1.48 | 0.84 | 291 |
+| 98,250 | 0.321 | 1.90 | 0.83 | 432 |
+| 199,000 | 0.299 | 2.19 | 0.85 | 554 |
+| *ref.: AMB r32 / r128 100K at 17,000* | 0.253 / 0.308 | 1.04 / 2.16 | 0.42 / 0.77 | 276 / 287 |
+
+- Prompt dependence rises until about 30K updates, then stays at 0.30–0.33.
+- The effective rank of the prompt-specific variation and the adapter norm keep growing until the end. By the end
+  the r64 full run spans as many directions as r128 did on 100K rows.
+- **Gradient share by role** (static A, B / trunk / writing heads / reading):
+  - at 18K: 0.90 / 0.06 / 0.03 / 0.02;
+  - at 199K: 0.49 / 0.27 / 0.19 / 0.05.
+  - Learning moves from the static low-rank basis toward the prompt-dependent parts. The static A, B keep moving:
+    movement from init 2.0× at 18K, 5.8× at the end.
+- The reading/writing relative step ratio stays at 0.1–0.5 throughout. The reading side does not collapse.
+- Window (trajectory) logging was not enabled for this run, so there is no loss-change allocation. The straight-path
+  attribution comes from posthoc_dynamics.
 
 ## Limitations and open questions
 

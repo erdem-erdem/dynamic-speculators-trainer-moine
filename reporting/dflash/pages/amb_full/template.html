@@ -57,6 +57,11 @@ tr.lead td{font-weight:600;background:var(--zone)}
 .notes p{margin:0;font-size:15px}
 a{color:var(--co)}
 code{font-size:13px;overflow-wrap:anywhere}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+.three h3{font-size:17px;margin:0}
+.cap{margin:2px 0 6px;font-size:13px;color:var(--mute)}
+.fig.sm{min-height:230px}
+@media(max-width:900px){.three{grid-template-columns:minmax(0,1fr)}}
 .pending{border:1px dashed var(--rule);padding:14px 16px;color:var(--mute)}
 @media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:7.5em minmax(0,1fr) 3.8em}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.fig{min-height:320px}}
@@ -94,6 +99,17 @@ code{font-size:13px;overflow-wrap:anywhere}
   <p class="lede">τ = accepted length per draft block including the bonus token (block 16), macro mean over domains. The Δ columns are against AMB r64 100K.</p>
   <div class="scroll"><table id="tab"></table></div>
   <div class="scroll" style="margin-top:22px"><table id="dom"></table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>During training, prompt dependence levels off near 0.31; the spread of per-prompt adapters keeps widening</h2>
+  <p class="lede">GENDIAG probes on 96 validation rows, every 250 updates. Dots mark AMB r32 and r128 on 100K rows at their final update (17,000), from the rank sweep. AMB r64 on 100K had no GENDIAG.</p>
+  <div class="three">
+    <div><h3>Prompt dependence of ΔW</h3><p class="cap">share of ΔW energy that varies across prompts (dyn ratio)</p><div class="fig sm"><svg id="g1"></svg></div></div>
+    <div><h3>Effective rank of the prompt-specific part</h3><p class="cap">directions the per-prompt variation uses</p><div class="fig sm"><svg id="g2"></svg></div></div>
+    <div><h3>Gradient share by role</h3><p class="cap"><span style="color:var(--ref)">■</span> static A, B <span style="color:var(--st)">■</span> trunk <span style="color:var(--co)">■</span> writing heads <span style="color:var(--r512)">■</span> reading</p><div class="fig sm"><svg id="g3"></svg></div></div>
+  </div>
+  <p class="lede" id="gtxt" style="margin-top:14px"></p>
 </div></section>
 
 <section class="band zoneband"><div class="wrap">
@@ -179,6 +195,27 @@ document.getElementById("tab").innerHTML=`<thead><tr><th>arm</th><th>val τ</th>
 const cats=C.test.cats.filter(c=>c!==A);
 document.getElementById("dom").innerHTML=`<thead><tr><th>test τ by domain</th>${cats.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>`+
   order.map(a=>`<tr class="${a==="full"?"lead":""}"><td>${esc(D.curves[a].label)}</td>${cats.map(c=>`<td>${f3(C.test.tau[a][c])}</td>`).join("")}</tr>`).join("")+"</tbody>";
+
+const G=D.gendiag;
+if(G){
+  const small=(id,pts,cols,ymin,ymax,fmt,refs)=>{
+    const el=document.getElementById(id);
+    const dr=()=>{const W=el.clientWidth,H=el.clientHeight,m={l:40,r:14,t:10,b:26},x1=R.updates;
+      const X=u=>m.l+u/x1*(W-m.l-m.r),Y=v=>H-m.b-(v-ymin)/(ymax-ymin)*(H-m.t-m.b);let g="";
+      for(let i=0;i<=4;i++){const v=ymin+(ymax-ymin)*i/4;g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-5}" y="${Y(v)+4}" text-anchor="end">${fmt(v)}</text>`}
+      for(const u of [0,100000,199182]){g+=`<text x="${X(u)}" y="${H-6}" text-anchor="${u?u>150000?"end":"middle":"start"}">${Math.round(u/1000)}K</text>`}
+      cols.forEach(([j,col,w])=>{g+=`<polyline fill="none" stroke="${col}" stroke-width="${w}" points="${pts.map(q=>X(q[0]).toFixed(1)+","+Y(q[j]).toFixed(1)).join(" ")}"/>`});
+      (refs||[]).forEach(([lab,v])=>{g+=`<circle cx="${X(17000)}" cy="${Y(v)}" r="4" fill="var(--ref)"/><text x="${X(17000)+7}" y="${Y(v)+4}">${lab}</text>`});
+      el.innerHTML=g};
+    const o=new ResizeObserver(dr);o.observe(el);
+  };
+  small("g1",G.probes,[[1,"var(--co)",2]],0,0.4,v=>v.toFixed(1),[["r32",G.refs.r32[0]],["r128",G.refs.r128[0]]]);
+  small("g2",G.probes,[[2,"var(--co)",2]],0,2.5,v=>v.toFixed(1),[["r32",G.refs.r32[1]],["r128",G.refs.r128[1]]]);
+  small("g3",G.gshare,[[4,"var(--ref)",2],[2,"var(--st)",2],[3,"var(--co)",2],[1,"var(--r512)",2]],0,1,v=>v.toFixed(2));
+  const p=G.probes, last=p[p.length-1], at=u=>p.reduce((a,b)=>Math.abs(b[0]-u)<Math.abs(a[0]-u)?b:a);
+  const gs=G.gshare, gl=gs[gs.length-1], g18=gs.reduce((a,b)=>Math.abs(b[0]-17000)<Math.abs(a[0]-17000)?b:a);
+  document.getElementById("gtxt").textContent=`Dyn ratio ${at(17000)[1].toFixed(2)} at 17K and ${last[1].toFixed(2)} at the end. Effective rank ${at(17000)[2].toFixed(2)} → ${last[2].toFixed(2)}. The domain can be read from the adapter (nearest-centroid accuracy ${last[3].toFixed(2)}, chance 0.17). The mean ΔW norm keeps growing (${Math.round(at(17000)[4])} → ${Math.round(last[4])}). Gradient share of static A, B: ${g18[4].toFixed(2)} at 17K and ${gl[4].toFixed(2)} at the end. Writing heads: ${g18[3].toFixed(2)} → ${gl[3].toFixed(2)}. Trunk: ${g18[2].toFixed(2)} → ${gl[2].toFixed(2)}. Single probe updates are noisy; the curves show every fourth probe.`;
+}
 
 const an=D.analyses||{};
 const ana=document.getElementById("ana");
