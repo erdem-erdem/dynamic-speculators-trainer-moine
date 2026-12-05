@@ -173,3 +173,8 @@
 - 06:50 UTC: **P6 started** (`run_harness.sh`, GPUs 3–7, one process per GPU; splits lhnewmix → lhood → test).
   - A first launch with two processes per GPU ran out of memory: each process reaches ~42 GB on long rows. It was
     stopped and its partial output deleted.
+- 07:05 UTC: **P6 early check** (first 20 lhnewmix rows, chat category, 400–5,400 tokens):
+  - Harness TTS grid τ against the base P1 rows (same ids): pooled 3.017 vs 2.937, so +0.08.
+  - The gain grows with length: +0.19 to +0.24 on the rows over 2.6K tokens, and ≈ 0 on short rows.
+  - The direction and growth match the paper.
+  - No non-finite updates. About 25–70 s per row.
