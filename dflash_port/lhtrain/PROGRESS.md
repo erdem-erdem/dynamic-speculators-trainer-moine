@@ -220,3 +220,9 @@
     worse than the static one: AUG 32K −0.74 (A5): the gap grows with position.
   - P=256: A5 +0.215 [+0.181, +0.264] (OOD +0.182 [+0.161, +0.211]); A4 +0.219 [+0.173, +0.289] (OOD +0.165
     [+0.153, +0.177]). With refresh the generator beats the static adapter by ≈ 0.2 τ on both splits.
+- 02:52 UTC A3 DONE; **03:10 UTC A1 DONE, TRAIN LANES DONE**, shared extractor stopped. 03:58 UTC **all evals done**
+  (`eval_final.sh`). A1/A3 P=256: test 5.794 / 5.791, OOD 5.617 / 5.615; vs A2 +0.128 / +0.125 (test). Big generator
+  − AMB at P=256: +0.09 (both conditions, both splits).
+- **Report: `reporting/dflash/LHTRAIN.md`** (all cells, curves, contrasts, controls, limitations). Analysis with 2,000
+  resamples in `output/dflash-lora/lhtrain/analysis/analysis.json`. All 8 GPUs are idle as of 04:00 UTC; no further
+  runs are queued (follow-ups need the user's choice).
