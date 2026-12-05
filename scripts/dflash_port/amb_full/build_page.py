@@ -91,10 +91,14 @@ def main():
             # rank-sweep references (AMB r32 / r128 on 100K rows, final update 17,000; amb_rank/gendiag)
             "refs": {"r32": [0.2531, 1.0414, 0.4167], "r128": [0.3075, 2.1603, 0.7708]},
         }
+    refs = {"amb100k_r64": ROOT / "output/dflash-lora/amb/controls/controls_100k.json",
+            "amb100k_r512": ROOT / "output/dflash-lora/amb_rank/controls/controls_r512.json"}
+    data["controls_refs"] = {k: json.loads(v.read_text())["summary"] for k, v in refs.items() if v.is_file()}
     for name in ("controls", "posthoc"):
         path = LAUNCH / f"analysis_{name}.json"
         if path.is_file():
-            data["analyses"][name] = json.loads(path.read_text())
+            blob_ = json.loads(path.read_text())
+            data["analyses"][name] = blob_["summary"] if name == "controls" else blob_
     PAGE.mkdir(parents=True, exist_ok=True)
     blob = json.dumps(data, separators=(",", ":"))
     (PAGE / "data.json").write_text(blob)

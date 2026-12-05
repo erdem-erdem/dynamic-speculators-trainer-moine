@@ -219,8 +219,19 @@ if(G){
 
 const an=D.analyses||{};
 const ana=document.getElementById("ana");
-if(!an.controls&&!an.posthoc){ana.innerHTML=`<div class="pending">Running on 2026-12-05: reading controls first, then post-hoc dynamics. This section is filled when they finish.</div>`}
-else{ana.innerHTML=(window.ANA_HTML||"")}
+let ah="";
+if(an.controls){
+  const V=[["swap_same","same-domain swap","another prompt's adapter, same domain"],["swap_cross","cross-domain swap","another prompt's adapter, other domain"],["centroid","domain-mean ΔW","the mean adapter of the row's domain"],["mean","global-mean ΔW","the mean adapter over all rows"],["pca_1","own ΔW, 1 PCA direction","mean + projection on the top principal direction"],["pca_4","own ΔW, 4 PCA directions",""],["bias_only","prompt-free part","head biases only"],["base","no adapter","the base drafter"]];
+  const RF=D.controls_refs||{};
+  const cell=(s,k)=>{const v=s&&s[k];if(!v||!v.vs_reference)return"–";const x=v.vs_reference;return `${sg(x.delta)} <span style="color:var(--mute)">[${sg(x.lo)}, ${sg(x.hi)}]</span>`};
+  ah+=`<h3 style="font-size:20px;margin:6px 0">With the full data, the per-prompt part of the adapter is measurable. At 100K, AMB acted as a domain router.</h3>
+  <p class="lede">Reading controls on the 600 validation rows: Δτ when the row's own adapter is replaced (95% CI, paired over rows). A larger loss means the model relies more on that row's own prompt. Own-adapter τ: full ${f3(an.controls.own.tau)}, 100K r64 ${RF.amb100k_r64?f3(RF.amb100k_r64.own.tau):"–"}, 100K r512 ${RF.amb100k_r512?f3(RF.amb100k_r512.own.tau):"–"}.</p>
+  <div class="scroll"><table><thead><tr><th>replace own adapter with</th><th>AMB r64, full</th><th>AMB r64, 100K</th><th>AMB r512, 100K</th></tr></thead><tbody>`+
+  V.map(([k,n,d])=>`<tr><td>${esc(n)}${d?`<br><span style="color:var(--mute);font-size:13px">${esc(d)}</span>`:""}</td><td><b>${cell(an.controls,k)}</b></td><td>${cell(RF.amb100k_r64,k)}</td><td>${cell(RF.amb100k_r512,k)}</td></tr>`).join("")+`</tbody></table></div>`;
+}
+if(an.posthoc&&window.POSTHOC){ah+=window.POSTHOC(an.posthoc)}
+if(!an.posthoc){ah+=`<div class="pending" style="margin-top:16px">Post-hoc dynamics (ρ, participation ratio, loss attribution) are running and will be added here.</div>`}
+ana.innerHTML=ah;
 
 const facts=[
   ["data","release n0002-full: 1,195,092 train rows (6 domains), Qwen3-8B answers, T 0.7 / top-p 0.8 / top-k 20 (as NEWMIX 102K)"],

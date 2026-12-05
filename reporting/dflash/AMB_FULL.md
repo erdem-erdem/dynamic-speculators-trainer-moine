@@ -51,12 +51,35 @@ OOD). Δ against AMB r64 100K, 95 % paired bootstrap CI over rows, stratified by
 ## Implementation status
 
 - Training, validation re-evaluation, test, OOD v4, private publish and hub snapshots: done.
-- Reading controls (`gendiag/controls.py`) and posthoc dynamics (`backbones/posthoc_dynamics.py`): the launcher's
+- Reading controls: done 2026-12-05 09:02 (section below). Posthoc dynamics: running. Both had failed in the launcher's
   first attempt failed. `gendiag/common.py` always requested activation-store read mode, and this run has no store.
   It was fixed on 2026-12-05 (store mode only when the recipe has a store), and both are rerunning against a live
   extractor (`ANALYSES_ONLY=1 scripts/dflash_port/amb_full/run.sh`). Results are added here when they finish.
 - GENDIAG training-time logs (every 250 updates; snapshots at 2.5K–175K): `/workspace/yusuf/runs/amb_full/full/gendiag/`;
   summaries `output/dflash-lora/amb_full/gendiag_{summary,steps}.json` (probe series via `amb_rank/aggregate.gendiag`).
+
+## Reading controls (validation, 600 rows; Δτ when the row's own adapter is replaced, 95 % CI)
+
+| replace own adapter with | AMB r64 full | AMB r64 100K | AMB r512 100K |
+|---|---|---|---|
+| same-domain swap | −0.049 [−0.061, −0.038] | −0.015 [−0.024, −0.007] | −0.026 [−0.035, −0.017] |
+| cross-domain swap | −0.229 [−0.255, −0.206] | −0.105 [−0.123, −0.088] | −0.131 [−0.149, −0.113] |
+| domain-mean ΔW | −0.025 [−0.034, −0.016] | −0.005 [−0.012, +0.002] | −0.007 [−0.015, +0.001] |
+| global-mean ΔW | −0.117 [−0.136, −0.099] | −0.047 [−0.061, −0.034] | −0.067 [−0.082, −0.054] |
+| mean + top-1 PCA direction of own ΔW | −0.037 [−0.048, −0.027] | −0.003 [−0.011, +0.004] | −0.017 [−0.027, −0.007] |
+| mean + top-4 PCA directions | −0.003 [−0.008, +0.003] | +0.003 [−0.000, +0.007] | −0.001 [−0.007, +0.004] |
+| prompt-free part (head biases only) | −0.169 [−0.189, −0.150] | −0.177 [−0.196, −0.159] | −0.062 [−0.075, −0.049] |
+| no adapter | −0.485 [−0.518, −0.453] | −0.336 [−0.362, −0.311] | −0.393 [−0.422, −0.365] |
+
+Own-adapter τ: 6.472 (full), 6.323 (100K r64), 6.380 (100K r512).
+
+- The domain-mean adapter now loses −0.025 τ against the row's own adapter. At 102K this cost was not detectable
+  (−0.005, CI includes 0), and the big generator at 102K had −0.016 (`AMB.md`).
+- The same-domain swap costs −0.049, equal to the big generator at 102K (−0.049).
+- With the full data, AMB is no longer only a domain router: part of its gain depends on the row's own prompt.
+- The prompt-specific part is low-dimensional. Keeping the mean plus 4 principal directions of the own ΔW recovers
+  the own τ within the CI; 1 direction does not (−0.037).
+- Files: `/workspace/yusuf/runs/amb_full/full/analysis_controls.json` (copy in `dflash_port/amb_full/`).
 
 ## Training-time measurements (GENDIAG, 96 validation probe rows)
 
