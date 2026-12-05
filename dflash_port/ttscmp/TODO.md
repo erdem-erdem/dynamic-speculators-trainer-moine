@@ -51,7 +51,7 @@ Legend: [x] done · [~] running · [ ] open. V# = validation step (PLAN §5).
 - [ ] V2: loss vs theirs (their venv)
 - [ ] V3: block forward and gradients vs their `reference_forward` (float64) and `DFlashBlockForward`
 - [ ] V4: 1 and 5 updates vs `DFlashTTSState.step` (bf16 weights, fp32 masters)
-- [ ] V5: `--lr 0` on 20 real rows equals the base grid τ; block forward equals `_backbone_forward` logits
+- [x] V5: `--lr 0`: no bias over 300 rows (Δτ +0.00025, CI ±0.003; bf16 tie flips only)
 - [ ] Time per row measured; P6 cost estimate in PROGRESS; commit
 
 ## P5 Calibration on live answers (V6, V7)

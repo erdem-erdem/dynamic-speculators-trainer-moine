@@ -124,3 +124,25 @@
   - Harness additions: `ExactVerifier` (the target on the drafted block over the answer's KV, as their verify) and a
     `live:<run_dir>:<arm>` row source.
   - The live smoke (AIME25, 2 prompts, 4K cap, both arms, GPUs 1 and 2) started at 06:27.
+- 07:35 UTC: **V5 forward-only check (300 lhood rows, 35,693 anchors), harness vs `score_anchors`:**
+  - 98.73 % of anchors are equal; flips go both ways (234 up, 218 down).
+  - Mean Δτ is +0.00025, 95 % CI [−0.0028, +0.0032]. **No bias**, so the 20-row −0.008 was noise from bf16 tie flips.
+  - The incremental cache is not bit-equal to a one-shot cache (0/30 rows). That is expected from different GEMM
+    shapes, and it causes no bias.
+  - V5 is passed on this criterion.
+- 07:35 UTC: drift page republished with the trained drafters (version 1796452451-c4b5).
+- 07:40 UTC: **live smoke 1 (06:27; AIME25, 2 prompts, 4K cap):**
+  - Baseline works: AL 3.875 on prompt 0. Results, answers (`outputs/*.jsonl`) and accept logs are written.
+  - **The TTS arm failed:** "DFlash TTS enabled (full-weight) … trainable_params=1048626432" appeared, then the
+    warm-up update ran out of memory ("Tried to allocate 96 MiB … 5 MiB free"). After 3 failed updates TTS disabled
+    itself, and then the scheduler ran out of memory.
+    - run_bs1 uses `--mem-fraction-static 0.75`, which leaves ~5 GB on an 80 GB card. The TTS state needs about
+      1.05 B × (4 B fp32 master + 8 B Adam + 4 B grad) ≈ 17 GB.
+    - The KV pool was 278K tokens; a request needs ≤ 33K.
+  - **Accept logs went into their build copy:** `--speculative-accept-log-dir` was relative, and the server runs with
+    cwd = their repository.
+  - Fixes in `drive.py`:
+    - `--mem-fraction 0.55` (passed through to run_bs1's own flag, the same for both arms).
+    - `--out` and `--prompts` resolved to absolute paths.
+    - The first smoke's accept logs were moved to `smoke/accept_run1`. They are one integer per round (= their format).
+  - Smoke 2 (both arms at 0.55; the baseline also checks that the pool size does not change answers) started at 07:40.

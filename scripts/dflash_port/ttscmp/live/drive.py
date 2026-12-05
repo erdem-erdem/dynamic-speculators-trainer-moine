@@ -66,8 +66,12 @@ def main():
     ap.add_argument("--prompts", default=str(ROOT / "output/dflash-lora/ttscmp/live/prompts"))
     ap.add_argument("--out", default=str(ROOT / "output/dflash-lora/ttscmp/live/runs"))
     ap.add_argument("--port-base", type=int, default=31310)
+    # run_bs1 sets --mem-fraction-static 0.75 for DFlash; on an 80 GB GPU that leaves ~5 GB, and the full-weight TTS
+    # state (fp32 masters + Adam + grads of the 1.05B-parameter drafter, ~17 GB) runs out of memory (smoke 2026-12-05).
+    # 0.55 still leaves a KV pool far above 32K tokens; the same value for both arms.
+    ap.add_argument("--mem-fraction", type=float, default=0.55)
     args = ap.parse_args()
-    out = Path(args.out)
+    out = Path(args.out).resolve()  # the server runs with cwd = their repository
     provenance(out, args)
     gpus = [int(g) for g in args.gpus.split(",")]
     jobs = [(arm, b) for b in args.benchmarks.split(",") for arm in args.arms.split(",")
@@ -89,7 +93,7 @@ def main():
                        "--target", str(TARGET), "--draft", str(DRAFT), "--gpus", str(g),
                        "--port", str(args.port_base + g), "--arms", arm, "--benchmarks", b,
                        "--num-prompts", str(args.num_prompts), "--max-new-tokens", str(args.max_new_tokens),
-                       "--prompts-dir", args.prompts, "--out-dir", str(out),
+                       "--prompts-dir", str(Path(args.prompts).resolve()), "--mem-fraction", f"{args.mem_fraction:g}", "--out-dir", str(out),
                        f"--extra-server-args=--speculative-accept-log-dir {out / 'accept' / arm}"]
                 log = open(out / "logs" / f"{b}__{arm}.log", "a")
                 running[g] = (subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT), (arm, b))
