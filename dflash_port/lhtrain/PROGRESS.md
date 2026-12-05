@@ -205,3 +205,9 @@
   from the prompt end, boundary prompt+c); `cond` = refresh only the condition (boundary fixed at the prompt length).
   Separates the generator's two inputs as the source of the refresh gain.
   A1–A3 at 01:20: 4,600 / 5,000 / 4,920 of 5,556 (ETA ≈ 03:35 / 02:30 / 02:45 UTC).
+- 01:46 UTC: **pos / cond done (test + OOD).** The length input carries none of the refresh gain:
+  pos (length refreshed, condition from the prompt) − P=0: A4 +0.000 [−0.001, +0.002], A5 +0.001 (test; OOD the same);
+  cond (condition refreshed, length fixed) − P=256: A4 +0.001 [−0.001, +0.002], A5 +0.001. **The whole gain comes from
+  the refreshed condition.** With xrow (≈ 80 % survives another row's condition at a similar position) and once
+  (holding one in-answer condition loses 0.1–0.35): the condition mostly carries where the answer is in its
+  progression (generic for its category and phase), and ≈ 20 % row-specific content.
