@@ -7,16 +7,19 @@
 :root{
   --bg:#f7f8fa; --panel:#ffffff; --fg:#1a1d23; --muted:#5d6472; --faint:#e3e6eb; --grid:#eceef2;
   --nothink:#257de0; --think:#f47230; --nm:#6a4ce2; --nt:#00a888; --accent:#3d4bd6;
+  --ref1:#8a93a3; --ref2:#b4bac6; --static:#00a888; --a1:#8a6dde; --a3:#5a3fc0; --a4:#4b9df2; --a5:#1f5fc4; --tts:#b5c800;
   --gen:#257de0; --data:#00a888; --code:#8a6dde; --train:#f47230; --eval:#d28e05; --back:#9aa3b2;
   --f-display:"Space Grotesk",system-ui,sans-serif; --f-body:"IBM Plex Sans",system-ui,sans-serif; --f-mono:"IBM Plex Mono",ui-monospace,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#14161b; --panel:#1c1f26; --fg:#e9ebef; --muted:#9aa1ad; --faint:#2c3039; --grid:#262a32;
   --nothink:#338ced; --think:#e76624; --nm:#9887ef; --nt:#00a888; --accent:#8d97ff;
+  --ref1:#7d8593; --ref2:#596070; --static:#19c09f; --a1:#a893f0; --a3:#8b74ea; --a4:#6db2ff; --a5:#3f86ec; --tts:#cfe23a;
   --gen:#338ced; --data:#00a888; --code:#9887ef; --train:#e76624; --eval:#d28e05; --back:#6b7383; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#14161b; --panel:#1c1f26; --fg:#e9ebef; --muted:#9aa1ad; --faint:#2c3039; --grid:#262a32;
   --nothink:#338ced; --think:#e76624; --nm:#9887ef; --nt:#00a888; --accent:#8d97ff;
+  --ref1:#7d8593; --ref2:#596070; --static:#19c09f; --a1:#a893f0; --a3:#8b74ea; --a4:#6db2ff; --a5:#3f86ec; --tts:#cfe23a;
   --gen:#338ced; --data:#00a888; --code:#9887ef; --train:#e76624; --eval:#d28e05; --back:#6b7383; color-scheme:dark}
 body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--f-body);}
 .wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 64px;display:flex;flex-direction:column;gap:44px}
@@ -117,9 +120,11 @@ code{font:.86em var(--f-mono);background:var(--faint);padding:1px 5px;border-rad
     <div class="eyebrow">Measured · drift check</div>
     <h2>Does the base drafter drift?</h2>
     <p class="note col">Teacher-forced τ of the untouched z-lab DFlash drafter, measured on the 2,210 thinking eval answers. The target's hidden states come from HF transformers; on 40 stored rows they reproduce the vLLM store's τ within −0.014 ± 0.019. A block is anchored at every 16th answer position (654,988 blocks), and its τ is the leading run of draft tokens that match the target's argmax, plus one. Blocks are binned by position in 1,024-token bins. Only reasoning blocks are plotted: the answer after <code>&lt;/think&gt;</code> is a separate phase with high τ (4.93 against 3.85 for reasoning). The default view keeps the same rows in every bin, so short answers dropping out cannot shape the curve.</p>
+    <p class="note col"><b>Trained drafters (added 2026-12-05).</b> Pick drafters below the row chips. Every drafter is scored by the same harness on the same 2,210 answers and blocks, so the curves are paired. LHTRAIN Track A models are trained on 100K Nemotron thinking answers; the two grey ones on 102K short no-think answers. Generators refresh their LoRA every P = 256 answer tokens (P = 0: one LoRA at the start, switchable). One seed each. Details: LHTRAIN report and page.</p>
     <div class="panel" style="display:flex;flex-direction:column;gap:12px">
       <div class="chips" id="dview" role="group" aria-label="Rows"></div>
-      <div class="legend"><span><i style="background:var(--think)"></i>base drafter τ (band = ±1 SE over rows)</span><span id="dnote"></span></div>
+      <div class="chips" id="dmod" role="group" aria-label="Drafters"></div>
+      <div class="legend" id="dlegend"></div><div class="legend"><span id="dnote"></span></div>
       <div class="chartbox"><svg id="dtau" role="img" aria-label="tau by position" width="100%"></svg><div class="tip" hidden></div></div>
       <h3 style="font-size:.92rem">Target's own top-1 probability on the same blocks: how predictable the text is</h3>
       <div class="chartbox"><svg id="dconf" role="img" aria-label="target confidence by position" width="100%"></svg><div class="tip" hidden></div></div>
@@ -138,10 +143,12 @@ code{font:.86em var(--f-mono);background:var(--faint);padding:1px 5px;border-rad
   <section>
     <div class="eyebrow">Measured · drift check, Nemotron</div>
     <h2>Does the base drafter drift? Nemotron</h2>
-    <p class="note col">Same harness and drafter, on the 2,400 Nemotron thinking pilot answers (600 each of code, math, stem, chat; prompts from the first training dataset of the project). Nemotron answers are longer, so more rows reach 8K and 16K. The dashed grey line is the NEWMIX eval curve for the same view, where one exists.</p>
+    <p class="note col">Same harness and drafter, on the 2,400 Nemotron thinking pilot answers (600 each of code, math, stem, chat; prompts from the first training dataset of the project). Nemotron answers are longer, so more rows reach 8K and 16K. The dashed grey line is the NEWMIX eval curve for the same view, where one exists (shown with the pilot curve alone).</p>
+    <p class="note col"><b>Trained drafters (added 2026-12-05).</b> The pilot prompts above are all in the Track A training set, so trained drafters cannot be scored on them. The drafter curves use the <b>held-out Nemotron thinking test</b> instead: 600 rows, 150 each of chat, code, math and stem, never trained on. The base drafter is drawn on both row sets: the purple pilot curve and the orange held-out curve.</p>
     <div class="panel" style="display:flex;flex-direction:column;gap:12px">
       <div class="chips" id="dviewN" role="group" aria-label="Rows"></div>
-      <div class="legend"><span><i style="background:var(--nm)"></i>base drafter τ, Nemotron (band = ±1 SE over rows)</span><span><i style="background:var(--muted)"></i>NEWMIX evals, same view (dashed)</span><span id="dnoteN"></span></div>
+      <div class="chips" id="dmodN" role="group" aria-label="Drafters"></div>
+      <div class="legend" id="dlegendN"></div><div class="legend"><span id="dnoteN"></span></div>
       <div class="chartbox"><svg id="dtauN" role="img" aria-label="tau by position, Nemotron" width="100%"></svg><div class="tip" hidden></div></div>
       <h3 style="font-size:.92rem">Target's own top-1 probability on the same blocks</h3>
       <div class="chartbox"><svg id="dconfN" role="img" aria-label="target confidence by position, Nemotron" width="100%"></svg><div class="tip" hidden></div></div>
@@ -316,8 +323,82 @@ const NVIEWS = [["all/fixed16384","same rows ≥ 16K"],["all/fixed8192","same ro
   ["nemotron/math","math"],["nemotron/code","code"],["nemotron/stem","stem"],["nemotron/chat","chat"]];
 const NREF = {"all/fixed16384":"all/fixed16384","all/fixed8192":"all/fixed8192","all/fixed4096":"all/fixed4096","nemotron/all":"newmix/all","nemotron/math":"newmix/math","nemotron/code":"newmix/code","nemotron/chat":"newmix/chat"};
 const DR = [
-  {src: "drift", views: DVIEWS, view: "all/fixed16384", sfx: "", color: "--think", order: ["all","newmix","ood","math","science","code","formal","chat","aime25","math500","livecodebench","humaneval","mbpp"], label: {all: "<b>all rows</b>", newmix: "NEWMIX", ood: "OOD v4"}},
-  {src: "drift_nemotron", views: NVIEWS, view: "all/fixed16384", sfx: "N", color: "--nm", ref: NREF, order: ["all","math","code","stem","chat"], label: {all: "<b>all rows</b>"}}];
+  {src: "drift", panel: "newmix", views: DVIEWS, view: "all/fixed16384", sfx: "", color: "--think", order: ["all","newmix","ood","math","science","code","formal","chat","aime25","math500","livecodebench","humaneval","mbpp"], label: {all: "<b>all rows</b>", newmix: "NEWMIX", ood: "OOD v4"}},
+  {src: "drift_nemotron", panel: "nemotron", views: NVIEWS, view: "all/fixed16384", sfx: "N", color: "--nm", ref: NREF, order: ["all","math","code","stem","chat"], label: {all: "<b>all rows</b>"}}];
+// Drafters on the drift charts (2026-12-05): selection per panel, generators at P = 256 by default.
+const MODEL_DEFAULT = ["base", "a2_static", "a5_big_last", "tts_base"];
+DR.forEach(c => { c.on = new Set(MODEL_DEFAULT); c.P = "256"; });
+function modelChips(cfg){
+  const box = document.getElementById("dmod" + cfg.sfx), M = D.models && D.models[cfg.panel];
+  if (!box || !M) return;
+  const keys = Object.keys(M), anyGen = keys.some(k => M[k].generator);
+  const sw = m => `<svg width="22" height="10" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><line x1="1" x2="21" y1="5" y2="5" stroke="${css(m.color)}" stroke-width="3"${m.dash ? ` stroke-dasharray="${m.dash}"` : ""}/></svg>`;
+  box.innerHTML = keys.map(k => `<button class="chip" data-m="${k}" aria-pressed="${cfg.on.has(k)}">${sw(M[k])}${M[k].label}</button>`).join("")
+    + (anyGen ? `<span style="flex-basis:100%;height:0"></span><span class="note" style="font-size:.82rem;align-self:center">generators:</span>` + ["256","0"].map(P => `<button class="chip" data-p="${P}" aria-pressed="${cfg.P===P}">P = ${P}</button>`).join("") : "");
+  box.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const k = b.dataset.m; cfg.on.has(k) ? cfg.on.delete(k) : cfg.on.add(k); b.setAttribute("aria-pressed", cfg.on.has(k)); drawDrift(cfg); });
+  box.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { cfg.P = b.dataset.p; box.querySelectorAll("[data-p]").forEach(x => x.setAttribute("aria-pressed", x.dataset.p === cfg.P)); drawDrift(cfg); });
+}
+function driftSeries(cfg){
+  const S = [], M = (D.models && D.models[cfg.panel]) || {}, keep = p => p.rows >= 8;
+  if (cfg.panel === "nemotron") {
+    const pts = (D[cfg.src].curves[cfg.view] || []).filter(keep);
+    if (pts.length) S.push({key: "pilot", name: "base drafter, pilot rows (training prompts)", short: "base, pilot", color: css("--nm"), dash: "", w: 2.2, band: 1, pts});
+  }
+  for (const k of Object.keys(M)) {
+    if (!cfg.on.has(k)) continue;
+    const m = M[k], P = m.generator ? cfg.P : "0", c = m.curves[P] && m.curves[P][cfg.view];
+    if (!c) continue;
+    const name = m.label + (m.generator ? `, P = ${P}` : "") + (cfg.panel === "nemotron" ? " (held-out test)" : "");
+    S.push({key: k, name, short: (m.short || k) + (m.generator ? ` P${P}` : ""), color: css(m.color), dash: m.dash, w: k === "base" || k === "tts_base" ? 2.6 : 2, band: k === "base" ? 1 : 0, pts: c.filter(keep)});
+  }
+  if (!D.models) S.push({key: "base", name: "base drafter", color: css(cfg.color), dash: "", w: 2.2, band: 1, pts: (D[cfg.src].curves[cfg.view] || []).filter(keep)});
+  return S.filter(x => x.pts.length);
+}
+function multiChart(svg, series, opt){
+  const box = svg.parentElement, W = Math.max(300, box.clientWidth), H = opt.h, lab = series.length <= 4 && W > 560;
+  const m = {l:44, r: lab ? 118 : 14, t:10, b:30};
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
+  const all = series.flatMap(x => x.pts);
+  if (!all.length) { svg.innerHTML = ""; return; }
+  const xmax = Math.max(...all.map(p => p.bin)) + 1024, X = v => m.l + v / xmax * (W - m.l - m.r);
+  const vmin = Math.min(...all.map(p => p.tau)), vmax = Math.max(...all.map(p => p.tau));
+  const lo = Math.min(opt.lo, Math.floor(vmin * 2) / 2), hi = Math.max(opt.hi, Math.ceil(vmax * 2) / 2);
+  const Y = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b), mid = p => p.bin + 512;
+  let s = "";
+  for (let v = lo; v <= hi + 1e-9; v += opt.step) s += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--grid")}"/><text x="${m.l-5}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(1)}</text>`;
+  const xs = xmax > 20000 ? 4096 : xmax > 9000 ? 2048 : 1024;
+  for (let v = 0; v <= xmax; v += xs) s += `<text x="${X(v)}" y="${H-m.b+16}" text-anchor="middle">${v ? (v/1024) + "K" : "0"}</text>`;
+  if (opt.ref && opt.ref.length) s += `<polyline points="${opt.ref.filter(p => p.bin < xmax).map(p => `${X(mid(p))},${Y(Math.max(lo, Math.min(hi, p.tau)))}`).join(" ")}" fill="none" stroke="${css("--muted")}" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>`;
+  for (const x of series) if (x.band) {
+    const up = x.pts.map(p => `${X(mid(p))},${Y(Math.min(hi, p.tau + p.se))}`), dn = x.pts.map(p => `${X(mid(p))},${Y(Math.max(lo, p.tau - p.se))}`).reverse();
+    s += `<polygon points="${up.concat(dn).join(" ")}" fill="${x.color}" fill-opacity=".12"/>`;
+  }
+  for (const x of series) {
+    s += `<polyline points="${x.pts.map(p => `${X(mid(p))},${Y(p.tau)}`).join(" ")}" fill="none" stroke="${x.color}" stroke-width="${x.w}" stroke-linejoin="round" stroke-linecap="round"${x.dash ? ` stroke-dasharray="${x.dash}"` : ""}/>`;
+  }
+  if (lab) {  // direct labels at the line ends, pushed apart
+    const ends = series.map(x => ({x, y: Y(x.pts[x.pts.length-1].tau), x0: X(mid(x.pts[x.pts.length-1]))})).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i-1].y < 13) ends[i].y = ends[i-1].y + 13;
+    for (const e of ends) { const t = e.x.short || e.x.name;
+      s += `<text x="${W - m.r + 8}" y="${e.y + 4}" style="fill:${css("--fg")}">${t.replace(/</g, "&lt;")}</text><line x1="${e.x0 + 4}" x2="${W - m.r + 4}" y1="${Y(e.x.pts[e.x.pts.length-1].tau)}" y2="${e.y}" stroke="${e.x.color}" stroke-width="1"/>`; }
+  }
+  s += `<line class="xh" x1="0" x2="0" y1="${m.t}" y2="${H-m.b}" stroke="${css("--muted")}" stroke-width="1" visibility="hidden"/>`;
+  s += `<text x="${W-m.r}" y="${H-3}" text-anchor="end">position in the answer (tokens)</text>`;
+  const bins = [...new Set(all.map(p => p.bin))].sort((a, b) => a - b);
+  bins.forEach(b => { s += `<rect class="hit" data-b="${b}" x="${X(b)}" y="${m.t}" width="${X(b + 1024) - X(b)}" height="${H-m.t-m.b}" fill="transparent"/>`; });
+  svg.innerHTML = s;
+  const tip = box.querySelector(".tip"), xh = svg.querySelector(".xh");
+  svg.querySelectorAll(".hit").forEach(r => {
+    r.addEventListener("mousemove", ev => { const b = +r.dataset.b;
+      const vals = series.map(x => ({x, p: x.pts.find(p => p.bin === b)})).filter(v => v.p).sort((a, c) => c.p.tau - a.p.tau);
+      tip.innerHTML = `<b>${fmt(b)}–${fmt(b + 1024)} tokens</b><br>` + vals.map(v => `<span style="display:inline-block;width:10px;height:3px;background:${v.x.color};vertical-align:middle;margin-right:6px"></span>${v.p.tau.toFixed(3)} · ${v.x.name} · ${v.p.rows} rows`).join("<br>");
+      xh.setAttribute("x1", X(mid({bin: b}))); xh.setAttribute("x2", X(mid({bin: b}))); xh.setAttribute("visibility", "visible");
+      tip.hidden = false; const bx = box.getBoundingClientRect(); let left = ev.clientX - bx.left + 12;
+      if (left + tip.offsetWidth > bx.width) left = ev.clientX - bx.left - tip.offsetWidth - 12;
+      tip.style.left = Math.max(0, left) + "px"; tip.style.top = (ev.clientY - bx.top - 10) + "px"; });
+    r.addEventListener("mouseleave", () => { tip.hidden = true; xh.setAttribute("visibility", "hidden"); });
+  });
+}
 function dviewChips(cfg){
   const c = document.getElementById("dview" + cfg.sfx), cur = D[cfg.src].curves;
   c.innerHTML = cfg.views.filter(([k]) => cur[k]).map(([k,l]) => `<button class="chip" data-k="${k}" aria-pressed="${k===cfg.view}">${l}${cur[k][0] ? ` (${cur[k][0].rows})` : ""}</button>`).join("");
@@ -356,9 +437,13 @@ function lineChart(svg, pts, key, opt){
 function drawDrift(cfg){
   if (!cfg) { DR.forEach(c => D[c.src] && drawDrift(c)); return; }
   const pts = D[cfg.src].curves[cfg.view].filter(p => p.rows >= 8), rk = cfg.ref && cfg.ref[cfg.view];
-  const ref = rk && D.drift.curves[rk] ? D.drift.curves[rk].filter(p => p.rows >= 8) : null;
-  document.getElementById("dnote" + cfg.sfx).textContent = `bins with ≥ 8 rows · rows in first bin: ${pts[0] ? pts[0].rows : 0}`;
-  lineChart(document.getElementById("dtau" + cfg.sfx), pts, "tau", {h: 260, lo: 1.5, hi: 6.5, step: 0.5, band: 1, color: css(cfg.color), ref, fmt: v => v.toFixed(1)});
+  const series = driftSeries(cfg), onlyPilot = series.length === 1 && series[0].key === "pilot";
+  const ref = (onlyPilot || !D.models) && rk && D.drift.curves[rk] ? D.drift.curves[rk].filter(p => p.rows >= 8) : null;
+  const first = series.map(x => `${x.pts[0].rows}`).filter((v, i, a) => a.indexOf(v) === i).join(" / ");
+  document.getElementById("dnote" + cfg.sfx).textContent = `bins with ≥ 8 rows · rows in first bin: ${first || 0} · band = ±1 SE over rows (base)`;
+  const lg = document.getElementById("dlegend" + cfg.sfx);
+  if (lg) lg.innerHTML = series.map(x => `<span><svg width="22" height="10" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><line x1="1" x2="21" y1="5" y2="5" stroke="${x.color}" stroke-width="3"${x.dash ? ` stroke-dasharray="${x.dash}"` : ""}/></svg>${x.name}</span>`).join("") + (ref ? `<span><i style="background:var(--muted)"></i>NEWMIX evals, same view (dashed)</span>` : "");
+  multiChart(document.getElementById("dtau" + cfg.sfx), series, {h: 300, lo: 1.5, hi: 6.5, step: 0.5, ref});
   lineChart(document.getElementById("dconf" + cfg.sfx), pts, "tconf", {h: 150, lo: 0.80, hi: 1.0, step: 0.05, band: 0, color: css(cfg.ref ? cfg.color : "--muted"), ref, fmt: v => v.toFixed(2)});
 }
 function phaseTable(){
@@ -402,7 +487,7 @@ function gantt(){
 }
 
 function all(){ drawPanels(); drawDrift(); gantt(); }
-buildPanels(); table(); evalTable(); DR.forEach(c => { if (D[c.src]) { dviewChips(c); slopeTable(c); } }); if (D.drift_nemotron) phaseTable(); all();
+buildPanels(); table(); evalTable(); DR.forEach(c => { if (D[c.src]) { dviewChips(c); modelChips(c); slopeTable(c); } }); if (D.drift_nemotron) phaseTable(); all();
 window.addEventListener("resize", () => { drawPanels(); drawDrift(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
 new MutationObserver(all).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
