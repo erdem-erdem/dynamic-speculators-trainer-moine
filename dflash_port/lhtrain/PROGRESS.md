@@ -211,3 +211,12 @@
   the refreshed condition.** With xrow (≈ 80 % survives another row's condition at a similar position) and once
   (holding one in-answer condition loses 0.1–0.35): the condition mostly carries where the answer is in its
   progression (generic for its category and phase), and ≈ 20 % row-specific content.
+- **02:43 UTC: A2 DONE**, eval done 02:50 (test GPU 3, OOD GPU 5). **A2 static (same thinking cut-point data) τ test
+  5.666, OOD 5.522** (static 102K no-think: 4.225 / 4.416). τ(t) test: 3.95 (0K) → 5.28 (4K) → 5.73 (8K) → 6.76
+  (16K) → 9.10 (24K). **The static adapter trained on long thinking data removes the drift by itself.** The long-context
+  rise is a property of the training data / context length, not of the generator.
+  Generators vs A2 (test; OOD in brackets):
+  - P=0: A5 −0.101 [−0.163, −0.045] (OOD −0.086), A4 −0.449 (−0.424). Without refresh the prompt-end adapter is
+    worse than the static one: AUG 32K −0.74 (A5): the gap grows with position.
+  - P=256: A5 +0.215 [+0.181, +0.264] (OOD +0.182 [+0.161, +0.211]); A4 +0.219 [+0.173, +0.289] (OOD +0.165
+    [+0.153, +0.177]). With refresh the generator beats the static adapter by ≈ 0.2 τ on both splits.
