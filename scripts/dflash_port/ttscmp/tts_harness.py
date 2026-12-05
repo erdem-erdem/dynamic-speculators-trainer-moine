@@ -34,6 +34,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -292,6 +293,45 @@ def variant_name(args):
     return name if args.target_mode == "ref" else f"{name}-exact"
 
 
+class OffloadedTarget:
+    """The target kept in pinned CPU memory and put on the GPU only for the prefill of a row (TTSCMP 2026-12-05:
+    two harness processes per GPU; the walk itself never uses the target in ref mode). Use as a context manager:
+    the weights are copied in under an exclusive per-GPU file lock (one prefill per GPU at a time, so two processes
+    never hold two targets), and released (pointed back at the CPU copies, cache emptied) on exit."""
+
+    def __init__(self, device, lock_path):
+        import fcntl  # noqa: PLC0415
+
+        from transformers import AutoModelForCausalLM  # noqa: PLC0415
+
+        import refresh_eval as rev  # noqa: PLC0415
+
+        self.fcntl, self.device, self.lock_path = fcntl, device, lock_path
+        self.model = AutoModelForCausalLM.from_pretrained(rev.TARGET, dtype=torch.bfloat16,
+                                                          attn_implementation="sdpa").eval()
+        self.tensors = [*self.model.parameters(), *self.model.buffers()]
+        for t in self.tensors:
+            t.data = t.data.pin_memory()
+        self.cpu = [t.data for t in self.tensors]
+        self._fd = None
+
+    def __enter__(self):
+        self._fd = open(self.lock_path, "w")
+        self.fcntl.flock(self._fd, self.fcntl.LOCK_EX)
+        for t, c in zip(self.tensors, self.cpu):
+            t.data = c.to(self.device, non_blocking=True)
+        torch.cuda.synchronize()
+        return self.model
+
+    def __exit__(self, *exc):
+        for t, c in zip(self.tensors, self.cpu):
+            t.data = c
+        torch.cuda.empty_cache()
+        self.fcntl.flock(self._fd, self.fcntl.LOCK_UN)
+        self._fd.close()
+        return False
+
+
 def balanced_shard(rows, run_dir, shard, nshards):
     """This shard's rows under a greedy longest-first split by answer length (deterministic, same in every
     process), over the rows not already in `run_dir/shard_prior.json` (rows finished by an earlier sharding,
@@ -321,8 +361,15 @@ def prior(args):
         recs += data if isinstance(data, list) else data["rows"]
     ids = [r["id"] for r in recs]
     assert len(ids) == len(set(ids)), "duplicate rows across shards"
-    if (d / "shard_prior.json").exists():
-        raise SystemExit("shard_prior.json exists already")
+    earlier = []
+    if (d / "shard_prior.json").exists():  # a second restart: merge into it (its old file kept as .old_prior_N.json)
+        old = d / "shard_prior.json"
+        earlier = json.loads(old.read_text())["rows"]
+        k = len(list(d.glob(".old_prior_*.json")))
+        old.rename(d / f".old_prior_{k}.json")
+    recs = earlier + recs
+    ids = [r["id"] for r in recs]
+    assert len(ids) == len(set(ids)), "duplicate rows across prior and shards"
     meta = {"label": d.name.split("_", 1)[1], "kind": "tts", "P": 0, "mode": d.name.split("_", 1)[1], "source": "own",
             "split": d.parent.name, "shard": "prior", "rows": len(recs), "bin": BIN, "anchor_grid": BLOCK,
             "note": f"consolidated from {[f.name for f in files]} ({time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())})"}
@@ -333,8 +380,9 @@ def prior(args):
         for key in bins:
             rev._merge_bins(bins[key], r["bins"][key])  # noqa: SLF001
     (d / "shard_prior.json").write_text(json.dumps({"meta": meta, "bins": bins, "rows": recs}))
+    k = len(list(d.glob(".old_prior_*.json")))  # 0 on the first consolidation
     for f in files:
-        f.rename(d / f".old_{f.name.lstrip('.')}")
+        f.rename(d / f".old{k or ''}_{f.name.lstrip('.')}")
     print(f"{d}: {len(recs)} rows from {len(files)} files -> shard_prior.json")
 
 
@@ -352,7 +400,13 @@ def run(args):
         print(f"stop time passed before {args.split} shard {args.shard}: skipped", flush=True)
         return
     rows = load_rows_any(args.split)
-    if args.balance:
+    if args.queue:  # shared queue: every worker walks the whole split in one fixed order and claims rows
+        prior_f = dst.parent / "shard_prior.json"
+        done0 = {r["id"] for r in json.loads(prior_f.read_text())["rows"]} if prior_f.exists() else set()
+        rows = sorted((r for r in rows if r[0] not in done0), key=lambda r: hashlib.sha1(str(r[0]).encode()).hexdigest())
+        claims = dst.parent / f".claims_{args.queue}"
+        claims.mkdir(parents=True, exist_ok=True)
+    elif args.balance:
         rows = balanced_shard(rows, dst.parent, args.shard, args.nshards)
     else:
         rows = rows[args.shard::args.nshards]
@@ -378,7 +432,13 @@ def run(args):
     optimizer = "Adam fp32 masters (torch.optim.Adam, fused)" if args.fused_adam else \
         "Adam fp32 masters (torch.optim.Adam)"
     updater = None if args.no_update else TTSUpdater(cfg, params)
-    target = rev.load_target(device)
+    if args.offload_target:
+        if args.target_mode == "exact":
+            raise SystemExit("--offload-target: ref mode only (exact verify needs the target in the walk)")
+        offload = OffloadedTarget(device, f"/tmp/tts_harness_gpu{os.environ.get('CUDA_VISIBLE_DEVICES', 'x')}.lock")
+        target = None
+    else:
+        offload, target = None, rev.load_target(device)
     sha = rev.git_sha()
     partial = dst.parent / f".partial_shard{args.shard}.json"
     recs = json.loads(partial.read_text()) if partial.exists() else []
@@ -392,8 +452,17 @@ def run(args):
             stopped = True
             print(f"shard {args.shard}: stop time reached after {len(recs)}/{len(rows)} rows", flush=True)
             break
+        if args.queue:
+            try:
+                os.close(os.open(claims / hashlib.sha1(str(rid).encode()).hexdigest(), os.O_CREAT | os.O_EXCL))
+            except FileExistsError:
+                continue  # another worker has it
         ids = [int(x) for x in ids]
-        states = rev.target_states(target, ids, device)
+        if offload is not None:
+            with offload as tgt:
+                states = rev.target_states(tgt, ids, device)
+        else:
+            states = rev.target_states(target, ids, device)
         tr = time.time()
         nf0 = 0 if updater is None else updater.nonfinite_ct
         exact_fn = ExactVerifier(target, ids, device) if args.target_mode == "exact" else None
@@ -415,9 +484,11 @@ def run(args):
                      "seconds": round(time.time() - tr, 2)})
         del states
         new += 1
+        partial.parent.mkdir(parents=True, exist_ok=True)  # every row (2026-12-05: restarts lose at most one row)
+        tmp = partial.with_suffix(".tmp")
+        tmp.write_text(json.dumps(recs))
+        tmp.replace(partial)
         if new % 5 == 0 or args.verbose:
-            partial.parent.mkdir(parents=True, exist_ok=True)
-            partial.write_text(json.dumps(recs))
             w = recs[-1]["walk"]
             print(f"shard {args.shard}: {k}/{len(rows)} rows, {time.time() - t0:.0f}s; last: len {len(resp)}, "
                   f"grid τ {taus.mean():.3f}, walk AL {w['tokens'] / max(1, w['rounds']):.3f}, "
@@ -455,6 +526,10 @@ def main():
     ap.add_argument("cmd", choices=["run", "merge", "prior"])
     ap.add_argument("--dir", help="prior: the run directory (<out>/<split>/P0_<variant>)")
     ap.add_argument("--categories", default="", help="run: only rows of these categories (comma-separated)")
+    ap.add_argument("--queue", default="", help="shared work queue: claim tag (same for all workers of one launch); "
+                    "--shard is then the worker id; rows in shard_prior.json are skipped")
+    ap.add_argument("--offload-target", action="store_true",
+                    help="target in pinned CPU memory, on the GPU only for each row's prefill (per-GPU lock)")
     ap.add_argument("--fused-adam", action="store_true", help="torch.optim.Adam(fused=True); see tts_vendor")
     ap.add_argument("--balance", action="store_true", help="greedy longest-first shards; skips shard_prior.json rows")
     ap.add_argument("--stop-at", type=float, default=0, help="unix time: stop taking rows, write what is done")

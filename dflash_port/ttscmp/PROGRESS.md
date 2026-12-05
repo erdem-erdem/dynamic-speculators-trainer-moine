@@ -230,3 +230,19 @@
     `accept_length_curve.binned_accept_length` (imported from the clone). Current AIME data, 2K bins:
     baseline 3.64, 3.91, 3.65, 3.03, 2.72, 2.54 … 1.89 at 20K; TTS 3.81, 4.22, 4.36, 4.12, 4.02, 4.37 … 3.83–5.16
     past 18K (≤ 4 requests).
+- 09:20 UTC: **throughput check: fused Adam gives no speed-up.** 68 rows since the resume (warm-up rows left out):
+  61.5 ms per round on rows < 4K (foreach before: 61.9), 90.9 vs 88.8 on 4–12K; 41 vs 41 tok/s per GPU. The PLAN §9
+  estimate (+25–30 %) came from the isolated step profile; in the walk the step is memory-bound (~50 GB of
+  traffic per round over 965M parameters: grad cast, clip, Adam, write-back), and fused Adam moves the same bytes.
+- 09:22 UTC: tried **two processes per GPU** with the target offloaded to pinned CPU memory between prefills
+  (`--offload-target`, per-GPU prefill lock; peak 51.8 GB on one GPU): each process ran at half speed (121–132 ms per
+  round on 3–5K rows vs ≈ 62 alone), so no gain. nvidia-smi utilization (6–68 %) understates how busy the GPU is.
+  `--offload-target` stays in the code (unused).
+- 09:22 UTC: harness stopped for the change; 90 rows (fused Adam) added to `shard_prior.json` (now 335 rows;
+  `prior` merges into an existing prior, old files kept as `.old_prior_0.json`, `.old1_*`). Per-row partial saves.
+- 09:32 UTC: **relaunched as a shared work queue** (`--queue q3`: every worker walks the split in the fixed
+  SHA-1 order and claims rows with an O_EXCL file; any number of workers can join): 6 workers on GPUs 2–7,
+  **back to the authors' foreach Adam** (no reason left for the deviation; 90 rows keep `optimizer` = fused).
+  P5 trimmed to AIME24/25; afterwards GPUs 0–1 join the queue as workers 6/7 (`p5.sh`, restarted).
+  **Projection at 41 tok/s per GPU:** lhnewmix complete ≈ 15:00 UTC; test ≈ 55–65 % of its rows (a pseudo-random,
+  unbiased subset; comparisons are paired); lhood none. Deadline kept (18:15 stop).

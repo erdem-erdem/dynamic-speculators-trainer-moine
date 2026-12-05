@@ -282,3 +282,8 @@ live ≈ 6–8, P5 ≈ 4) against ~84 available, so:
 - **Balanced shards** (`--balance`, longest-first by answer tokens; 6 × 0.892M lhnewmix tokens) processed in a fixed
   pseudo-random order, so a cut split is an unbiased subset; comparisons with other models are paired by row id.
 - P7 (pages, report) after the stop.
+
+**Revision 09:30 UTC:** fused Adam measured no faster in the walk (memory-bound step; PROGRESS 09:20) and two
+processes per GPU no faster either, so the remaining rows use the authors' foreach Adam again and a shared work
+queue (`--queue`), which GPUs 0–1 join after P5. Expected at the stop: lhnewmix complete, test ≈ 55–65 % (unbiased
+subset, paired comparisons), lhood not reached.
