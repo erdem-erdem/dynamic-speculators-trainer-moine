@@ -72,6 +72,10 @@ ROOT = Path(__file__).resolve().parents[3]
 TARGET = ROOT / "models/qwen3-8b"
 BASE_DRAFTER = ROOT / "output/dflash-drafters/z-lab-qwen3-8b-dflash-b16/9b41424b7109f9c5413454f481b09a82b85333f4"
 RELEASE = ROOT / "datasets/dyn-spec-qwen3-8b-thinking-v1/releases/t0001-nemotron-100k"
+# The drift page's NEWMIX rows (2026-12-05, TTSCMP): thinking answers to NEWMIX test/validation + OOD v4 prompts,
+# generated for the long-horizon study (other samples than the release's OOD v4 answers).
+DRIFT_GEN = ROOT / "output/dflash-lora/longhorizon/evals_think"
+DRIFT_SPLITS = {"lhnewmix": ("newmix-test", "newmix-validation"), "lhood": ("ood-v4",)}
 LAYERS = [2, 10, 18, 26, 34, 36]
 BLOCK = 16
 CHUNK = 512  # anchors per drafter call
@@ -109,6 +113,17 @@ def load_rows(split):
             t = pq.read_table(f, columns=["primary_id", "input_ids", "prompt_length"]).to_pydict()
             out += [(i, cat, ids, n) for i, ids, n in zip(t["primary_id"], t["input_ids"], t["prompt_length"],
                                                           strict=True)]
+    elif split in DRIFT_SPLITS:  # as drift.py: prompt + response tokens; category prefixed with the set
+        import pandas as pd  # noqa: PLC0415
+
+        prompts = pd.read_parquet(DRIFT_GEN / "prompts.parquet")
+        resp = pd.concat([pd.read_parquet(f, columns=["id", "token_ids"])
+                          for f in sorted(DRIFT_GEN.glob("responses_shard*.parquet"))])
+        rows = prompts.merge(resp, on="id")
+        rows = rows[rows.group.isin(DRIFT_SPLITS[split])]
+        tag = "newmix" if split == "lhnewmix" else "ood"
+        out += [(r.id, f"{tag}-{r.category}", [*map(int, r.prompt_token_ids), *map(int, r.token_ids)],
+                 int(r.prompt_tokens)) for r in rows.itertuples(index=False)]
     else:
         raise ValueError(split)
     return sorted(out, key=lambda r: (r[1], r[0]))
@@ -596,7 +611,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["run", "merge", "selftest"])
     ap.add_argument("--run", default="base")
-    ap.add_argument("--split", default="test", choices=["validation", "test", "ood"])
+    ap.add_argument("--split", default="test", choices=["validation", "test", "ood", *DRIFT_SPLITS])
     ap.add_argument("--periods", default="0")
     ap.add_argument("--mode", default="recompute", choices=["recompute", "stale"])
     ap.add_argument("--condition", choices=CONDITIONS, default=None,
