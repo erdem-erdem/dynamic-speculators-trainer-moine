@@ -47,7 +47,8 @@ ARMS = {
 }
 GENERATORS = ("A1 AMB window", "A3 AMB last", "A4 big window", "A5 big last")
 # controls on generator arms: stale K/V at P = 1024; source controls (refresh_eval --source, eval_sources.sh)
-SOURCE_CELLS = (("stale", (1024,)), ("recompute-once", (256, 1024)), ("recompute-xrow", (0, 256)))
+SOURCE_CELLS = (("stale", (1024,)), ("recompute-once", (256, 1024)), ("recompute-xrow", (0, 256)),
+                ("recompute-pos", (256,)), ("recompute-cond", (256,)))
 
 
 class Cell:
@@ -170,6 +171,8 @@ def pairs():
         p += [(f"{g}@P{q}/{rc}-once", f"{g}@P0/{rc}") for q in (256, 1024)]
         p += [(f"{g}@P{q}/{rc}-xrow", f"{g}@P{q}/{rc}") for q in (0, 256)]
         p.append((f"{g}@P256/{rc}-xrow", f"{g}@P0/{rc}"))
+        for src in ("pos", "cond"):
+            p += [(f"{g}@P256/{rc}-{src}", f"{g}@P256/{rc}"), (f"{g}@P256/{rc}-{src}", f"{g}@P0/{rc}")]
     for period in PERIODS:  # condition and adapter contrasts at equal P
         p += [(f"A1 AMB window@P{period}/{rc}", f"A3 AMB last@P{period}/{rc}"),
               (f"A4 big window@P{period}/{rc}", f"A5 big last@P{period}/{rc}"),

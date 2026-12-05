@@ -36,6 +36,9 @@ Source controls (`--source`, generator runs; 2026-12-05, after A4's refresh gain
     xrow                 every adapter comes from another row (the previous row in the shard's order, i.e. the same
                          category, wrapping around): its condition and boundary at the same c, or at its last refresh
                          point if its answer is shorter. Tests whether the generator reads row-specific content.
+    pos                  refresh only the generator's length input: condition from c = 0 (the prompt end) at every
+                         refresh, boundary input prompt_length + c.
+    cond                 refresh only the condition: the row's condition at c, boundary input fixed at prompt_length.
     Output directory: P<P>_<mode>-<source> (own: P<P>_<mode>, as before).
 
     refresh_eval.py run --run DIR|base --split validation|test|ood --periods 0,1024 [--mode recompute]
@@ -386,6 +389,12 @@ def row_taus(model, states, ids, prompt_len, period, mode, device, source="own",
     if source == "xrow" and model.kind == "generator":
         usable = [c for c in donor if period == 0 and c == 0 or period and c % period == 0]
         factors = [model.factors_from(*donor[max(x for x in usable if x <= c)]) for c in cuts]
+    elif source == "pos" and model.kind == "generator":
+        first = condition_vector(states, prompt_len, model.condition)
+        factors = [model.factors_from(first, prompt_len + c) for c in cuts]
+    elif source == "cond" and model.kind == "generator":
+        factors = [model.factors_from(condition_vector(states, prompt_len + c, model.condition), prompt_len)
+                   for c in cuts]
     else:
         factors = [model.factors(states, prompt_len + c) for c in cuts]
     taus = np.zeros(len(anchors))
@@ -592,8 +601,8 @@ def main():
     ap.add_argument("--mode", default="recompute", choices=["recompute", "stale"])
     ap.add_argument("--condition", choices=CONDITIONS, default=None,
                     help="generator input; default: the run's recorded online.summary_pool, else last")
-    ap.add_argument("--source", default="own", choices=["own", "once", "xrow"],
-                    help="adapter source control (generator runs): own | once (single refresh at c = P) | xrow")
+    ap.add_argument("--source", default="own", choices=["own", "once", "xrow", "pos", "cond"],
+                    help="adapter source control (generator runs): own | once | xrow | pos | cond (see the docstring)")
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--nshards", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0)

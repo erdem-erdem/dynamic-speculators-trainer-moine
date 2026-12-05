@@ -198,3 +198,10 @@
   position. Candidate reading: most of the gain is position/phase-dependent (a generic "deep in a thinking answer"
   adapter, plus the length input), a smaller part row-specific. Caveat: the donor is the neighbouring row of the
   same category in id order, its boundary differs (its own prompt length + c), and once/xrow were run on one seed.
+- 01:20 UTC: A4/A5 OOD once/xrow done; same picture as test (OOD xrow − own at P=256: A4 −0.126 [−0.176, −0.094],
+  A5 −0.093 [−0.148, −0.057]; once@256 − P=256: A4 −0.303, A5 −0.188).
+- 01:22 UTC: **pos / cond controls** (`refresh_eval.py --source pos|cond`, P=256) for A4 and A5, test + OOD, on the
+  idle GPUs 1/6 (A4) and 5/0 (A5) before A1–A3's evals need them. `pos` = refresh only the length input (condition
+  from the prompt end, boundary prompt+c); `cond` = refresh only the condition (boundary fixed at the prompt length).
+  Separates the generator's two inputs as the source of the refresh gain.
+  A1–A3 at 01:20: 4,600 / 5,000 / 4,920 of 5,556 (ETA ≈ 03:35 / 02:30 / 02:45 UTC).
