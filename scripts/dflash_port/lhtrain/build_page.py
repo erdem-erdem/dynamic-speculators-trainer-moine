@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 ANALYSIS = ROOT / "output/dflash-lora/lhtrain/analysis/analysis.json"
+TTSCMP = ROOT / "output/dflash-lora/ttscmp/analysis/analysis.json"  # TTSCMP (2026-12-05): paired on the TTS rows
 RUNS = Path("/workspace/yusuf/runs/dflash/think100k")
 PAGE = ROOT / "reporting/dflash/pages/lhtrain"
 HIST = {
@@ -51,6 +52,18 @@ def main():
             hist[label] = {"points": [[e["update"], r3(e["contexts"]["1"]["eal"])] for e in r["history"]],
                            "params": r.get("trainable_parameters"), "hours": round(r["training_seconds"] / 3600, 2)}
     data = {"cells": cells, "pairs": pairs, "history": hist, "bin": a["bin"], "resamples": a["resamples"]}
+    if TTSCMP.exists():
+        t = json.loads(TTSCMP.read_text())
+        tts = {}
+        for split, cs in t["cells"].items():
+            tts[split] = {"cells": {k: {"tau": r3(c["pooled"]), "reasoning": r3(c["reasoning"]),
+                                        "curve": [r3(v) for v in c["curve"]], "rows": c["curve_rows"]}
+                                    for k, c in cs.items()},
+                          "pairs": {k: {m: {"d": r3(v["d"]), "ci": [r3(x) for x in v["ci"]]}
+                                        for m, v in by[split].items() if m in ("pooled", "reasoning", "aug32k")}
+                                    for k, by in t["pairs"].items() if split in by},
+                          "coverage": t["coverage"].get(split)}
+        data["tts"] = tts
     s = json.dumps(data, separators=(",", ":"))
     (PAGE / "data.json").write_text(s)
     t = (PAGE / "template.html").read_text()

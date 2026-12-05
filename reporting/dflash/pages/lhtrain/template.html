@@ -108,6 +108,21 @@ code{font:.86em var(--f-mono);background:var(--faint);padding:1px 5px;border-rad
   <p class="note">AUG(T) = mean gain over the base drafter across the 1,024-token bins below T. P = 512 is within 0.01 of P = 256 for every arm.</p>
 </section>
 
+<section id="ttsS" hidden>
+  <h2>Against Test-Time Speculation</h2>
+  <p class="note">Test-Time Speculation (TTS; Kumar et al., arXiv 2605.09329) trains the base drafter's full weights during each answer, from the target's verify logits, and resets at every prompt. It runs here in our teacher-forced harness with the authors' loss and update code, vendored and checked bit for bit against theirs, using their bs = 1 settings: LK loss, lr 1e-5, an update after every round. Rows are the ones TTS holds when the deadline stopped the run, a pseudo-random subset; every drafter is scored on the same rows, so the deltas are paired. "Finished" drops answers that hit the 32K cap; most of those are repetition loops, which TTS learns within the answer. TTSCMP report: <code>reporting/dflash/TTSCMP.md</code>.</p>
+  <div class="panel">
+    <div class="ctrl">
+      <span>Rows</span><div class="chips" id="tSplitC"></div>
+      <span>Answers</span><div class="chips" id="tFinC"></div>
+    </div>
+    <div class="fig" id="tcurve" style="height:340px"><svg></svg><div class="tip"></div></div>
+    <p class="note" id="tnote"></p>
+    <b>Δτ against TTS (drafter − TTS; paired, 95 % bootstrap CI)</b>
+    <div class="bars" id="tbars" style="margin-top:8px"></div>
+  </div>
+</section>
+
 <section>
   <h2>What the refresh carries</h2>
   <p class="note">Controls at the arm's own P (Δτ vs the same arm). <b>once</b>: one refresh at c = P, then held. <b>xrow</b>: adapters from a neighbouring row's condition. <b>pos</b>: only the length input refreshed. <b>cond</b>: only the condition refreshed. <b>stale</b>: K/V cache kept across refreshes (P = 1024).</p>
@@ -241,7 +256,44 @@ function drawHist(){
  hs.innerHTML=g;
 }
 const roH=new ResizeObserver(drawHist);roH.observe(hb);
-function all(){drawCurve();bars("b0",0);bars("b256",256);tables()}
+// TTSCMP: against Test-Time Speculation (own rows: paired on the rows TTS holds)
+const TS={split:null,fin:false};
+const TSER=[["base@P0","base drafter","--base",2.6,""],["static102k@P0","static r64, 102K no-think","--ref1",1.8,""],["A2 static@P0","A2 static r64","--static",2.2,""],["A3 AMB last@P256","A3 AMB, last, P 256","--a3",1.8,""],["A5 big last@P256","A5 big, last, P 256","--a5",2.2,""],["TTS@P0","Test-Time Speculation","--tts",2.8,"2 3"]];
+function tKey(){return TS.split+(TS.fin?"/finished":"")}
+function drawTTS(){
+ if(!D.tts)return;const X=D.tts[tKey()];if(!X)return;
+ const bx=document.getElementById("tcurve"),sv=bx.querySelector("svg"),tp=bx.querySelector(".tip");
+ const W=bx.clientWidth,H=bx.clientHeight,m={l:40,r:W<520?12:150,t:12,b:30},iw=W-m.l-m.r,ih=H-m.t-m.b,nb=33,x=i=>m.l+(i+.5)/nb*iw;
+ let vmax=6;for(const [k] of TSER){const c=X.cells[k];if(c)for(let i=0;i<nb;i++)if(c.curve[i]!=null&&c.rows[i]>=20)vmax=Math.max(vmax,c.curve[i])}
+ const ymax=2*Math.ceil(vmax/2),y=v=>m.t+ih-Math.min(v,ymax)/ymax*ih;let g="";
+ for(let v=0;v<=ymax;v+=2)g+=`<line x1="${m.l}" x2="${m.l+iw}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+ for(let i=0;i<nb;i+=W<520?8:4)g+=`<text x="${x(i)}" y="${m.t+ih+16}" text-anchor="middle">${i}K</text>`;
+ const labs=[];
+ for(const [k,n,c,w,dash] of TSER){const cc=X.cells[k];if(!cc)continue;let seg="",last=null;
+  for(let i=0;i<nb;i++){const v=cc.curve[i];if(v==null||cc.rows[i]<20)continue;seg+=(seg?" L":"M")+`${x(i).toFixed(1)},${y(v).toFixed(1)}`;last=[i,v]}
+  g+=`<path d="${seg}" fill="none" stroke="var(${c})" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:""} stroke-linejoin="round" stroke-linecap="round"/>`;
+  if(last)labs.push({y:y(last[1]),n,c})}
+ if(W>=520){labs.sort((p,q)=>p.y-q.y);for(let i=1;i<labs.length;i++)labs[i].y=Math.max(labs[i].y,labs[i-1].y+13);for(const l of labs)g+=`<text class="lab" x="${m.l+iw+6}" y="${l.y+4}" style="fill:var(${l.c})">${esc(l.n)}</text>`}
+ g+=`<text x="${m.l}" y="${H-2}">answer position (tokens) · bins with ≥ 20 rows</text>`;sv.innerHTML=g;
+ sv.onmousemove=e=>{const r=sv.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-m.l)/iw*nb);if(i<0||i>=nb){tp.style.display="none";return}
+  const L=TSER.map(([k,n,c])=>{const cc=X.cells[k];return cc&&cc.curve[i]!=null?[n,c,cc.curve[i],cc.rows[i]]:null}).filter(Boolean).sort((p,q)=>q[2]-p[2]);
+  tp.innerHTML=`<b>${i}–${i+1}K</b><br>`+L.map(([n,c,v,rw])=>`<span style="color:var(${c})">■</span> ${esc(n)} ${v.toFixed(2)} · ${rw} rows`).join("<br>");tp.style.display="block";
+  const tx=e.clientX-r.left;tp.style.left=Math.min(Math.max(8,tx+14),W-tp.offsetWidth-8)+"px";tp.style.top="16px"};
+ sv.onmouseleave=()=>{tp.style.display="none"};
+ const cv=X.coverage||{};const base=X.cells["base@P0"],tt=X.cells["TTS@P0"];
+ document.getElementById("tnote").textContent=`${cv.paired_rows} paired rows (TTS holds ${cv.tts_rows} of ${cv.split_rows}). Pooled τ: TTS ${f3(tt&&tt.tau)}, base ${f3(base&&base.tau)}.`;
+ const R=[];const tb=X.pairs["TTS@P0 vs base@P0"];if(tb)R.push(["TTS − base drafter","--base",tb.pooled]);
+ for(const [k,n,c] of TSER){if(k==="TTS@P0"||k==="base@P0")continue;const p=X.pairs[`${k} vs TTS@P0`];if(p)R.push([n,c,p.pooled])}
+ const lo=Math.min(-.4,...R.map(r=>r[2].ci[0]))-.05,hi=Math.max(.4,...R.map(r=>r[2].ci[1]))+.05,pc=v=>(v-lo)/(hi-lo)*100;
+ document.getElementById("tbars").innerHTML=R.map(([n,c,p])=>{const l=Math.min(pc(0),pc(p.d)),w=Math.abs(pc(p.d)-pc(0));
+  return `<div class="brow"><span class="lbl">${esc(n)}</span><div class="track"><div class="zero" style="left:${pc(0)}%"></div><div class="bar" style="left:${l}%;width:${w}%;background:var(${c})"></div><div class="ci" style="left:${pc(p.ci[0])}%;width:${pc(p.ci[1])-pc(p.ci[0])}%"></div></div><span class="val">${sg(p.d)} [${sg(p.ci[0])}, ${sg(p.ci[1])}]</span></div>`}).join("");
+}
+if(D.tts){const splits=Object.keys(D.tts).filter(k=>!k.endsWith("/finished"));const lab={test:"Nemotron thinking test",lhnewmix:"NEWMIX drift rows",lhood:"OOD drift rows"};
+ TS.split=splits.includes("test")?"test":splits[0];document.getElementById("ttsS").hidden=false;
+ chips("tSplitC",splits.map(s=>[s,`${lab[s]||s} (${D.tts[s].coverage?D.tts[s].coverage.paired_rows:"?"})`]),TS.split,v=>{TS.split=v;drawTTS()});
+ chips("tFinC",[["0","all"],["1","finished below 32K"]],"0",v=>{TS.fin=v==="1";drawTTS()});
+ new ResizeObserver(drawTTS).observe(document.getElementById("tcurve"));}
+function all(){drawCurve();bars("b0",0);bars("b256",256);tables();drawTTS()}
 all();
 }
 </script>
