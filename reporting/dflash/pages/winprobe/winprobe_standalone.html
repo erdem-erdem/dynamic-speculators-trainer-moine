@@ -102,17 +102,24 @@ code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
 .scale i{display:inline-block;width:120px;height:10px}
 @media(max-width:600px){body{font-size:16px}table{font-size:13px}th,td{padding:5px 4px}.hide-s{display:none}}
 @media(prefers-reduced-motion:no-preference){.dot{transition:cx .4s ease}.seg button{transition:background .15s}}
+
+/* FEAT24K section */
+.three{display:grid;grid-template-columns:minmax(0,1fr);gap:0 28px}
+@media(min-width:900px){#fkTau{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#feat24k .lede{margin-bottom:14px}
+#feat24k .figs{margin:16px 0 8px}
+#feat24k .pc b{display:block;color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
 <header class="wrap">
   <h1>A window of a thinking answer identifies its own trace. The last token does not.</h1>
   <p class="lede">WINPROBE asks: if you cut a piece (a <b>window</b>) of 512, 1,024 or 2,048 tokens out of a long thinking answer, does that piece carry information specific to <i>that</i> answer? And does it depend on <i>where</i> you cut (very end, end of thinking, random place) and on <i>who reads</i> the window: the target model's own hidden states, an external text encoder (UltraBERT), or a learned up-projection of the hidden states (SAE, MLP)?</p>
-  <p class="meta">2026-12-03 · Qwen3-8B thinking answers on 800 Nemotron prompts (200 per domain: math, code, stem, chat) · measurements, with one post-hoc check marked as such · report <code>reporting/dflash/WINPROBE.md</code></p>
+  <p class="meta">2026-12-03 · Qwen3-8B thinking answers on 800 Nemotron prompts (200 per domain: math, code, stem, chat) · measurements, with one post-hoc check marked as such · report <code>reporting/dflash/WINPROBE.md</code> · 2026-12-05: section <a href="#feat24k">FEAT24K</a> compares three generator inputs on acceptance length</p>
   <div class="figs" id="figs"></div>
 </header>
 <nav aria-label="Sections"><div class="wrap">
-  <a href="#guide">Diagrams</a><a href="#glossary">Glossary</a><a href="#hero">Raw vs whitened</a><a href="#method">Windows</a><a href="#data">Data</a><a href="#retrieval">Retrieval grid</a><a href="#length">Place and length</a><a href="#layers">Layers</a><a href="#domains">Domains and spread</a><a href="#cka">CKA</a><a href="#contrasts">Paired contrasts</a><a href="#upproj">Up-projections</a><a href="#reading">Reading</a><a href="#limits">Limits</a>
+  <a href="#guide">Diagrams</a><a href="#glossary">Glossary</a><a href="#hero">Raw vs whitened</a><a href="#method">Windows</a><a href="#data">Data</a><a href="#retrieval">Retrieval grid</a><a href="#length">Place and length</a><a href="#layers">Layers</a><a href="#domains">Domains and spread</a><a href="#cka">CKA</a><a href="#contrasts">Paired contrasts</a><a href="#upproj">Up-projections</a><a href="#feat24k">FEAT24K inputs</a><a href="#reading">Reading</a><a href="#limits">Limits</a>
 </div></nav>
 <main class="wrap">
 <p id="load">Loading data…</p>
@@ -307,6 +314,89 @@ code{font:14px var(--fm);color:var(--soft);overflow-wrap:anywhere}
       </ul>
     </div>
   </div>
+</section>
+
+<section id="feat24k">
+  <h2>From retrieval to acceptance: three prompt summaries feed the same 24K generator, and acceptance does not tell them apart</h2>
+  <p class="lede" style="font-size:17px">The sections above ask which representation <i>identifies</i> an answer. This one asks the downstream question: when a representation becomes the <b>generator's input</b>, does the drafter accept more tokens? Two new inputs (FEAT24K, LHTRAIN Track B, 2026-12-04/05) were trained against the existing last-token generator on NEWMIX 24K, everything else held equal. <span class="tag">different data from the rest of the page: 6-domain NEWMIX prompts, Qwen3-8B, τ not retrieval</span></p>
+
+  <div class="figs" id="fkFigs"></div>
+
+  <h3>The three arms: what the generator reads</h3>
+  <div class="guide2">
+    <div><b>How to read.</b> Left to right: one prompt goes in, one summary vector comes out, the generator turns it into a LoRA update ΔW for the drafter, and τ counts accepted tokens per 16-token block. <b>Only the middle lane changes.</b> Blue = the target's own hidden states, orange = the external UltraBERT encoder (the same colours as the sections above).</div>
+    <div><b>What it shows.</b> B0 is today's generator (one last-prompt-token state). B1 keeps the same 20,480 numbers but averages them over every prompt token. B2 drops the target states entirely and reads the prompt <i>text</i> with UltraBERT-150M: 2,304 numbers, 9× fewer. The prompt-wide arms are the ones the WINPROBE retrieval results would favour.</div>
+  </div>
+  <div class="plate dg"><div id="fkFlow"></div></div>
+
+  <h3>Acceptance length τ: the three generators sit on top of each other</h3>
+  <div class="guide2">
+    <div><b>How to read.</b> One panel per split, one dot per arm, further right = more accepted tokens. All panels share the axis, so the distance from the grey references (base, static, AMB) to the generators is comparable across splits. Hover for the value.</div>
+    <div><b>What it shows.</b> Every generator beats static by about 0.06 on validation and test, and the three generators are within 0.01 of one another. On OOD v4 all arms collapse towards static (6.386); only the base drafter is clearly lower.</div>
+  </div>
+  <div class="legend" id="fkLeg"></div>
+  <div class="plate"><div class="three" id="fkTau"></div></div>
+
+  <h3>Paired differences: only the gap to static is larger than noise</h3>
+  <div class="guide2">
+    <div><b>How to read.</b> Each row is A − B in τ on the same rows, with a 95 % bootstrap interval (5,000 resamples, stratified by domain). <b>Blue</b>: A is better, interval excludes 0. <b>Red</b>: B is better. <b>Grey</b>: not distinguishable from 0. Same axis in all three panels.</div>
+    <div><b>What it shows.</b>
+      <ul class="tight">
+        <li>Every comparison <i>between the three inputs</i> is grey: |Δτ| ≤ 0.014, intervals ±0.011 to ±0.016.</li>
+        <li>All three generators beat static by +0.06 and AMB by +0.03 on validation and test.</li>
+        <li>On OOD v4 that lead is gone: B0 is even −0.019 [−0.038, −0.001] below static; B2 is the closest to it (−0.005).</li>
+      </ul></div>
+  </div>
+  <div class="plate"><div class="three" id="fkForest"></div></div>
+
+  <div class="two" style="margin-top:6px">
+    <div>
+      <h3>By domain (test): no domain separates the inputs from B0</h3>
+      <p class="note">Δτ against B0 with 95 % interval. Formal leans positive for both (+0.030, +0.018), math leans negative, nothing is resolved. Against <i>static</i> both are far ahead on formal (+0.258 / +0.246) and B2 on code (+0.055) and roleplay (+0.046): that is the generator's gain, not the input's.</p>
+      <div class="plate"><div id="fkDom"></div></div>
+    </div>
+    <div>
+      <h3>Training: same curve, still rising at update 4,000</h3>
+      <p class="note">Validation τ on 600 rows during training. B0, B1, B2 are indistinguishable at every checkpoint; all three sit above AMB from update 500 on, and none has flattened.</p>
+      <div class="legend" id="fkLeg2"></div>
+      <div class="plate"><div class="fig" id="fkCurve" style="height:300px"></div></div>
+    </div>
+  </div>
+
+  <h3>Reading controls: does the generator use anything that is specific to the row?</h3>
+  <div class="guide2">
+    <div><b>How to read.</b> GENDIAG controls on 600 validation rows: replace the row's own generated LoRA by something else and measure the τ it costs (Δτ against own LoRA; 0 = nothing lost). Rows near 0 mean the replacement is as good as the row's own LoRA. Each row shows B0 (hollow blue), B1 (blue) and B2 (orange) with 95 % intervals. The "no LoRA" row (−0.294 / −0.301 / −0.304) is off the axis.</div>
+    <div><b>What it shows.</b>
+      <ul class="tight">
+        <li>Swapping in another domain's LoRA hurts all three (−0.07 to −0.09); the generators route by domain.</li>
+        <li><b>Highlighted row:</b> replacing the row's LoRA by its <i>domain mean</i> costs B0 nothing (−0.001) but costs B1 −0.012 and B2 −0.008, intervals excluding 0. A prompt-wide input produces a small per-row part that the last token does not.</li>
+        <li>Four principal directions of ΔW recover the loss for all three.</li>
+      </ul></div>
+  </div>
+  <div class="plate"><div class="fig" id="fkCtl"></div></div>
+  <div class="pairs3" id="fkCtlCards"></div>
+
+  <div class="two" style="margin-top:18px">
+    <div>
+      <h3>Measured</h3>
+      <ul class="tight">
+        <li>B1 and B2 match B0 on validation, test and OOD v4 (Δτ −0.004 to +0.014, every interval contains 0) and on every one of the six test domains.</li>
+        <li>All three beat static (+0.057 to +0.071 on validation and test) and AMB r64 (+0.028 to +0.036). On OOD v4 only B2 − AMB reaches the edge (+0.018 [+0.000, +0.034]).</li>
+        <li>Per-row part (domain mean vs own LoRA): B0 −0.001, B1 −0.012, B2 −0.008. The 102K-row B0 generator reached −0.016 with 4× more data.</li>
+        <li>Domain routing and the average patch cost the same for all three inputs (≈ 0.02 and ≈ 0.03).</li>
+      </ul>
+    </div>
+    <div class="read">
+      <h3>Reading (interpretation, not tested further)</h3>
+      <ul class="tight">
+        <li><b>Retrieval did not carry over to acceptance.</b> UltraBERT leads whitened answer retrieval above and the last-token state is near chance, yet as inputs at 24K the two give the same τ. Identifying an answer is not the same as telling the generator what the drafter needs.</li>
+        <li>At this data size the limit is probably not the input: the same domain routing and the same τ come out of 20,480 target numbers and 2,304 text numbers.</li>
+        <li>The per-row control is the only place where inputs differ, in the direction WINPROBE suggests (a last token sees little of the prompt). It is about the size of the interval, so it is a lead, not a result.</li>
+        <li>UltraBERT is a cheap equal: 9× fewer dimensions, text only, no target states needed. It is also the arm closest to static on OOD, unresolved.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note" style="margin-top:12px"><b>Limits.</b> One seed per arm; the intervals cover row resampling, not training noise. One UltraBERT choice (150M, layers 12/18/24, mean pool), no sweep. The GENDIAG stage probe has not run. Reading-control differences (≈ 0.01) are near the bootstrap resolution. Report <code>reporting/dflash/FEAT24K.md</code> · page <code>reporting/dflash/pages/lhtrain/</code> · code <code>scripts/dflash_port/feat24k/</code> · runs <code>newmix24k-generator-attn-r64-3ep-kl-pt256{,-tmean,-ub150}</code> (W&amp;B c329254dd019bee9, afb80b1465d80a00, a975d3f5b29f25f6).</p>
 </section>
 
 <section id="limits">
@@ -611,7 +701,7 @@ const glRows = rows => '<tbody>' + rows.map(r => r.length === 1 ? `<tr class="gr
 $('glNames').innerHTML = glRows(GN); $('glTerms').innerHTML = glRows(GT);
 
 Promise.resolve(JSON.parse(document.getElementById('winprobe-data').textContent)).then(D => { $('load').remove(); render(D); })
-  .catch(e => { $('load').textContent = 'Could not read the embedded data: ' + e; });
+  .catch(e => { $('load').textContent = 'Could not load data.json: ' + e; });
 
 function render(D) {
   const RET = new Map(D.ret.map(r => [`${r.rep}|${r.pair}|${r.k}`, r]));
@@ -837,6 +927,190 @@ function render(D) {
     `Raw SAE L34 4× vs its input layer at random places: ${cmpd('S34-4x-mean','T-L34-mean','rand1~rand2',512)} / ${cmpd('S34-4x-mean','T-L34-mean','rand1~rand2',1024)} / ${cmpd('S34-4x-mean','T-L34-mean','rand1~rand2',2048)} points. Whitened at 1,024: ${f2(W('S34-4x-mean',1024).top1_white)} vs ${f2(W('T-L34-mean',1024).top1_white)}.`,
     `MLP: FVU ${f3(G['mlp-L18-2x_trained'].fvu)} / ${f3(G['mlp-L34-2x_trained'].fvu)}, CE recovered ${f3(G['mlp-L34-2x_trained'].rec)}; raw retrieval below its input layer (L34 ${cmpd('M34-2x-mean','T-L34-mean','rand1~rand2',1024)} points at random 1,024), whitened ${f2(W('M34-2x-mean',1024).top1_white)} vs ${f2(W('T-L34-mean',1024).top1_white)}.`];
   $('measured').innerHTML = ML.map(t => `<li>${esc(t)}</li>`).join('');
+}
+}
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const s3 = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(3);
+const draw = (id, fn) => { const el = $(id); const go = () => fn(el, el.clientWidth); new ResizeObserver(go).observe(el); go(); };
+const tx = (x, y, s, o = {}) => `<text x="${x}" y="${y}" text-anchor="${o.a || 'start'}" style="font:${o.w || 400} ${o.s || 13}px ${o.f || 'var(--fm)'};fill:${o.c || 'var(--soft)'}">${esc(s)}</text>`;
+const C = {T:'#338ced', U:'#e76624', base:'#6f6f7a', stat:'#8b8b95', amb:'#c9c6bf', neg:'#eb6263', pos:'#338ced', gry:'#8b8b95'};
+const ARMS = [
+  {k:'base', n:'Base drafter', c:C.base, hollow:true, d:'no LoRA at all'},
+  {k:'static', n:'Static r64', c:C.stat, d:'one LoRA for every prompt'},
+  {k:'amb', n:'AMB r64', c:C.amb, d:'adapter with a learned per-prompt mix'},
+  {k:'b0', n:'B0 last token', c:C.T, hollow:true, d:'generator reads the last prompt token (20,480 dims)'},
+  {k:'b1', n:'B1 target mean', c:C.T, d:'generator reads the mean over all prompt tokens (20,480 dims)'},
+  {k:'b2', n:'B2 UltraBERT', c:C.U, d:'generator reads UltraBERT-150M of the prompt text (2,304 dims)'}];
+const SPL = ['Validation', 'Test', 'OOD v4'];
+const TAU = {base:[5.996,5.859,6.161], static:[6.228,6.102,6.386], amb:[6.263,6.131,6.363], b0:[6.290,6.163,6.367], b1:[6.296,6.164,6.369], b2:[6.299,6.159,6.381]};
+const dot = (x, y, a, r = 6) => a.hollow ? `<circle cx="${x}" cy="${y}" r="${r}" fill="#0b0b0d" stroke="${a.c}" stroke-width="2"/>` : `<circle cx="${x}" cy="${y}" r="${r}" fill="${a.c}"/>`;
+
+// ---------- key figures
+$('fkFigs').innerHTML = [
+  ['≤ 0.014', 'largest |Δτ| between any two inputs (B0, B1, B2) on validation, test or OOD v4; every interval contains 0'],
+  ['+0.06', 'all three generators over static on validation and test (B2 +0.071 / +0.057, B1 +0.068 / +0.063, B0 +0.061)'],
+  ['9× fewer', 'numbers for UltraBERT (2,304) than for target states (20,480), at the same τ'],
+  ['−0.012 vs −0.001', 'τ lost when the row\'s LoRA is replaced by its domain mean: B1 vs B0 (B2 −0.008). The only place the inputs differ']]
+  .map(([b, s]) => `<div class="fg"><b style="font-size:clamp(22px,2.6vw,32px)">${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+$('fkLeg').innerHTML = ARMS.map(a => `<span data-tip="${esc(a.n + ': ' + a.d)}"><i style="background:${a.hollow ? 'transparent;border:2px solid ' + a.c : a.c}"></i>${esc(a.n)}</span>`).join('');
+$('fkLeg2').innerHTML = ARMS.slice(1).map(a => `<span><i style="background:${a.hollow ? 'transparent;border:2px solid ' + a.c : a.c}"></i>${esc(a.n)}</span>`).join('');
+
+// ---------- flow diagram
+{
+  const W = 1000, H = 292; let g = '';
+  const box = (x, y, w, h, st, fill = '#101015') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="${fill}" stroke="${st}" stroke-width="1.5"/>`;
+  const arr = (x1, y1, x2, y2, c = '#9a9aa5') => `<path d="M${x1},${y1} L${x2},${y2}" stroke="${c}" stroke-width="1.6" fill="none" marker-end="url(#fkah)"/>`;
+  g += box(8, 96, 120, 100, '#3a3a42') + tx(68, 128, 'Prompt', {a:'middle', s:16, f:'var(--fb)', c:'var(--ink)', w:600}) + tx(68, 150, 'NEWMIX', {a:'middle', s:13}) + tx(68, 168, '24K store', {a:'middle', s:13}) + tx(68, 186, '6 domains', {a:'middle', s:12, c:'var(--dim)'});
+  const lanes = [
+    {y:12, c:C.T, hol:true, t:'B0 · last prompt token', l1:'Qwen3-8B states of the LAST prompt token', l2:'layers 2 / 10 / 18 / 26 / 34 → 20,480 numbers', pool:'last'},
+    {y:104, c:C.T, hol:false, t:'B1 · target mean pool', l1:'same layers, averaged over ALL prompt tokens', l2:'fp32 mean, no normalisation → 20,480 numbers', pool:'mean'},
+    {y:196, c:C.U, hol:false, t:'B2 · UltraBERT-150M', l1:'prompt TEXT read by a separate encoder', l2:'mean over tokens, layers 12 / 18 / 24 → 2,304 numbers', pool:'text'}];
+  for (const L of lanes) {
+    g += arr(128, 146, 176, L.y + 42, '#5a5a64');
+    g += box(178, L.y, 362, 84, L.c, L.hol ? '#0e1218' : '#101015');
+    g += `<rect x="178" y="${L.y}" width="6" height="84" fill="${L.c}"${L.hol ? ' opacity=".55"' : ''}/>`;
+    g += tx(196, L.y + 24, L.t, {s:16, f:'var(--fb)', c:'var(--ink)', w:600}) + tx(196, L.y + 47, L.l1, {s:12.5}) + tx(196, L.y + 66, L.l2, {s:11.5, c:'var(--dim)'});
+    // mini token strip
+    const sx = 392; 
+    for (let i = 0; i < 9; i++) { const last = i === 8; const on = L.pool === 'last' ? last : true; g += `<rect x="${sx + i * 16}" y="${L.y + 12}" width="12" height="12" rx="2" fill="${on ? L.c : '#26262b'}" opacity="${on ? (L.pool === 'last' ? 1 : .75) : 1}"/>`; }
+    g += arr(540, L.y + 42, 590, 146, '#5a5a64');
+  }
+  g += box(592, 76, 170, 140, '#3a3a42') + tx(677, 108, 'Generator', {a:'middle', s:17, f:'var(--fb)', c:'var(--ink)', w:600}) + tx(677, 130, 'big, r64, pt256', {a:'middle', s:12.5}) + tx(677, 148, 'KL + D-PACE', {a:'middle', s:12.5}) + tx(677, 166, '4,000 updates × 18 rows', {a:'middle', s:12}) + tx(677, 184, 'same seed, rows, store', {a:'middle', s:12, c:'var(--dim)'}) + tx(677, 202, '= identical in all three', {a:'middle', s:12, c:'var(--chance)'});
+  g += arr(762, 146, 806, 146) + box(808, 106, 84, 80, '#3a3a42') + tx(850, 138, 'LoRA', {a:'middle', s:15, f:'var(--fb)', c:'var(--ink)', w:600}) + tx(850, 158, 'ΔW per', {a:'middle', s:12.5}) + tx(850, 174, 'prompt', {a:'middle', s:12.5});
+  g += arr(892, 146, 918, 146) + box(920, 116, 74, 60, '#3a3a42') + tx(957, 142, 'τ', {a:'middle', s:19, f:'var(--fm)', c:'var(--ink)', w:600}) + tx(957, 162, 'per 16 tok', {a:'middle', s:11, c:'var(--dim)'});
+  $('fkFlow').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Three generator inputs, one generator" style="min-width:860px"><defs><marker id="fkah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="#9a9aa5"/></marker></defs>${g}</svg>`;
+}
+
+// ---------- tau panels
+{
+  const LO = 5.80, HI = 6.45;
+  const panel = (W, si) => {
+    const L = 8, R = 14, T = 22, rh = 30, H = T + ARMS.length * rh + 26, x = v => L + (v - LO) / (HI - LO) * (W - L - R);
+    let g = tx(L, 14, SPL[si], {s:15, f:'var(--fb)', c:'var(--ink)', w:600});
+    for (const t of [5.8, 6.0, 6.2, 6.4]) g += `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - 22}" stroke="#1a1a1f"/>` + tx(x(t), H - 6, t.toFixed(1), {a:'middle', s:11, c:'var(--dim)'});
+    const gen = ['b0','b1','b2'].map(k => TAU[k][si]); 
+    g += `<rect x="${x(Math.min(...gen)) - 7}" y="${T + 3 * rh + 2}" width="${x(Math.max(...gen)) - x(Math.min(...gen)) + 14}" height="${3 * rh - 4}" fill="#338ced" opacity=".10" rx="6"/>`;
+    ARMS.forEach((a, i) => {
+      const y = T + i * rh + rh / 2, v = TAU[a.k][si];
+      g += `<g data-tip="${esc(a.n + '\n' + SPL[si] + ' τ ' + v.toFixed(3) + '\n' + a.d)}"><line x1="${x(LO)}" x2="${x(v)}" y1="${y}" y2="${y}" stroke="${a.c}" stroke-opacity=".28" stroke-width="2"/>${dot(x(v), y, a)}<rect x="0" y="${y - rh / 2}" width="${W}" height="${rh}" fill="transparent"/></g>`;
+      const right = x(v) > W * .62;
+      g += tx(right ? x(v) - 11 : x(v) + 11, y + 4, v.toFixed(3), {a: right ? 'end' : 'start', s:12, c:'var(--ink)'});
+    });
+    return `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:${H}px" role="img" aria-label="τ ${SPL[si]}">${g}</svg>`;
+  };
+  const host = $('fkTau');
+  const go = () => { const W = Math.max(240, (host.clientWidth - (innerWidth >= 900 ? 56 : 0)) / (innerWidth >= 900 ? 3 : 1)); host.innerHTML = [0,1,2].map(i => `<div>${panel(W, i)}</div>`).join(''); };
+  new ResizeObserver(go).observe(host); go();
+}
+
+// ---------- forest helpers
+const forest = (W, rows, lo, hi, o = {}) => {
+  const Lw = o.labels ? o.labels : 0, R = 12, T = o.title ? 26 : 8, rh = o.rh || 24, hh = 22;
+  const Hs = rows.reduce((s, r) => s + (r.grp ? hh : rh), 0), H = T + Hs + 24;
+  const x = v => Lw + (v - lo) / (hi - lo) * (W - Lw - R);
+  let g = o.title ? tx(Lw + 2, 16, o.title, {s:15, f:'var(--fb)', c:'var(--ink)', w:600}) : '';
+  const ticks = o.ticks || [];
+  for (const t of ticks) g += `<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H - 22}" stroke="${t === 0 ? '#5a5a64' : '#1a1a1f'}"/>` + tx(x(t), H - 6, (t > 0 ? '+' : t < 0 ? '−' : '') + Math.abs(t).toFixed(o.nd || 2), {a:'middle', s:11, c:'var(--dim)'});
+  let y = T;
+  for (const r of rows) {
+    if (r.grp) { g += tx(2, y + 15, r.grp, {s:12.5, f:'var(--fb)', c:'var(--dim)'}); y += hh; continue; }
+    const cy = y + rh / 2;
+    if (r.band) g += `<rect x="0" y="${y}" width="${W}" height="${rh}" fill="#ffd23f" opacity=".07"/>`;
+    if (o.labels) g += tx(2, cy + 4, r.label, {s:13, f:'var(--fb)', c: r.band ? 'var(--chance)' : 'var(--ink)'});
+    const m = r.marks || [r];
+    m.forEach((v, j) => {
+      const off = m.length > 1 ? (j - (m.length - 1) / 2) * 7 : 0, yy = cy + off;
+      const sig = v.lo > 0 ? C.pos : v.hi < 0 ? C.neg : null, c = v.c || sig || C.gry;
+      g += `<g data-tip="${esc((v.tip || r.label) + '\n' + s3(v.d) + '  [' + s3(v.lo) + ', ' + s3(v.hi) + ']' + (v.c ? '' : sig ? (v.lo > 0 ? '\nexcludes 0, A better' : '\nexcludes 0, B better') : '\nincludes 0, not resolved'))}"><line x1="${x(v.lo)}" x2="${x(v.hi)}" y1="${yy}" y2="${yy}" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/>${v.hollow ? `<circle cx="${x(v.d)}" cy="${yy}" r="4" fill="#0b0b0d" stroke="${c}" stroke-width="2"/>` : `<circle cx="${x(v.d)}" cy="${yy}" r="4" fill="${sig || v.c ? c : '#0b0b0d'}" stroke="${c}" stroke-width="2"/>`}<rect x="${Math.min(x(v.lo), x(v.d)) - 3}" y="${yy - 5}" width="${Math.abs(x(v.hi) - x(v.lo)) + 6}" height="10" fill="transparent"/></g>`;
+    });
+    y += rh;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" style="display:block;width:100%;height:${H}px" role="img" aria-label="${esc(o.title || 'forest')}">${g}</svg>`;
+};
+
+// ---------- paired differences
+{
+  const P = [
+    {grp:'Between the inputs'},
+    {label:'B1 − B0  (target mean − last token)', v:[[.007,-.004,.018],[.002,-.010,.013],[.003,-.012,.019]]},
+    {label:'B2 − B0  (UltraBERT − last token)', v:[[.010,-.002,.021],[-.004,-.017,.009],[.014,-.002,.030]]},
+    {label:'B1 − B2', v:[[-.003,-.014,.009],[.005,-.006,.017],[-.011,-.027,.004]]},
+    {grp:'Against static r64'},
+    {label:'B0 − static', v:[[.061,.045,.077],[.061,.045,.077],[-.019,-.038,-.001]]},
+    {label:'B1 − static', v:[[.068,.052,.085],[.063,.046,.079],[-.017,-.035,.001]]},
+    {label:'B2 − static', v:[[.071,.055,.087],[.057,.042,.072],[-.005,-.023,.012]]},
+    {grp:'Against AMB r64'},
+    {label:'B1 − AMB', v:[[.033,.019,.047],[.033,.019,.048],[.006,-.012,.024]]},
+    {label:'B2 − AMB', v:[[.036,.022,.050],[.028,.014,.042],[.018,.000,.034]]}];
+  const host = $('fkForest');
+  const go = () => {
+    const wide = innerWidth >= 900, tot = host.clientWidth, Lw = wide ? 230 : 0, gap = wide ? 28 : 0;
+    const shortL = s => s.split('  ')[0];
+    const pw = wide ? (tot - Lw - gap * 2) / 3 : tot;
+    host.innerHTML = [0,1,2].map(i => {
+      const rows = P.map(r => r.grp ? r : ({label: wide ? r.label : shortL(r.label), d: r.v[i][0], lo: r.v[i][1], hi: r.v[i][2], tip: r.label + ' · ' + SPL[i]}));
+      const lbl = wide && i === 0;
+      const w = lbl ? pw + Lw : pw;
+      return `<div style="${wide ? '' : 'margin-bottom:10px'}">${forest(w, rows, -.05, .10, {title: SPL[i], labels: lbl ? Lw : (wide ? 0 : 86), ticks: [-.04, 0, .04, .08], nd: 2})}</div>`;
+    }).join('');
+    if (wide) host.style.gridTemplateColumns = `${pw + Lw}px ${pw}px ${pw}px`; else host.style.gridTemplateColumns = '1fr';
+  };
+  new ResizeObserver(go).observe(host); go();
+}
+
+// ---------- by domain
+draw('fkDom', (el, W) => {
+  const dom = [['math',-.017,-.044,.010,-.017,-.048,.014],['code',.001,-.039,.037,.008,-.039,.054],['science',.012,-.013,.035,-.011,-.040,.018],['chat',-.005,-.022,.011,-.010,-.028,.007],['roleplay',-.011,-.031,.009,-.011,-.029,.008],['formal',.030,-.006,.069,.018,-.019,.056]];
+  const rows = dom.map(r => ({label: r[0], marks: [{d:r[1], lo:r[2], hi:r[3], tip:r[0] + ' · B1 − B0 (test)', c:C.T}, {d:r[4], lo:r[5], hi:r[6], tip:r[0] + ' · B2 − B0 (test)', c:C.U}]}));
+  const svg = forest(W, rows.map(r => ({label:r.label, marks:r.marks})), -.07, .09, {labels: 74, rh: 34, ticks: [-.06,-.03,0,.03,.06,.09], nd: 2, title: 'Δτ against B0, test'});
+  el.innerHTML = svg + `<div class="legend" style="margin:4px 0 0"><span><i style="background:${C.T}"></i>B1 − B0 (upper)</span><span><i style="background:${C.U}"></i>B2 − B0 (lower)</span><span style="color:var(--dim)">every interval includes 0</span></div>`;
+});
+
+// ---------- training curves
+draw('fkCurve', (el, W) => {
+  const X = [500,1000,2000,3000,4000], D = {static:[6.147,6.176,6.198,6.212,6.220], amb:[6.162,6.194,6.212,6.235,6.254], b0:[6.175,6.215,6.242,6.267,6.283], b1:[6.173,6.208,6.240,6.267,6.288], b2:[6.175,6.205,6.241,6.252,6.291]};
+  const L = 44, R = 18, T = 14, H = 300, B = 30, lo = 6.14, hi = 6.30;
+  const x = v => L + (v - 500) / 3500 * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  let g = '';
+  for (const t of [6.14, 6.18, 6.22, 6.26, 6.30]) g += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#1a1a1f"/>` + tx(L - 6, y(t) + 4, t.toFixed(2), {a:'end', s:11, c:'var(--dim)'});
+  for (const t of X) g += tx(x(t), H - 10, t >= 1000 ? (t / 1000) + 'K' : t, {a:'middle', s:11, c:'var(--dim)'});
+  ARMS.slice(1).forEach(a => {
+    const d = D[a.k], pts = d.map((v, i) => `${x(X[i])},${y(v)}`).join(' ');
+    g += `<polyline points="${pts}" fill="none" stroke="${a.c}" stroke-width="${a.k === 'static' || a.k === 'amb' ? 1.8 : 2.4}" ${a.hollow ? 'stroke-dasharray="5 4"' : ''} opacity="${a.k === 'static' || a.k === 'amb' ? .7 : 1}"/>`;
+    d.forEach((v, i) => g += `<circle cx="${x(X[i])}" cy="${y(v)}" r="3.6" fill="${a.hollow ? '#0b0b0d' : a.c}" stroke="${a.c}" stroke-width="1.6" data-tip="${esc(a.n + '\nupdate ' + X[i] + '\nτ ' + v.toFixed(3))}"/>`);
+  });
+  g += tx(W - R, y(6.2835) - 10, 'B0 / B1 / B2 end within 0.008', {a:'end', s:11, c:'var(--dim)'});
+  g += tx(L, T + 6, 'τ', {s:11, c:'var(--dim)'}) + tx(W - R, H - 10, 'updates', {a:'end', s:11, c:'var(--dim)'});
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="validation tau during training" style="height:${H}px">${g}</svg>`;
+});
+
+// ---------- reading controls
+{
+  const R = [
+    ['Another domain\'s LoRA (swap_cross)', [[-.074,-.090,-.060],[-.085,-.100,-.071],[-.066,-.081,-.052]]],
+    ['Mean condition fed to decoder (zbar)', [[-.030,-.043,-.019],[-.036,-.049,-.023],[-.028,-.040,-.018]]],
+    ['Mean ΔW of all rows (average patch)', [[-.029,-.041,-.017],[-.030,-.043,-.018],[-.029,-.040,-.018]]],
+    ['Another row, same domain (swap_same)', [[-.015,-.024,-.006],[-.028,-.038,-.017],[-.021,-.031,-.012]]],
+    ['Mean ΔW of the row\'s domain (centroid)', [[-.001,-.008,.006],[-.012,-.020,-.004],[-.008,-.015,-.001]], true],
+    ['Centroid + top-1 direction (pca_1)', [[-.003,-.013,.007],[-.010,-.020,.000],[-.018,-.027,-.010]]],
+    ['Centroid + top-4 directions (pca_4)', [[.002,-.004,.007],[-.003,-.009,.004],[-.003,-.008,.002]]]];
+  const NM = ['B0 last token', 'B1 target mean', 'B2 UltraBERT'], CL = [C.T, C.T, C.U];
+  draw('fkCtl', (el, W) => {
+    const narrow = W < 640, Lw = narrow ? 120 : 270, sh = s => (s.match(/\(([^)]+)\)/) || [0, s])[1];
+    const rows = R.map(r => ({label: narrow ? sh(r[0]) : r[0], band: !!r[2], marks: r[1].map((v, j) => ({d: v[0], lo: v[1], hi: v[2], c: CL[j], hollow: j === 0, tip: r[0] + ' · ' + NM[j] + ' (own LoRA replaced)'}))}));
+    el.style.height = 'auto';
+    el.innerHTML = forest(W, rows, -.115, .025, {labels: Lw, rh: 40, ticks: [-.10, -.08, -.06, -.04, -.02, 0, .02], nd: 2, title: narrow ? 'Δτ vs own LoRA' : 'Δτ against the row\'s own LoRA (0 = nothing lost)'}) + `<div class="legend" style="margin:4px 0 0"><span><i style="border:2px solid ${C.T}"></i>B0 last token (top)</span><span><i style="background:${C.T}"></i>B1 target mean (middle)</span><span><i style="background:${C.U}"></i>B2 UltraBERT (bottom)</span></div>`;
+  });
+  $('fkCtlCards').innerHTML = [
+    ['Per-row part (centroid cost)', 'B0 −0.001 · B1 −0.012 · B2 −0.008', 'Both prompt-wide inputs lose when the row\'s LoRA is replaced by its domain mean. B0 does not.'],
+    ['Own LoRA beats the centroid', 'B0 0.42 · B1 0.44 · B2 0.42', 'Share of rows. Under half for all three, so the per-row part is small and uneven.'],
+    ['Variance in top 1 / top 4 directions', 'B0 46/93 % · B1 53/89 % · B2 48/94 %', 'PCA of per-row ΔW deviations. Four directions hold about 90 % in all three.'],
+    ['For scale: 102K-row B0', 'centroid −0.016 [−0.027, −0.006]', 'With 4× more data B0 also grows a per-row part; B1 and B2 at 24K sit between the two B0 generators.']]
+    .map(([a, b, c]) => `<div class="pc"><b>${esc(a)}</b><span class="n" style="font-family:var(--fm);font-size:13px;color:var(--ink)">${esc(b)}</span><span>${esc(c)}</span></div>`).join('');
 }
 }
 </script>
