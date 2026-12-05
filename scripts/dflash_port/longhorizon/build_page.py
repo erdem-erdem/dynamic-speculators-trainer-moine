@@ -24,6 +24,8 @@ PAGE = ROOT / "reporting/dflash/pages/longhorizon"
 TTSCMP = ROOT / "output/dflash-lora/ttscmp/eval"
 LHTRAIN = ROOT / "output/dflash-lora/lhtrain/eval"
 BLOCK = 16
+CAP = 32768  # answers this long hit the generation cap (no end: often a repetition loop)
+ANALYSIS = ROOT / "output/dflash-lora/ttscmp/analysis/analysis.json"
 
 # key, label, CSS colour variable, dash, generator (P = 0 and 256), short label (line ends)
 MODELS = [
@@ -93,7 +95,7 @@ def model_curves():
     out = {"newmix": {}, "nemotron": {}}
     for key, label, color, dash, gen, short in MODELS:
         for panel in out:
-            ps = {}
+            ps, psf = {}, {}
             for P in ((0, 256) if gen else (0,)):
                 d = f"P{P}_recompute"
                 if panel == "newmix":
@@ -104,17 +106,28 @@ def model_curves():
                     sets = {"nemotron": ""}
                 if rows:
                     ps[str(P)] = views(rows, sets)
+                    psf[str(P)] = views([r for r in rows if r["resp_len"] < CAP], sets)
             if ps:
                 out[panel][key] = {"label": label, "short": short, "color": color, "dash": dash, "generator": gen,
-                                   "curves": ps}
+                                   "curves": ps, "curvesF": psf}
     key, label, color, dash, d, short = TTS
-    for panel, paths, sets in (("newmix", [TTSCMP / key / s / d / "rows.json" for s in ("lhnewmix", "lhood")],
-                                {"newmix": "newmix-", "ood": "ood-"}),
-                               ("nemotron", [TTSCMP / key / "test" / d / "rows.json"], {"nemotron": ""})):
-        rows = read_rows(paths)
+    totals = {"lhnewmix": 1200, "lhood": 1010, "test": 600}
+    for panel, splits, sets in (("newmix", ("lhnewmix", "lhood"), {"newmix": "newmix-", "ood": "ood-"}),
+                                ("nemotron", ("test",), {"nemotron": ""})):
+        rows, cover = [], []
+        for sp in splits:  # a split cut by the TTSCMP deadline holds a pseudo-random subset of its rows
+            f = TTSCMP / key / sp / d / "rows.json"
+            if f.exists():
+                r = json.loads(f.read_text())
+                rows += r
+                if len(r) < totals[sp]:
+                    cover.append(f"{'NEWMIX' if sp == 'lhnewmix' else 'OOD' if sp == 'lhood' else 'test'} "
+                                 f"{len(r):,} of {totals[sp]:,} rows")
         if rows:
-            out[panel][key] = {"label": label, "short": short, "color": color, "dash": dash, "generator": False,
-                               "curves": {"0": views(rows, sets)}}
+            out[panel][key] = {"label": label + (f" ({'; '.join(cover)})" if cover else ""), "short": short,
+                               "color": color, "dash": dash, "generator": False,
+                               "curves": {"0": views(rows, sets)},
+                               "curvesF": {"0": views([r for r in rows if r["resp_len"] < CAP], sets)}}
     return out
 
 
@@ -125,6 +138,10 @@ def main():
     if (LH / "drift_nemotron/summary.json").exists():
         data["drift_nemotron"] = drift(LH / "drift_nemotron/summary.json")
     data["models"] = model_curves()
+    if ANALYSIS.exists():  # TTSCMP: live table + AL by output length (their server), harness summary
+        a = json.loads(ANALYSIS.read_text())
+        data["tts"] = {"live": a.get("live"), "live_curves": a.get("live_curves"), "coverage": a.get("coverage"),
+                       "by_length": a.get("by_length"), "by_cap": a.get("by_cap"), "calib": a.get("calib")}
     s = json.dumps(data, separators=(",", ":"))
     (PAGE / "data.json").write_text(s)
     t = (PAGE / "template.html").read_text()
@@ -132,7 +149,7 @@ def main():
         return (PAGE / name).read_text() if (PAGE / name).exists() else ""
 
     out = t.replace("__DATA__", s).replace("__LENNOTES__", part("lennotes.html"))
-    out = out.replace("__NEMNOTES__", part("nemnotes.html"))
+    out = out.replace("__NEMNOTES__", part("nemnotes.html")).replace("__TTSNOTES__", part("ttsnotes.html"))
     (PAGE / "index.html").write_text(out)
     print(f"index.html: {len(t) + len(s):,} bytes; models: "
           + ", ".join(f"{p}: {len(v)}" for p, v in data["models"].items()))

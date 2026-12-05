@@ -158,6 +158,18 @@ code{font:.86em var(--f-mono);background:var(--faint);padding:1px 5px;border-rad
     __NEMNOTES__
   </section>
 
+  <section id="tts-live" hidden>
+    <div class="eyebrow">Measured · Test-Time Speculation, live</div>
+    <h2>Test-Time Speculation on the authors' server</h2>
+    <p class="note col">Test-Time Speculation (TTS; Kumar, Sanghavi and Das, arXiv 2605.09329) updates the drafter's weights during each answer, from the target's verify logits. Here it runs on the authors' own SGLang fork and settings: Qwen3-8B with the z-lab DFlash drafter, one request at a time, full-weight updates, LK loss, lr 1e-5, an update after every verify round, reset at every new prompt. The baseline is the same server without updates. Each benchmark has its first 8 prompts, not the paper's 32, because a TTS answer is served at about 26 tok/s. GPQA◇ is gated and skipped. Acceptance length (AL) is tokens per verify round, from the server's accept logs, binned by output length with the authors' own script.</p>
+    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+      <div class="legend" id="llegend"></div><div class="legend"><span id="lnote"></span></div>
+      <div class="chartbox"><svg id="livefig" role="img" aria-label="acceptance length by output length, live" width="100%"></svg><div class="tip" hidden></div></div>
+    </div>
+    <div class="scroll panel" style="padding:4px 8px"><table id="livetable"><thead><tr><th>Benchmark</th><th>Prompts (both arms)</th><th>AL baseline</th><th>AL TTS</th><th>Gain</th><th>tok/s baseline</th><th>tok/s TTS</th></tr></thead><tbody></tbody></table></div>
+    __TTSNOTES__
+  </section>
+
   <section class="col">
     <div class="eyebrow">Draft plan (2026-12-02 morning, to revisit) · why it should work</div>
     <h2>TTS against a generated LoRA</h2>
@@ -327,16 +339,18 @@ const DR = [
   {src: "drift_nemotron", panel: "nemotron", views: NVIEWS, view: "all/fixed16384", sfx: "N", color: "--nm", ref: NREF, order: ["all","math","code","stem","chat"], label: {all: "<b>all rows</b>"}}];
 // Drafters on the drift charts (2026-12-05): selection per panel, generators at P = 256 by default.
 const MODEL_DEFAULT = ["base", "a2_static", "a5_big_last", "tts_base"];
-DR.forEach(c => { c.on = new Set(MODEL_DEFAULT); c.P = "256"; });
+DR.forEach(c => { c.on = new Set(MODEL_DEFAULT); c.P = "256"; c.fin = false; });
 function modelChips(cfg){
   const box = document.getElementById("dmod" + cfg.sfx), M = D.models && D.models[cfg.panel];
   if (!box || !M) return;
   const keys = Object.keys(M), anyGen = keys.some(k => M[k].generator);
   const sw = m => `<svg width="22" height="10" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><line x1="1" x2="21" y1="5" y2="5" stroke="${css(m.color)}" stroke-width="3"${m.dash ? ` stroke-dasharray="${m.dash}"` : ""}/></svg>`;
   box.innerHTML = keys.map(k => `<button class="chip" data-m="${k}" aria-pressed="${cfg.on.has(k)}">${sw(M[k])}${M[k].label}</button>`).join("")
-    + (anyGen ? `<span style="flex-basis:100%;height:0"></span><span class="note" style="font-size:.82rem;align-self:center">generators:</span>` + ["256","0"].map(P => `<button class="chip" data-p="${P}" aria-pressed="${cfg.P===P}">P = ${P}</button>`).join("") : "");
+    + (anyGen ? `<span style="flex-basis:100%;height:0"></span><span class="note" style="font-size:.82rem;align-self:center">generators:</span>` + ["256","0"].map(P => `<button class="chip" data-p="${P}" aria-pressed="${cfg.P===P}">P = ${P}</button>`).join("") : "")
+    + (keys.some(k => M[k].curvesF) ? `<span class="note" style="font-size:.82rem;align-self:center;margin-left:10px">answers:</span>` + [["0","all"],["1","finished below 32K (no capped loops)"]].map(([v,l]) => `<button class="chip" data-f="${v}" aria-pressed="${(cfg.fin ? "1" : "0") === v}">${l}</button>`).join("") : "");
   box.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const k = b.dataset.m; cfg.on.has(k) ? cfg.on.delete(k) : cfg.on.add(k); b.setAttribute("aria-pressed", cfg.on.has(k)); drawDrift(cfg); });
   box.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { cfg.P = b.dataset.p; box.querySelectorAll("[data-p]").forEach(x => x.setAttribute("aria-pressed", x.dataset.p === cfg.P)); drawDrift(cfg); });
+  box.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { cfg.fin = b.dataset.f === "1"; box.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", x.dataset.f === b.dataset.f)); drawDrift(cfg); });
 }
 function driftSeries(cfg){
   const S = [], M = (D.models && D.models[cfg.panel]) || {}, keep = p => p.rows >= 8;
@@ -346,7 +360,7 @@ function driftSeries(cfg){
   }
   for (const k of Object.keys(M)) {
     if (!cfg.on.has(k)) continue;
-    const m = M[k], P = m.generator ? cfg.P : "0", c = m.curves[P] && m.curves[P][cfg.view];
+    const m = M[k], P = m.generator ? cfg.P : "0", src = (cfg.fin && m.curvesF) ? m.curvesF : m.curves, c = src[P] && src[P][cfg.view];
     if (!c) continue;
     const name = m.label + (m.generator ? `, P = ${P}` : "") + (cfg.panel === "nemotron" ? " (held-out test)" : "");
     S.push({key: k, name, short: (m.short || k) + (m.generator ? ` P${P}` : ""), color: css(m.color), dash: m.dash, w: k === "base" || k === "tts_base" ? 2.6 : 2, band: k === "base" ? 1 : 0, pts: c.filter(keep)});
@@ -360,10 +374,10 @@ function multiChart(svg, series, opt){
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("height", H);
   const all = series.flatMap(x => x.pts);
   if (!all.length) { svg.innerHTML = ""; return; }
-  const xmax = Math.max(...all.map(p => p.bin)) + 1024, X = v => m.l + v / xmax * (W - m.l - m.r);
+  const bw = opt.bw || 1024, xmax = Math.max(...all.map(p => p.bin)) + bw, X = v => m.l + v / xmax * (W - m.l - m.r);
   const vmin = Math.min(...all.map(p => p.tau)), vmax = Math.max(...all.map(p => p.tau));
   const lo = Math.min(opt.lo, Math.floor(vmin * 2) / 2), hi = Math.max(opt.hi, Math.ceil(vmax * 2) / 2);
-  const Y = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b), mid = p => p.bin + 512;
+  const Y = v => H - m.b - (v - lo) / (hi - lo) * (H - m.t - m.b), mid = p => p.bin + bw / 2;
   let s = "";
   for (let v = lo; v <= hi + 1e-9; v += opt.step) s += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${css("--grid")}"/><text x="${m.l-5}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(1)}</text>`;
   const xs = xmax > 20000 ? 4096 : xmax > 9000 ? 2048 : 1024;
@@ -383,15 +397,15 @@ function multiChart(svg, series, opt){
       s += `<text x="${W - m.r + 8}" y="${e.y + 4}" style="fill:${css("--fg")}">${t.replace(/</g, "&lt;")}</text><line x1="${e.x0 + 4}" x2="${W - m.r + 4}" y1="${Y(e.x.pts[e.x.pts.length-1].tau)}" y2="${e.y}" stroke="${e.x.color}" stroke-width="1"/>`; }
   }
   s += `<line class="xh" x1="0" x2="0" y1="${m.t}" y2="${H-m.b}" stroke="${css("--muted")}" stroke-width="1" visibility="hidden"/>`;
-  s += `<text x="${W-m.r}" y="${H-3}" text-anchor="end">position in the answer (tokens)</text>`;
+  s += `<text x="${W-m.r}" y="${H-3}" text-anchor="end">${opt.xlabel || "position in the answer (tokens)"}</text>`;
   const bins = [...new Set(all.map(p => p.bin))].sort((a, b) => a - b);
-  bins.forEach(b => { s += `<rect class="hit" data-b="${b}" x="${X(b)}" y="${m.t}" width="${X(b + 1024) - X(b)}" height="${H-m.t-m.b}" fill="transparent"/>`; });
+  bins.forEach(b => { s += `<rect class="hit" data-b="${b}" x="${X(b)}" y="${m.t}" width="${X(b + bw) - X(b)}" height="${H-m.t-m.b}" fill="transparent"/>`; });
   svg.innerHTML = s;
   const tip = box.querySelector(".tip"), xh = svg.querySelector(".xh");
   svg.querySelectorAll(".hit").forEach(r => {
     r.addEventListener("mousemove", ev => { const b = +r.dataset.b;
       const vals = series.map(x => ({x, p: x.pts.find(p => p.bin === b)})).filter(v => v.p).sort((a, c) => c.p.tau - a.p.tau);
-      tip.innerHTML = `<b>${fmt(b)}–${fmt(b + 1024)} tokens</b><br>` + vals.map(v => `<span style="display:inline-block;width:10px;height:3px;background:${v.x.color};vertical-align:middle;margin-right:6px"></span>${v.p.tau.toFixed(3)} · ${v.x.name} · ${v.p.rows} rows`).join("<br>");
+      tip.innerHTML = `<b>${fmt(b)}–${fmt(b + bw)} tokens</b><br>` + vals.map(v => `<span style="display:inline-block;width:10px;height:3px;background:${v.x.color};vertical-align:middle;margin-right:6px"></span>${v.p.tau.toFixed(3)} · ${v.x.name} · ${v.p.rows} ${opt.unit || "rows"}`).join("<br>");
       xh.setAttribute("x1", X(mid({bin: b}))); xh.setAttribute("x2", X(mid({bin: b}))); xh.setAttribute("visibility", "visible");
       tip.hidden = false; const bx = box.getBoundingClientRect(); let left = ev.clientX - bx.left + 12;
       if (left + tip.offsetWidth > bx.width) left = ev.clientX - bx.left - tip.offsetWidth - 12;
@@ -486,9 +500,23 @@ function gantt(){
   document.getElementById("glegend").innerHTML = PH.map(([k,l,v]) => `<span><i style="background:var(${v})"></i>${l}</span>`).join("") + `<span>hatched = conditional</span>`;
 }
 
-function all(){ drawPanels(); drawDrift(); gantt(); }
+function drawLive(){
+  const T = D.tts, sec = document.getElementById("tts-live");
+  if (!T || !T.live_curves || !T.live_curves.all) return;
+  sec.hidden = false;
+  const C = T.live_curves.all, minReq = 3, S = [];
+  if (C.baseline) S.push({key: "b", name: "baseline (z-lab DFlash, no updates)", short: "baseline", color: css("--think"), dash: "", w: 2.6, band: 0, pts: C.baseline.filter(p => p.requests >= minReq).map(p => ({bin: p.bin, tau: p.al, rows: p.requests, se: 0}))});
+  if (C.tts_s1) S.push({key: "t", name: "Test-Time Speculation", short: "TTS", color: css("--tts"), dash: "2 3", w: 2.6, band: 0, pts: C.tts_s1.filter(p => p.requests >= minReq).map(p => ({bin: p.bin, tau: p.al, rows: p.requests, se: 0}))});
+  document.getElementById("llegend").innerHTML = S.map(x => `<span><svg width="22" height="10" aria-hidden="true" style="vertical-align:middle;margin-right:6px"><line x1="1" x2="21" y1="5" y2="5" stroke="${x.color}" stroke-width="3"${x.dash ? ` stroke-dasharray="${x.dash}"` : ""}/></svg>${x.name}</span>`).join("");
+  document.getElementById("lnote").textContent = `pooled over all benchmarks · 2,048-token bins with ≥ ${minReq} requests`;
+  multiChart(document.getElementById("livefig"), S, {h: 280, lo: 1.5, hi: 5.5, step: 0.5, bw: 2048, unit: "requests", xlabel: "output length so far (tokens)"});
+  const L = T.live || {};
+  document.querySelector("#livetable tbody").innerHTML = Object.keys(L).sort().map(b => { const p = L[b].paired, B = L[b].baseline, Tt = L[b].tts_s1;
+    return `<tr><td>${b}</td><td>${p ? p.n : "–"}</td><td>${p ? p.baseline.toFixed(2) : "–"}</td><td>${p ? p.tts_s1.toFixed(2) : "–"}</td><td>${p && p.gain_pct != null ? (p.gain_pct >= 0 ? "+" : "") + p.gain_pct.toFixed(0) + " %" : "–"}</td><td>${B ? B.tok_s.toFixed(0) : "–"}</td><td>${Tt ? Tt.tok_s.toFixed(0) : "–"}</td></tr>`; }).join("");
+}
+function all(){ drawPanels(); drawDrift(); drawLive(); gantt(); }
 buildPanels(); table(); evalTable(); DR.forEach(c => { if (D[c.src]) { dviewChips(c); modelChips(c); slopeTable(c); } }); if (D.drift_nemotron) phaseTable(); all();
-window.addEventListener("resize", () => { drawPanels(); drawDrift(); });
+window.addEventListener("resize", () => { drawPanels(); drawDrift(); drawLive(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", all);
 new MutationObserver(all).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
 </script>
