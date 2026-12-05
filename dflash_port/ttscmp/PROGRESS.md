@@ -246,3 +246,9 @@
   P5 trimmed to AIME24/25; afterwards GPUs 0–1 join the queue as workers 6/7 (`p5.sh`, restarted).
   **Projection at 41 tok/s per GPU:** lhnewmix complete ≈ 15:00 UTC; test ≈ 55–65 % of its rows (a pseudo-random,
   unbiased subset; comparisons are paired); lhood none. Deadline kept (18:15 stop).
+- 10:15 UTC: queue check: 61 rows in 43 min, no duplicates, no overlap with the prior (claims = done + in progress).
+  The pooled rate looked low (32 tok/s per GPU), but per row in processing order it is **warm-up**: each worker's
+  first 4–6 rows run at 100–160 ms per round (compilation for new shapes), then 54–65 ms on 1K rows and 80–90 on
+  12K, as before the restarts. Every restart costs ≈ 20–30 min per worker, so no more restarts. (py-spy cannot attach
+  here: ptrace is not permitted in the container; its wheel stays in the scratchpad.) Projection unchanged:
+  lhnewmix ≈ 15:30 UTC, test ≈ 55–60 % at the stop.
