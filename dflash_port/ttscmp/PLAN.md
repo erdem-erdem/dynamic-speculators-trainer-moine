@@ -261,3 +261,24 @@ Live runs write provenance next to their outputs:
 - **Cost.** A full-weight Adam step on ≈ 1 B parameters every round. If P6 exceeds ≈ 12 h on 8 GPUs, run the drift-page
   rows first (the user's chart), then test, then OOD.
 - **Other users' GPUs.** Use only free GPUs; never touch other processes.
+
+## 9. Resume after the reboot, with a deadline (2026-12-05 08:30 UTC; user's choice "B")
+
+The machine rebooted at ~07:53 UTC and killed P3 (live) and P6 (harness). The user asked for everything to end in
+10–11 h. At the measured rates the queue left was ~140 GPU-h (harness 19.2M answer tokens at 41 tok/s/GPU ≈ 130,
+live ≈ 6–8, P5 ≈ 4) against ~84 available, so:
+
+- **OOD v4 release dropped** (the same prompts as `lhood` with other answers; no page needs it).
+- **GPUs 0–1: live** (`drive.py`, restartable; 27/32 AIME answers kept), then **P5** on the live answers.
+- **GPUs 2–7: harness**, 6 shards, split order lhnewmix → test → lhood, **hard stop 18:15 UTC** (`--stop-at`);
+  `lhood` is the split that gets cut.
+- **Fused Adam** (`--fused-adam`, deviation from the authors' foreach Adam, ~+25–30 % rows/h): V4f checks it at the
+  optimizer level (identical gradients: masters within 2.5e-6 of the update at lr 3e-3, ≤ 0.06 % of bf16 elements
+  differ); V4f-e2e compares τ on 12 finished rows. Strict trajectory bit-parity no longer holds; on the 30K-parameter
+  toy at lr 3e-3 single-ulp differences compound over 20 steps (most elements differ), as expected of chaotic
+  trajectories.
+- **Earlier rows kept**: the 245 lhnewmix rows (foreach Adam) are consolidated into `shard_prior.json`; every row
+  records its optimizer.
+- **Balanced shards** (`--balance`, longest-first by answer tokens; 6 × 0.892M lhnewmix tokens) processed in a fixed
+  pseudo-random order, so a cut split is an unbiased subset; comparisons with other models are paired by row id.
+- P7 (pages, report) after the stop.

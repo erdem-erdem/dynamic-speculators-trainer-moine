@@ -35,6 +35,7 @@ Legend: [x] done · [~] running · [ ] open. V# = validation step (PLAN §5).
       (repo SHA, commands, checkpoint SHA-256)
 - [x] Smoke: 2 prompts × 2 arms (smoke 1: TTS OOM at 0.75; smoke 2 passed)
 - [~] Full: 7 benchmarks × **8 prompts** (cost; TTS serves at 21 tok/s) × {baseline, tts_s1}, GPUs 0–2 (`runs_n8`)
+      (killed by the reboot at 27/32 AIME answers; resumed 08:37 on GPUs 0–1)
 - [ ] Table vs paper Table 1; AL vs output length (`accept_length_curve.py`) vs Fig. 5; PROGRESS; commit
 
 ## P4 Harness TTS (ours, teacher-forced)
@@ -60,8 +61,10 @@ Legend: [x] done · [~] running · [ ] open. V# = validation step (PLAN §5).
 - [ ] *ref* vs *exact* gap; PROGRESS; commit
 
 ## P6 Full harness TTS runs (*ref*)
-- [~] `run_harness.sh` on GPUs 3–7: lhnewmix + lhood (2,210), then thinking test 600
-- [ ] OOD v4 release 1,010
+- [x] Reboot at 07:53 killed it at 245/1,200 lhnewmix rows → `shard_prior.json`
+- [x] Deadline resume (PLAN §9): `--fused-adam` (V4f + V4f-e2e pass), `--balance`, `--stop-at`, `prior`; smoke
+- [~] 6 shards on GPUs 2–7: lhnewmix → test → lhood, stop 18:15 UTC (lhood is cut)
+- [-] OOD v4 release 1,010: dropped (deadline; same prompts as lhood)
 - [ ] Merge; PROGRESS; commit
 
 ## P7 Analysis, pages, report

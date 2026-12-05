@@ -13,6 +13,8 @@ V3  `tts_harness.block_hidden` over a `ContextCache` equals `reference_forward`,
 V4  Five updates of `tts_vendor.TTSUpdater` (fp32 masters, clip, Adam, bf16 write-back) equal five
     `DFlashTTSState.step` calls of the authors' state on the same bf16 toy drafter: bit-equal weights after every
     step; lr = 0 leaves the weights bit-equal; `reset` restores them bit-exactly.
+V4f Our fused-Adam option against their foreach Adam at the optimizer level (identical gradients): masters within
+    1e-3 of the update, <= 0.1 % of bf16 elements differ. End-to-end on real rows: PROGRESS (V4f-e2e).
 """
 
 import math
@@ -327,10 +329,44 @@ def v4():
           all(torch.equal(p, q) for p, q in zip(H.trainable_parameters(ours_m), pretrained)))
 
 
+def v4f():
+    """V4f (2026-12-05): our fused-Adam option (`TTSConfig(fused_adam=True)`) against the authors' foreach Adam.
+    Not bit-equal by construction, so two checks:
+    (a) optimizer level, identical gradient sequences (50 steps, lr 3e-3 and 1e-5): the fp32 masters agree to
+        <= 1e-3 of the largest update and <= 0.1 % of bf16-rounded elements differ;
+    (b) informational: the toy drafter's trajectory over 20 steps (gradients depend on the weights, so single-ulp
+        differences compound on this 30K-parameter toy at lr 3e-3; measured 2026-12-05: most bf16 elements differ
+        after 20 steps). The end-to-end check on real rows is V4f-e2e in PROGRESS (τ on finished rows).
+    """
+    print("\n[V4f] fused Adam (ours) vs foreach Adam (theirs)")
+    torch.manual_seed(0)
+    shapes = [(512, 512), (512,), (1536, 512)]
+    p0 = [torch.randn(s, device=DEV) * 0.02 for s in shapes]
+    for lr in (3e-3, 1e-5):
+        a = [p.clone().requires_grad_(True) for p in p0]
+        b = [p.clone().requires_grad_(True) for p in p0]
+        oa = torch.optim.Adam(a, lr=lr)
+        ob = V.TTSUpdater(V.TTSConfig(lr=lr, fused_adam=True), b)._optimizer  # the optimizer TTSUpdater builds
+        worst_rel = worst_frac = 0.0
+        for _ in range(50):
+            for x, y in zip(a, b):
+                gg = torch.randn_like(x) * 1e-3
+                x.grad, y.grad = gg.clone(), gg.clone()
+            oa.step()
+            ob.step()
+            worst_rel = max(worst_rel, max(((x - y).abs().max() / (x - q).abs().max()).item()
+                                           for x, y, q in zip(a, b, p0)))
+            worst_frac = max(worst_frac, sum(int((x.bfloat16() != y.bfloat16()).sum()) for x, y in zip(a, b))
+                             / sum(x.numel() for x in a))
+        check(f"lr {lr:g}: fused uses fused kernel", ob.defaults.get("fused") is True)
+        check(f"lr {lr:g}: masters agree to <= 1e-3 of the update", worst_rel <= 1e-3, f"worst {worst_rel:.2e}")
+        check(f"lr {lr:g}: <= 0.1 % bf16 elements differ", worst_frac <= 1e-3, f"worst {100 * worst_frac:.4f} %")
+
 if __name__ == "__main__":
     print(f"device {DEV}, torch {torch.__version__}")
     v2()
     v3()
     v4()
+    v4f()
     print(f"\n{'ALL PASS' if not FAILS else 'FAILED: ' + ', '.join(FAILS)}")
     sys.exit(1 if FAILS else 0)

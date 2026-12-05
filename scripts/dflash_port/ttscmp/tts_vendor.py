@@ -54,6 +54,9 @@ class TTSConfig:
     freq: int = 1
     pos_weight_gamma: float = 7.0
     grad_clip: float = 1.0
+    # Ours (TTSCMP 2026-12-05, deadline): torch.optim.Adam(fused=True) instead of the repo's default (foreach).
+    # Same algorithm; not bit-equal (V4f checks it to a tolerance). Default False = the repo's optimizer.
+    fused_adam: bool = False
 
 
 # ------------------------------------------------------------------------------------- DFlashTTSState (loss part)
@@ -140,7 +143,7 @@ class TTSUpdater:
         else:
             self._masters = [p.detach().float().clone().requires_grad_(True) for p in self._params]
             self._step_params = self._masters
-        self._optimizer = torch.optim.Adam(self._step_params, lr=cfg.lr)
+        self._optimizer = torch.optim.Adam(self._step_params, lr=cfg.lr, **({"fused": True} if cfg.fused_adam else {}))
         self.update_ct = 0
         self.nonfinite_ct = 0
         self.finite_all = None

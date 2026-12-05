@@ -32,6 +32,7 @@ Commands:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 import time
@@ -291,6 +292,52 @@ def variant_name(args):
     return name if args.target_mode == "ref" else f"{name}-exact"
 
 
+def balanced_shard(rows, run_dir, shard, nshards):
+    """This shard's rows under a greedy longest-first split by answer length (deterministic, same in every
+    process), over the rows not already in `run_dir/shard_prior.json` (rows finished by an earlier sharding,
+    consolidated by `prior` below). Processing order within the shard: a fixed pseudo-random order (SHA-1 of the
+    row id), so rows cut by `--stop-at` leave an unbiased subset of the split (the split order is by category)."""
+    prior = run_dir / "shard_prior.json"
+    done = {r["id"] for r in json.loads(prior.read_text())["rows"]} if prior.exists() else set()
+    todo = [r for r in rows if r[0] not in done]
+    load, owner = [0] * nshards, {}
+    for r in sorted(todo, key=lambda r: (-(len(r[2]) - r[3]), r[1], r[0])):
+        s = min(range(nshards), key=lambda i: (load[i], i))
+        load[s] += len(r[2]) - r[3]
+        owner[r[0]] = s
+    mine = [r for r in todo if owner[r[0]] == shard]
+    return sorted(mine, key=lambda r: hashlib.sha1(str(r[0]).encode()).hexdigest())
+
+
+def prior(args):
+    """Consolidate the partial / shard files of an earlier sharding of one run directory (`--dir`) into
+    `shard_prior.json` (merged by `merge` like any shard; `--balance` runs skip its rows). The old files are kept,
+    renamed to `.old_<name>`."""
+    d = Path(args.dir)
+    files = sorted(d.glob(".partial_shard*.json")) + sorted(d.glob("shard[0-9]*.json"))
+    recs = []
+    for f in files:
+        data = json.loads(f.read_text())
+        recs += data if isinstance(data, list) else data["rows"]
+    ids = [r["id"] for r in recs]
+    assert len(ids) == len(set(ids)), "duplicate rows across shards"
+    if (d / "shard_prior.json").exists():
+        raise SystemExit("shard_prior.json exists already")
+    meta = {"label": d.name.split("_", 1)[1], "kind": "tts", "P": 0, "mode": d.name.split("_", 1)[1], "source": "own",
+            "split": d.parent.name, "shard": "prior", "rows": len(recs), "bin": BIN, "anchor_grid": BLOCK,
+            "note": f"consolidated from {[f.name for f in files]} ({time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())})"}
+    bins = {"all": {}, "reasoning": {}}
+    import refresh_eval as rev  # noqa: PLC0415
+
+    for r in recs:
+        for key in bins:
+            rev._merge_bins(bins[key], r["bins"][key])  # noqa: SLF001
+    (d / "shard_prior.json").write_text(json.dumps({"meta": meta, "bins": bins, "rows": recs}))
+    for f in files:
+        f.rename(d / f".old_{f.name.lstrip('.')}")
+    print(f"{d}: {len(recs)} rows from {len(files)} files -> shard_prior.json")
+
+
 def run(args):
     import refresh_eval as rev  # noqa: PLC0415
 
@@ -301,7 +348,14 @@ def run(args):
     if dst.exists():
         print("done already")
         return
-    rows = load_rows_any(args.split)[args.shard::args.nshards]
+    if args.stop_at and time.time() >= args.stop_at:
+        print(f"stop time passed before {args.split} shard {args.shard}: skipped", flush=True)
+        return
+    rows = load_rows_any(args.split)
+    if args.balance:
+        rows = balanced_shard(rows, dst.parent, args.shard, args.nshards)
+    else:
+        rows = rows[args.shard::args.nshards]
     if args.max_resp:  # smoke tests only: short answers
         rows = [r for r in rows if len(r[2]) - r[3] <= args.max_resp]
     if args.limit:
@@ -317,7 +371,9 @@ def run(args):
     for p in params:
         p.requires_grad_(True)
     cfg = TTSConfig(lr=args.lr, tts_loss=args.loss, tts_lambda=args.lam, freq=args.freq, pos_weight_gamma=args.gamma,
-                    grad_clip=args.clip)
+                    grad_clip=args.clip, fused_adam=args.fused_adam)
+    optimizer = "Adam fp32 masters (torch.optim.Adam, fused)" if args.fused_adam else \
+        "Adam fp32 masters (torch.optim.Adam)"
     updater = None if args.no_update else TTSUpdater(cfg, params)
     target = rev.load_target(device)
     sha = rev.git_sha()
@@ -325,9 +381,14 @@ def run(args):
     recs = json.loads(partial.read_text()) if partial.exists() else []
     done = {r["id"] for r in recs}
     t0, new = time.time(), 0
+    stopped = False
     for k, (rid, cat, ids, plen) in enumerate(rows, 1):
         if rid in done:
             continue
+        if args.stop_at and time.time() >= args.stop_at:
+            stopped = True
+            print(f"shard {args.shard}: stop time reached after {len(recs)}/{len(rows)} rows", flush=True)
+            break
         ids = [int(x) for x in ids]
         states = rev.target_states(target, ids, device)
         tr = time.time()
@@ -347,6 +408,7 @@ def run(args):
                      "walk": {"rounds": len(rounds), "tokens": int(sum(t for _, t, _ in rounds)),
                               "updates": int(sum(f for _, _, f in rounds)), "bins": _walk_bins(rounds)},
                      "nonfinite_updates": 0 if updater is None else updater.nonfinite_ct - nf0,
+                     **({} if updater is None else {"optimizer": optimizer}),
                      "seconds": round(time.time() - tr, 2)})
         del states
         new += 1
@@ -363,11 +425,12 @@ def run(args):
             rev._merge_bins(bins[key], r["bins"][key])  # noqa: SLF001
     meta = {"run": args.run, "label": variant_name(args), "kind": "tts", "arm": None, "condition": None, "P": 0,
             "mode": variant_name(args), "source": "own", "split": args.split, "shard": args.shard,
-            "nshards": args.nshards, "limit": args.limit, "max_resp": args.max_resp, "rows": len(recs), "git_sha": sha, "bin": BIN,
+            "nshards": args.nshards, "balance": args.balance, "rows_assigned": len(rows), "stopped_early": stopped,
+            "limit": args.limit, "max_resp": args.max_resp, "rows": len(recs), "git_sha": sha, "bin": BIN,
             "window": None, "anchor_grid": BLOCK,
             "tts": {"lr": cfg.lr, "loss": cfg.tts_loss, "lambda": cfg.tts_lambda, "freq": cfg.freq,
                     "gamma": cfg.pos_weight_gamma, "clip": cfg.grad_clip, "update": not args.no_update,
-                    "target_mode": args.target_mode, "optimizer": "Adam fp32 masters (torch.optim.Adam)",
+                    "target_mode": args.target_mode, "optimizer": optimizer,
                     "source": "avinkumarUT/test-time-speculation@bee77c8 (vendored, tts_vendor.py)"}}
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(json.dumps({"meta": meta, "bins": bins, "rows": recs}))
@@ -386,14 +449,18 @@ def merge(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["run", "merge"])
+    ap.add_argument("cmd", choices=["run", "merge", "prior"])
+    ap.add_argument("--dir", help="prior: the run directory (<out>/<split>/P0_<variant>)")
+    ap.add_argument("--fused-adam", action="store_true", help="torch.optim.Adam(fused=True); see tts_vendor")
+    ap.add_argument("--balance", action="store_true", help="greedy longest-first shards; skips shard_prior.json rows")
+    ap.add_argument("--stop-at", type=float, default=0, help="unix time: stop taking rows, write what is done")
     ap.add_argument("--run", default="base")
     ap.add_argument("--split", default="test")
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--nshards", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--max-resp", type=int, default=0, help="smoke tests: only rows with at most this many answer tokens")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--out", help="run / merge: the output root")
     ap.add_argument("--lr", type=float, default=1e-5)
     ap.add_argument("--loss", choices=["lk", "kl"], default="lk")
     ap.add_argument("--lam", type=float, default=0.9)
@@ -404,7 +471,7 @@ def main():
     ap.add_argument("--no-update", action="store_true")
     ap.add_argument("--verbose", action="store_true")
     a = ap.parse_args()
-    {"run": run, "merge": merge}[a.cmd](a)
+    {"run": run, "merge": merge, "prior": prior}[a.cmd](a)
 
 
 if __name__ == "__main__":

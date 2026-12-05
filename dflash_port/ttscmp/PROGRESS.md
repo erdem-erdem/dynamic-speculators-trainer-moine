@@ -178,3 +178,30 @@
   - The gain grows with length: +0.19 to +0.24 on the rows over 2.6K tokens, and ≈ 0 on short rows.
   - The direction and growth match the paper.
   - No non-finite updates. About 25–70 s per row.
+- **~07:53 UTC: the machine rebooted.** Live (P3) and harness (P6) died; nothing lost (all source committed at 07:00;
+  live keeps answers per request, the harness saves every 5 rows). `git` was gone after the reboot (reinstalled
+  with apt). At the reboot: live 27/32 AIME answers, harness 245/1,200 lhnewmix rows.
+- 08:30 UTC: **resume with a deadline** (user: everything ends in 10–11 h; plan B; PLAN §9). Queue left ≈ 140 GPU-h
+  vs ≈ 84 available → OOD v4 release dropped, fused Adam, balanced shards, lhood cut at the stop (18:15 UTC).
+- 08:35 UTC: code for the resume:
+  - `tts_vendor.TTSConfig.fused_adam` (default False = theirs).
+  - `tts_harness.py`: `--fused-adam`; `--balance` (longest-first by answer tokens, skipping rows in
+    `shard_prior.json`, fixed pseudo-random order within a shard); `--stop-at`; `prior` (consolidates earlier
+    shards); each row records its optimizer.
+  - `run_harness.sh`: `SHARDS` subset. `live/calib.py` for P5.
+- 08:36 UTC: **V4f (optimizer level) passed** (`output/dflash-lora/ttscmp/tests/parity_v4f.log`; V0–V4 re-run, all pass):
+  identical gradient sequences, 50 steps: masters within 2.5e-6 (lr 3e-3) / 3.7e-4 (lr 1e-5) of the largest update,
+  ≤ 0.056 % / 0.001 % of bf16 elements differ. A first, stricter version (20-step toy trajectory against their state,
+  ≤ 1 ulp) failed with 87 % of elements differing: on the 30K-parameter toy at lr 3e-3, gradients depend on the
+  weights and single-ulp differences compound. That is a trajectory property, not an optimizer difference; it is
+  kept as a note in the test docstring.
+- 08:36 UTC: lhnewmix's 245 rows → `shard_prior.json` (old partials kept as `.old_partial_shard*.json`). Balanced
+  split of the remaining 955 rows: 6 × 0.892M tokens; 955 + 245 = 1,200, no duplicates.
+- 08:37 UTC: live resumed on GPUs 0–1 (`drive.py`, same out dir; finished requests are skipped).
+- 08:40 UTC: smoke of `--balance --stop-at` (stop after 4 min): stops cleanly, writes `shard5.json` with
+  `stopped_early`. Harness shards 1–5 launched on GPUs 3–7 (`--fused-adam --balance --stop-at 18:15 UTC`,
+  splits lhnewmix → test → lhood).
+- 08:48 UTC: **V4f-e2e passed**: fused vs foreach on 12 finished lhnewmix rows (same ids; `tests/v4f_e2e_fused_12rows.json`):
+  pooled grid τ 2.2726 vs 2.2752, row Δ mean −0.003 (sd 0.012), 7/12 rows identical; TTS − base on these short rows
+  +0.036. The difference is bf16-noise sized (V5) and an order below the effect. The first rows of a process are
+  slow (≈ 190 ms per round, compilation for new shapes) and settle at ≈ 60 ms. Shard 0 launched on GPU 2.
