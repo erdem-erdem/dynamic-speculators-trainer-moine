@@ -155,3 +155,22 @@
   (GPU 3), test + OOD: `once` = a single refresh at c = P (256, 1024), held; `xrow` = every adapter generated from the
   previous row's conditions (P 0, 256). Purpose: A4's gain over P = 0 barely depends on P, so is it row-specific
   content (xrow ≪ own), or any in-answer condition (once ≈ own)? Smoke on 3 rows ran. `analysis.py` reports them.
+- **01:01 UTC: A5 eval done.** OOD source controls moved to the freed GPUs 0 (A4) and 1 (A5)
+  (`eval_sources_one.sh`; `eval_sources.sh` stopped after launching the test xrow runs, which continue on GPUs 2/3).
+  Test (600 rows), recompute; Δ with 95 % CI (500 resamples):
+
+  | Cell | A4 big window τ | A5 big last τ |
+  |---|---:|---:|
+  | P=0 | 5.217 | 5.565 |
+  | P=256 / 1024 / 2048 | 5.885 / 5.881 / 5.877 | 5.881 / 5.880 / 5.878 |
+  | stale, P=1024 | 5.855 | 5.867 |
+  | once at c=256 / c=1024 | 5.531 / 5.674 | 5.654 / 5.778 |
+
+  - A5 P=256 − P=0: +0.316 [+0.259, +0.376] (OOD +0.268). A4 − A5 at P=0: −0.347 (the window-mean c=0 condition
+    is a prompt-end window, weaker than the last-token one); at P ≥ 256: +0.004 [−0.011, +0.031] (OOD −0.017
+    [−0.039, −0.002]): with refresh the two conditions converge.
+  - once < periodic for both arms (A4 once@256 − P=256: −0.353 [−0.432, −0.288]; once@1024 − P=1024: −0.207): the
+    gain needs refreshes through the answer, not one in-answer adapter. Yet P=256 ≈ P=2048. Candidate reading: the
+    generator's adapter depends on the position input (boundary b) or on slowly changing content; holding an early
+    adapter for 20K tokens loses. xrow (other row's condition at a similar boundary) separates content from position.
+  - Stale K/V: A5 −0.013 [−0.017, −0.010] test, −0.003 OOD.
