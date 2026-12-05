@@ -127,3 +127,23 @@
   [+0.014, +0.044] at P=256). The earlier note "zero-shot refresh does nothing" holds on test but not exactly on OOD:
   a small positive effect there. AUG 32K CIs are wide (few rows past 16K: test 104 rows ≥ 16K).
   Progress at 17:49: A1 1,420 / A2 1,500 / A3 1,480 / A4 1,790 / A5 1,170 of 5,556; ETA A4/A5 ≈ 00:00, A1–A3 ≈ 03:00 UTC.
+- **2026-12-04 23:57 UTC: A4 DONE** (5,556 updates), its extractor stopped; eval on GPUs 6 (test) + 5 (OOD) from 23:59.
+  **2026-12-05 00:24 UTC: A5 DONE**, eval on GPUs 1 (test) + 0 (OOD).
+- **A4 first results (recompute; 500 resamples; `analysis.py`)**, thinking test (600 rows) / OOD v4 (1,010):
+
+  | Cell | test τ | OOD τ | test AUG 8K / 16K / 32K vs base |
+  |---|---:|---:|---|
+  | base | 3.649 | 3.966 | 0 |
+  | static r64 102K | 4.225 | 4.416 | +0.43 / +0.67 / +0.81 |
+  | AMB r64 102K, P=0 | 4.266 | 4.391 | +0.42 / +0.71 / +0.90 |
+  | A4 big window, P=0 | 5.217 | 5.098 | +0.96 / +1.67 / +2.57 |
+  | A4 big window, P=256 | 5.885 | 5.687 | +1.16 / +2.19 / +4.59 |
+  | A4 big window, P=2048 | 5.877 | 5.667 | +1.15 / +2.19 / +4.58 |
+
+  A4 P=256 − P=0: test +0.667 [+0.541, +0.803], OOD +0.589 [+0.454, +0.737]. P=256 vs 2048: ≤ 0.02 apart.
+  τ(t) on test, A4 P=256: 4.15 (0K) → 5.45 (4K) → 5.92 (8K) → 7.07 (16K) → 9.61 (24K); base 3.62 → 4.24 → 3.61 →
+  2.68 → 2.45. The drift is gone and τ rises with position (later bins have few rows: 103 at 16K, 37 at 24K).
+  **Open, needs A2 (static, same data):** almost no dependence on P (256 ≈ 2048) means the gain over P=0 may come from
+  any in-answer condition (c = 0 is rare in training: P / answer length), not from tracking the content; and the rise
+  with position may come from long-context thinking training itself (late thinking text is often repetitive), which A2
+  also gets. A2 − A4 at each P separates these.
