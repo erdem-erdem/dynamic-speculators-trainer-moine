@@ -38,9 +38,14 @@ def with_trained(recipe, tier, fn, *, snapshot=None):
     if fraction and torch.cuda.is_available():
         # Share a GPU with a training run: this process OOMs, never the run.
         torch.cuda.set_per_process_memory_fraction(float(fraction))
+    from speculators.generator.structure_study import StructureStudy  # noqa: PLC0415
+
+    # Store-backed runs read their activation store; online runs (no store, e.g. amb_full) need a running
+    # vLLM extractor at the recipe's online endpoint instead.
+    online_store = StructureStudy.load(Path(recipe).resolve()).online.activation_store
     resolved = resolve(
         Path(recipe).resolve(), tier=tier, output_root=RUNS, wandb=False,
-        store_mode="read", hub=False, materialize=True,
+        store_mode="read" if online_store is not None else None, hub=False, materialize=True,
     )
     cfg = resolved.cfg
     job = training_job(cfg)

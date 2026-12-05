@@ -9,10 +9,13 @@
 - [x] Trainer kill -9 → rerun resumes from the last checkpoint and the same W&B run
 - [x] Online client speed-up (mmap + clone; 7x less CPU per extraction)
 - [x] Full run started (`run.sh`, 2026-11-28 12:34): responses phase
-- [ ] Responses done (≈ 14 h) → package → recipes → extractor → summaries → training starts (automatic)
-- [ ] Check the run once training has started: summaries time, data wait / s per update, W&B, first validation
+- [x] Responses done (≈ 14 h) → package → recipes → extractor → summaries → training starts (automatic)
+- [x] Check the run once training has started: summaries time, data wait / s per update, W&B, first validation
       (update 0 ≈ 0.4447 = base), GENDIAG, first hub_sync snapshot (update 5,000)
-- [ ] After the run (automatic): eval / test / OOD v4, private publish, controls + posthoc_dynamics
-- [ ] Report `reporting/dflash/AMB_FULL.md` vs static r64 / big generator / AMB 24K / 102K
+- [x] After the run (automatic): eval / test / OOD v4, private publish (2026-12-05, no restarts)
+- [x] τ comparison vs AMB r64 / r512 / static r64 100K (`output/dflash-lora/amb_full/compare_vs_100k.md`)
+- [x] Report `reporting/dflash/AMB_FULL.md` + page https://claude.ai/artifact/A7aV5hxkKEBDPXFZoohQv2
+- [ ] Reading controls + posthoc_dynamics (fixed for online runs; rerunning `ANALYSES_ONLY=1 run.sh`) → report + page
+- [ ] GENDIAG summary (update ratios, ρ over the snapshots) → report + page
 - [ ] Optional cleanup of own test files: `datasets/.../releases/n0002-pkgtest`, `release-work/n0002-pkgtest`,
       smoke repos `erdem-erdem/dyn-spec-dflash-smoke-amb-full-{launcher,resume}` (private) — ask before deleting repos

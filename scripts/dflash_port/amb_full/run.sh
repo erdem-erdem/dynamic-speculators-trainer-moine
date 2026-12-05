@@ -278,7 +278,14 @@ after() {
   log "publishing (private)"
   $PY scripts/dflash_port/push_matrix.py "$MATRIX" --visibility private --output-root "$RUN_ROOT" \
     > "$DIR/push.log" 2>&1 || log "WARNING: push failed ($DIR/push.log); rerun push_matrix.py by hand"
-  if [ "$KIND" = full ]; then
+  [ "$KIND" = full ] && analyses
+  log "ALL DONE"
+}
+
+# Post-hoc analyses (reading controls, posthoc_dynamics) against a live extractor: this run has no activation store.
+# Each writes analysis_<a>.done on success and is skipped afterwards. ANALYSES_ONLY=1 run.sh reruns just these.
+analyses() {
+  if true; then
     tier=amb-full
     for a in controls posthoc; do
       if [ -s "$DIR/analysis_$a.done" ]; then continue; fi
@@ -299,11 +306,11 @@ after() {
     done
     stop_extractor
   fi
-  log "ALL DONE"
 }
 
 trap 'log "launcher exiting (status $?)"' EXIT
 preflight
+if [ "${ANALYSES_ONLY:-0}" = 1 ]; then analyses; log "analyses done"; exit 0; fi
 [ "$KIND" = full ] && responses
 recipes
 train_loop

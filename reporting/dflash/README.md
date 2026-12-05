@@ -10,6 +10,7 @@ One brief file per experiment: what is tested, methodology, measurements, runs, 
 
 | Report | Page |
 |---|---|
+| [AMB_FULL.md](AMB_FULL.md): AMB r64 on the full 1.2M rows (online) | https://claude.ai/artifact/A7aV5hxkKEBDPXFZoohQv2 |
 | [AMB.md](AMB.md): five-way comparison, academic page | https://claude.ai/artifact/JVxwajH7b73psoDGtBf4pJ |
 | [NEWMIX.md](NEWMIX.md) | https://claude.ai/artifact/MGQfFU1j2M2k8HKFNhtsuu |
 | [GENDIAG.md](GENDIAG.md) | https://claude.ai/artifact/FNQ2xY7YWm7KBJUJ9VJEUo |

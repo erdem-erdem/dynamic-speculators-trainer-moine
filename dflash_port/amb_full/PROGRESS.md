@@ -147,3 +147,24 @@ Plan and decisions: `PLAN.md`. Launcher: `scripts/dflash_port/amb_full/run.sh` (
   5,000: chat 0.283, code 0.572, formal 0.524, math 0.686, roleplay 0.220, science 0.463 (all above update 0).
   Same updates in AMB 100K: 0.45612 / 0.45762 (best 0.46136 at 15,500); AMB 24K: 0.4559 at 2,500 (best 0.45709).
   hub_sync: snapshots at update 0 (08:49) and 5,000 (12:34:57) in the private repo. cgroup anon stable ≈ 268 GiB.
+
+## 2026-12-05 — run complete, evaluation, comparison, page
+
+- **No restarts.** Host up since 2026-11-16, one launcher process (pid 639018, started 2026-11-28 12:34), one matrix
+  attempt (2026-11-29 03:29), 0 `matrix failed`, no `resuming from` in any log.
+- **Training done 07:40** (update 199,182; 495,011 s of updates = 137.5 h, of which 36.2 h data wait; elapsed
+  531,586 s). Final validation full_acc 0.4697 (best 0.4699 at 185K). The final hub_sync snapshot was 07:23. Eval
+  re-run 0.4698, test 0.4610, OOD v4 0.4919 (full_acc). Private publish 07:41–07:48 (53 files, 1.39 GB, revision
+  14baf99).
+- **Analyses failed (non-fatal):** `gendiag/common.py` hard-coded `store_mode="read"`, and run_arm refuses that when
+  there is no store. Fix: read mode only when the recipe has `online.activation_store`; online runs use the live
+  extractor. `run.sh` got `ANALYSES_ONLY=1` (preflight → controls → posthoc with the extractor; skips analyses
+  already done). Rerun started 08:31.
+- **τ comparison** (`compare_arms.py --reference amb100k_r64 --resamples 10000`, val / test / OOD) vs AMB r64,
+  AMB r512 and static r64 100K: `output/dflash-lora/amb_full/compare_vs_100k.md`. Test τ 6.362 vs 6.218 (+0.144
+  [+0.126, +0.162]); OOD 6.504 vs 6.418 (+0.086 [+0.067, +0.106]); validation 6.481 vs 6.331. All domains improve
+  on test; formal +0.401, code +0.229.
+- **Equal-update check:** validation 0.4598 vs 0.4600 (100K run) at 10K updates. The gain comes from training past
+  the 100K run's 17K updates on fresh rows.
+- Report `reporting/dflash/AMB_FULL.md`; page https://claude.ai/artifact/A7aV5hxkKEBDPXFZoohQv2 (source
+  `reporting/dflash/pages/amb_full/`, `scripts/dflash_port/amb_full/build_page.py`).

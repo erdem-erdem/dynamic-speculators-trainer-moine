@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMB Full Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a results sheet for colleagues, measurements first, caveats beside the numbers
+   IDEA engineering datasheet for one trained drafter adapter
+   PICTURE validation curve over 199K updates against the 100K runs, which stop at 17K
+   COLOUR white / near-black, cobalt title strip and lead series, pale cobalt zones; grey for references
+   TYPE Space Grotesk 600 + Inter
+   LAYOUT strip with finding and four figures, curve full width, then two delta charts side by side, tables, notes */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#5a6072,#9aa1b8);--rule:light-dark(#d9dde8,#262c40);--zone:light-dark(#eef2ff,#121933);--co:light-dark(#1240e0,#6d8dff);--strip:#1240e0;--r512:light-dark(#8a5cf6,#b39bff);--ref:light-dark(#7d8496,#7d8496);--st:light-dark(#b0b5c3,#596079)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff}
+.strip h1{font-size:clamp(30px,4.2vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:600}
+.strip p{margin:0;max-width:72ch;color:#dfe6ff}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:1px;background:rgba(255,255,255,.25);margin-top:22px;border:1px solid rgba(255,255,255,.25)}
+.figs div{background:var(--strip);padding:12px 14px}
+.figs b{display:block;font:600 clamp(24px,3vw,32px)/1.1 "Space Grotesk",sans-serif}
+.figs span{font-size:13px;color:#dfe6ff}
+h2{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:600}
+.lede{color:var(--mute);margin:0 0 14px;max-width:80ch}
+.fig{position:relative;min-height:380px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:8px 0 0}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.panel{border-top:2px solid var(--ink);padding-top:12px}
+.rows{display:grid;gap:3px;font-size:14px}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.2em;align-items:center;gap:8px}
+.row .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{position:relative;height:22px;background:var(--zone)}
+.track .zero{position:absolute;top:0;bottom:0;width:1px;background:var(--ink)}
+.track .ci{position:absolute;top:10px;height:2px;background:var(--co)}
+.track .pt{position:absolute;top:6px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--co)}
+.track.alt .ci{background:var(--r512)}.track.alt .pt{background:var(--r512)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;border-bottom:2px solid var(--ink)}
+tr.lead td{font-weight:600;background:var(--zone)}
+.zoneband{background:var(--zone)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:20px 32px}
+.notes h3{font-size:18px;margin:0 0 4px}
+.notes p{margin:0;font-size:15px}
+a{color:var(--co)}
+code{font-size:13px;overflow-wrap:anywhere}
+.pending{border:1px dashed var(--rule);padding:14px 16px;color:var(--mute)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:7.5em minmax(0,1fr) 3.8em}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.fig{min-height:320px}}
+</style>
+</head>
+<body>
+<header class="band strip"><div class="wrap">
+  <h1>Training AMB r64 on the full 1.2M rows raises test τ by 0.14 over the 100K run</h1>
+  <p id="sub">AMB core generator (ΔW = B·M(x)·A, rank 64) trained for 199,182 updates on all 1,195,092 NEWMIX training rows, with hidden states extracted online by vLLM. Evaluated on the same NEWMIX validation/test rows and OOD v4 as the 100K runs; one seed per arm, paired bootstrap over rows (10,000 resamples, stratified by domain).</p>
+  <div class="figs" id="figs"></div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h2>At equal update counts the full-data run tracks the 100K run; it keeps improving after the 100K run stops</h2>
+  <p class="lede">Validation full_acc (600 rows; the training-time metric) by update. The 100K runs are 3 epochs = 17,000 updates. The full run is 3 epochs of 1.2M rows. So this comparison also gives the full run 12× more updates.</p>
+  <div class="fig"><svg id="curve" role="img" aria-label="Validation full_acc by update"></svg></div>
+  <div class="legend" id="leg"></div>
+</div></section>
+
+<section class="band zoneband"><div class="wrap two">
+  <div class="panel">
+    <h2>The test gain is largest on formal and code</h2>
+    <p class="lede">Δτ on test vs AMB r64 100K, per domain, with 95% CI. Blue: full data; violet: AMB r512 100K.</p>
+    <div class="rows" id="dtest"></div>
+  </div>
+  <div class="panel">
+    <h2>OOD v4 gain is smaller (+0.09) but positive overall</h2>
+    <p class="lede">Δτ on OOD v4 vs AMB r64 100K, per benchmark (full data only), with 95% CI.</p>
+    <div class="rows" id="dood"></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>τ per arm and split</h2>
+  <p class="lede">τ = accepted length per draft block including the bonus token (block 16), macro mean over domains. The Δ columns are against AMB r64 100K.</p>
+  <div class="scroll"><table id="tab"></table></div>
+  <div class="scroll" style="margin-top:22px"><table id="dom"></table></div>
+</div></section>
+
+<section class="band zoneband"><div class="wrap">
+  <h2>Post-hoc analyses</h2>
+  <p class="lede">Reading controls (own vs swapped vs mean LoRA) and training dynamics (ρ, participation ratio, loss attribution) as for the other generator runs. They run against a live vLLM extractor because this run has no activation store.</p>
+  <div id="ana"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>What this does and does not show</h2>
+  <div class="notes">
+    <div><h3>Data and compute are confounded</h3><p>The full run saw 12× more rows and took 12× more updates. Up to 17,000 updates its validation curve matches the 100K run (10,000: 0.4598 vs 0.4600). So this result shows that training longer on fresh rows helps. It does not separate that from training longer on the 100K rows, which has not been tested. The 100K run's curve was flat by 15,000 updates.</p></div>
+    <div><h3>One seed, same evaluation rows</h3><p>Each arm has one training seed. The CIs come from resampling rows and do not cover seed variance. All arms are evaluated on identical rows: 600 validation, 600 test and 1,010 OOD v4.</p></div>
+    <div><h3>Domain sampling</h3><p>The sampler draws domains uniformly, as in the 100K runs. Over 199K updates, math rows are seen about 2× and formal rows about 4.5×, because formal has the fewest rows. The formal gain (+0.40) could be partly a repetition effect.</p></div>
+    <div><h3>Online extraction</h3><p>Hidden states came from a live vLLM extractor, not a stored file. In 60-update smokes, online and offline training gave validation within 2e-5. Batch composition causes bf16 differences of at most about 1e-3. Evaluation used the same offline path for all arms.</p></div>
+  </div>
+</div></section>
+
+<section class="band zoneband"><div class="wrap">
+  <h2>Run record</h2>
+  <div class="scroll"><table id="facts"></table></div>
+</div></section>
+
+<script>
+{
+const D=/*DATA*/null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const C=D.compare, A="all (category mean)";
+const tau=(s,a)=>C[s].tau[a][A];
+const dl=(s,a,k=A)=>(C[s].delta[a]||{})[k==="all (category mean)"?"all":k];
+const f3=x=>x.toFixed(3), sg=x=>(x>=0?"+":"−")+Math.abs(x).toFixed(3);
+const R=D.run;
+document.getElementById("figs").innerHTML=[
+  [f3(tau("test","full")),"test τ ("+sg(dl("test","full")[0])+" vs 100K r64)"],
+  [f3(tau("ood","full")),"OOD v4 τ ("+sg(dl("ood","full")[0])+")"],
+  [f3(tau("validation","full")),"validation τ ("+sg(dl("validation","full")[0])+")"],
+  [Math.round(R.elapsed_h/24*10)/10+" days","wall clock, no restarts; "+Math.round(R.training_h)+" h of updates"]
+].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+
+const S={full:["var(--co)",3],amb100k_r512:["var(--r512)",2],amb100k_r64:["var(--ref)",2],static100k_r64:["var(--st)",2]};
+document.getElementById("leg").innerHTML=Object.keys(S).map(k=>`<span><i style="background:${S[k][0]}"></i>${esc(D.curves[k].label)}</span>`).join("");
+const svg=document.getElementById("curve");
+const draw=()=>{
+  const W=svg.clientWidth,H=svg.clientHeight,narrow=W<520;
+  const m={l:narrow?44:54,r:narrow?12:150,t:14,b:34};
+  const all=Object.values(D.curves).flatMap(c=>c.points);
+  const y0=0.4440,y1=Math.ceil(Math.max(...all.map(p=>p[1]))*1000+1)/1000, x1=R.updates;
+  // sqrt x-axis so the 100K runs' 17K updates stay readable
+  const X=u=>m.l+Math.sqrt(u/x1)*(W-m.l-m.r), Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+  let g="";
+  for(let v=0.446;v<=y1+1e-9;v+=0.004){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(3)}</text>`}
+  const ticks=narrow?[0,17000,50000,100000,199182]:[0,5000,17000,50000,100000,150000,199182];
+  for(const u of ticks){g+=`<line x1="${X(u)}" x2="${X(u)}" y1="${H-m.b}" y2="${H-m.b+5}" stroke="var(--mute)"/><text x="${X(u)}" y="${H-m.b+20}" text-anchor="middle">${u>=1000?Math.round(u/1000)+"K":u}</text>`}
+  g+=`<line x1="${X(17000)}" x2="${X(17000)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" stroke-dasharray="3 4"/>`;
+  g+=`<text x="${X(17000)+6}" y="${m.t+12}">100K runs end (3 epochs)</text>`;
+  for(const k of ["static100k_r64","amb100k_r64","amb100k_r512","full"]){
+    const p=D.curves[k].points, [col,w]=S[k];
+    g+=`<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" points="${p.map(q=>X(q[0]).toFixed(1)+","+Y(q[1]).toFixed(1)).join(" ")}"/>`;
+    const e=p[p.length-1];
+    if(!narrow){g+=`<text x="${X(e[0])+6}" y="${Y(e[1])+4}" style="fill:${col}">${e[1].toFixed(4)}</text>`}
+  }
+  const e=D.curves.full.points.at(-1);
+  if(narrow){g+=`<text x="${W-m.r}" y="${Y(e[1])-8}" text-anchor="end" style="fill:var(--co)">${e[1].toFixed(4)}</text>`}
+  else{g+=`<text x="${X(e[0])+6}" y="${Y(e[1])+20}">full, final</text>`}
+  g+=`<text x="${m.l}" y="${H-4}">updates (square-root scale)</text>`;
+  svg.innerHTML=g;
+};
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+const rows=(el,split,cats,arms,names)=>{
+  const vals=cats.flatMap(c=>arms.map(a=>dl(split,a,c)).filter(Boolean).flatMap(d=>[d[1],d[2]]));
+  const lo=Math.min(0,...vals),hi=Math.max(0,...vals),P=v=>((v-lo)/(hi-lo)*100).toFixed(2);
+  document.getElementById(el).innerHTML=cats.map(c=>arms.map((a,i)=>{const d=dl(split,a,c);if(!d)return"";
+    return `<div class="row"><span class="lab">${i?"":esc(names(c))}</span><div class="track${i?" alt":""}"><span class="zero" style="left:${P(0)}%"></span><span class="ci" style="left:${P(d[1])}%;width:${(P(d[2])-P(d[1])).toFixed(2)}%"></span><span class="pt" style="left:${P(d[0])}%"></span></div><span class="v">${sg(d[0])}</span></div>`}).join("")).join("");
+};
+rows("dtest","test",["all",...C.test.cats.filter(c=>c!==A)],["full","amb100k_r512"],c=>c==="all"?"all (mean)":c);
+rows("dood","ood",["all",...C.ood.cats.filter(c=>c!==A)],["full"],c=>c==="all"?"all (mean)":c.replace("ood-",""));
+
+const order=["full","amb100k_r512","amb100k_r64","static100k_r64"];
+const ci=d=>d?`${sg(d[0])} [${sg(d[1])}, ${sg(d[2])}]`:"–";
+document.getElementById("tab").innerHTML=`<thead><tr><th>arm</th><th>val τ</th><th>test τ</th><th>OOD τ</th><th>Δτ test [95% CI]</th><th>Δτ OOD [95% CI]</th></tr></thead><tbody>`+
+  order.map(a=>`<tr class="${a==="full"?"lead":""}"><td>${esc(D.curves[a].label)}</td><td>${f3(tau("validation",a))}</td><td>${f3(tau("test",a))}</td><td>${f3(tau("ood",a))}</td><td>${a==="amb100k_r64"?"reference":ci(dl("test",a))}</td><td>${a==="amb100k_r64"?"reference":ci(dl("ood",a))}</td></tr>`).join("")+"</tbody>";
+const cats=C.test.cats.filter(c=>c!==A);
+document.getElementById("dom").innerHTML=`<thead><tr><th>test τ by domain</th>${cats.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>`+
+  order.map(a=>`<tr class="${a==="full"?"lead":""}"><td>${esc(D.curves[a].label)}</td>${cats.map(c=>`<td>${f3(C.test.tau[a][c])}</td>`).join("")}</tr>`).join("")+"</tbody>";
+
+const an=D.analyses||{};
+const ana=document.getElementById("ana");
+if(!an.controls&&!an.posthoc){ana.innerHTML=`<div class="pending">Running on 2026-12-05: reading controls first, then post-hoc dynamics. This section is filled when they finish.</div>`}
+else{ana.innerHTML=(window.ANA_HTML||"")}
+
+const facts=[
+  ["data","release n0002-full: 1,195,092 train rows (6 domains), Qwen3-8B answers, T 0.7 / top-p 0.8 / top-k 20 (as NEWMIX 102K)"],
+  ["updates",R.updates.toLocaleString("en-US")+" × 18 single-row episodes = "+R.examples.toLocaleString("en-US")+" examples (3 epochs)"],
+  ["trainable parameters",R.params.toLocaleString("en-US")+" (A, B r64 float32 masters + M(x) heads + trunk)"],
+  ["wall clock",R.elapsed_h.toFixed(1)+" h: "+R.training_h.toFixed(1)+" h updates (of which "+R.data_wait_h.toFixed(1)+" h waiting for data), "+R.preparation_h.toFixed(1)+" h prompt summaries, "+R.validation_h.toFixed(1)+" h validation"],
+  ["online extraction",(R.extracted_tokens/1e9).toFixed(2)+" B tokens, "+Math.round(R.extracted_tb)+" TB of hidden states streamed through /tmp (never stored)"],
+  ["hardware","2 × H100 80 GB: trainer on GPU 0, vLLM extractor on GPU 1"],
+  ["restarts","none: one launcher process and one matrix attempt (2026-11-29 03:29 → 2026-12-05 07:40 UTC)"],
+  ["W&B",`<a href="${esc(R.wandb)}">${esc(R.wandb.split("/runs/")[1])}</a> (dyn-spec-dflash-v1)`],
+  ["Hugging Face (private)",`<a href="${esc(R.hub)}">erdem-erdem/dyn-spec-dflash-newmixfull-amb-attn-r64-3ep-kl-pt256</a>, with provenance (train / eval / vLLM commands, patches, checksums)`],
+  ["source","reporting/dflash/AMB_FULL.md; dflash_port/amb_full/ (PLAN, PROGRESS, TODO); page built by scripts/dflash_port/amb_full/build_page.py"]
+];
+document.getElementById("facts").innerHTML="<tbody>"+facts.map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:left;white-space:normal">${v}</td></tr>`).join("")+"</tbody>";
+}
+</script>
+</body>
+</html>

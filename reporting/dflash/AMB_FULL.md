@@ -1,0 +1,72 @@
+# AMB_FULL: AMB core generator r64 on the full 1.2M-row NEWMIX data (online extraction)
+
+- **Page:** https://claude.ai/artifact/A7aV5hxkKEBDPXFZoohQv2 (private until shared). Source:
+  `reporting/dflash/pages/amb_full/` (built by `scripts/dflash_port/amb_full/build_page.py`).
+- **Working record:** `dflash_port/amb_full/` (PLAN with decisions, PROGRESS with commands and numbers, TODO).
+- **Model (private):** https://huggingface.co/erdem-erdem/dyn-spec-dflash-newmixfull-amb-attn-r64-3ep-kl-pt256
+  (checkpoint, provenance: train/eval/vLLM commands, patches, checksums; `training-snapshot/` every 5,000 updates).
+- **W&B:** `dyn-spec-dflash-v1`, run `dflash-newmixfull-amb-attn-r64-3ep-kl-pt256-gseed42` (id 74951b22e5d1ea86).
+- **Paired comparison output:** `output/dflash-lora/amb_full/compare_vs_100k.md` (`compare_arms.py`, 10,000 resamples).
+
+## Setup
+
+| item | value |
+|---|---|
+| method | AMB core generator (ΔW = (α/r)·B·M(x)·A, M = I + g(x), per_type heads), rank 64 / α 128; same as `newmix/amb_r64_100k.yaml` |
+| data | release `n0002-full`: all 1,195,092 train rows of `erdem-erdem/dyn-spec-train-1.4M-decontaminated`, Qwen3-8B answers (NEWMIX decoding: T 0.7, top-p 0.8, top-k 20); 107,100 reused from n0001, 1,093,092 generated |
+| training | 199,182 updates × 18 single-row episodes (3 epochs; domain drawn uniformly), lr 1e-4 constant, KL + D-PACE, seed 20261109 |
+| activations | online: vLLM extractor on GPU 1, file backend; 4.26 B tokens, 209 TB of hidden states streamed (never stored) |
+| evaluation | NEWMIX validation (600 rows) / test (600) and OOD v4 (1,010), the same rows as the 100K runs |
+| trainable parameters | 23,609,536 |
+| wall clock | 147.7 h (6.15 days): 137.5 h updates, including 36.2 h waiting for data (21 %); 5.0 h one-time prompt summaries; 1.1 h validation |
+| restarts | none (one launcher process, one matrix attempt, 2026-11-29 03:29 → 2026-12-05 07:40 UTC) |
+
+## Measurements
+
+τ = accepted length per draft block including the bonus token (block 16), macro mean over domains (benchmarks for
+OOD). Δ against AMB r64 100K, 95 % paired bootstrap CI over rows, stratified by domain.
+
+| arm | val τ | test τ | OOD τ | Δτ test | Δτ OOD |
+|---|---|---|---|---|---|
+| **AMB r64, full 1.2M** | **6.481** | **6.362** | **6.504** | **+0.144 [+0.126, +0.162]** | **+0.086 [+0.067, +0.106]** |
+| AMB r512, 100K | 6.388 | 6.272 | 6.438 | +0.054 [+0.037, +0.070] | +0.020 [+0.003, +0.038] |
+| AMB r64, 100K (reference) | 6.331 | 6.218 | 6.418 | – | – |
+| static LoRA r64, 100K | 6.259 | 6.138 | 6.408 | −0.081 [−0.095, −0.066] | −0.010 [−0.027, +0.007] |
+
+- Against static r64 100K, the full run gains +0.224 τ on test and +0.096 τ on OOD (differences of the rows above).
+  Against AMB r512 100K, it gains +0.090 on test.
+- **Test by domain (Δτ vs AMB r64 100K):** formal +0.401 [+0.327, +0.480], code +0.229, roleplay +0.094, math +0.060,
+  science +0.040, chat +0.039. All CIs exclude 0.
+- **OOD v4 by benchmark:** the largest gains are gsm8k +0.251, math500 +0.144, math-reasoning +0.138, humaneval +0.106
+  and mt-bench +0.103. The CIs of aime25, livecodebench, qa, rag and translation include 0.
+- **Validation curve (full_acc, every 2,500 updates):**
+  - 0.4447 at 0 (the base value), 0.4598 at 10K, 0.4630 at 25K, 0.4656 at 50K, 0.4680 at 100K, 0.4690 at 150K,
+    0.4697 at the end. The best was 0.4699 at 185K.
+  - The curve was still rising slowly at the end: +0.0007 over the last 50K updates.
+  - **At equal update counts it matches the 100K run:** 0.4598 vs 0.4600 at 10K, and 0.4624 at 17.5K vs 0.4614 at the
+    end of the 100K run (17K).
+- **Same evaluation path:** the full run's own validation re-evaluation is 0.4698 vs 0.4697 at training time. For
+  comparison, the rank-sweep report gives 6.331 / 6.218 / 6.418 for AMB r64 100K, identical to the table above.
+
+## Implementation status
+
+- Training, validation re-evaluation, test, OOD v4, private publish and hub snapshots: done.
+- Reading controls (`gendiag/controls.py`) and posthoc dynamics (`backbones/posthoc_dynamics.py`): the launcher's
+  first attempt failed. `gendiag/common.py` always requested activation-store read mode, and this run has no store.
+  It was fixed on 2026-12-05 (store mode only when the recipe has a store), and both are rerunning against a live
+  extractor (`ANALYSES_ONLY=1 scripts/dflash_port/amb_full/run.sh`). Results are added here when they finish.
+- GENDIAG training-time logs (every 250 updates; snapshots at 2.5K–175K): `/workspace/yusuf/runs/amb_full/full/gendiag/`.
+  Not summarised yet.
+
+## Limitations and open questions
+
+- **Data and compute are confounded.** The full run had 12× more rows and 12× more updates. Its curve equals the
+  100K run's up to 17K updates, so the measured gain comes with training longer on fresh rows. Whether training
+  longer on the 100K rows (many more epochs) would also gain is not tested. The 100K run's validation was flat from
+  about 15K updates.
+- **One seed per arm.** The CIs cover row sampling only.
+- **Uniform domain sampling** repeats formal rows about 4.5× and math rows about 2× over the run. The formal gain could
+  partly reflect repetition rather than coverage.
+- **Online extraction is not bit-reproducible** (bf16 batch-composition effects, at most about 1e-3 relative). The
+  60-update online/offline smokes agreed within 2e-5 on validation.
+- **Offline acceptance only.** These are teacher-forced τ estimates, not vLLM serving speed-ups.

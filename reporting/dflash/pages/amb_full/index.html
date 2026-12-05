@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMB Full Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a results sheet for colleagues, measurements first, caveats beside the numbers
+   IDEA engineering datasheet for one trained drafter adapter
+   PICTURE validation curve over 199K updates against the 100K runs, which stop at 17K
+   COLOUR white / near-black, cobalt title strip and lead series, pale cobalt zones; grey for references
+   TYPE Space Grotesk 600 + Inter
+   LAYOUT strip with finding and four figures, curve full width, then two delta charts side by side, tables, notes */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#5a6072,#9aa1b8);--rule:light-dark(#d9dde8,#262c40);--zone:light-dark(#eef2ff,#121933);--co:light-dark(#1240e0,#6d8dff);--strip:#1240e0;--r512:light-dark(#8a5cf6,#b39bff);--ref:light-dark(#7d8496,#7d8496);--st:light-dark(#b0b5c3,#596079)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.strip{background:var(--strip);color:#fff}
+.strip h1{font-size:clamp(30px,4.2vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:600}
+.strip p{margin:0;max-width:72ch;color:#dfe6ff}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5em,1fr));gap:1px;background:rgba(255,255,255,.25);margin-top:22px;border:1px solid rgba(255,255,255,.25)}
+.figs div{background:var(--strip);padding:12px 14px}
+.figs b{display:block;font:600 clamp(24px,3vw,32px)/1.1 "Space Grotesk",sans-serif}
+.figs span{font-size:13px;color:#dfe6ff}
+h2{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:600}
+.lede{color:var(--mute);margin:0 0 14px;max-width:80ch}
+.fig{position:relative;min-height:380px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:8px 0 0}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+.panel{border-top:2px solid var(--ink);padding-top:12px}
+.rows{display:grid;gap:3px;font-size:14px}
+.row{display:grid;grid-template-columns:9.5em minmax(0,1fr) 4.2em;align-items:center;gap:8px}
+.row .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.track{position:relative;height:22px;background:var(--zone)}
+.track .zero{position:absolute;top:0;bottom:0;width:1px;background:var(--ink)}
+.track .ci{position:absolute;top:10px;height:2px;background:var(--co)}
+.track .pt{position:absolute;top:6px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--co)}
+.track.alt .ci{background:var(--r512)}.track.alt .pt{background:var(--r512)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-weight:600;border-bottom:2px solid var(--ink)}
+tr.lead td{font-weight:600;background:var(--zone)}
+.zoneband{background:var(--zone)}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:20px 32px}
+.notes h3{font-size:18px;margin:0 0 4px}
+.notes p{margin:0;font-size:15px}
+a{color:var(--co)}
+code{font-size:13px;overflow-wrap:anywhere}
+.pending{border:1px dashed var(--rule);padding:14px 16px;color:var(--mute)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:7.5em minmax(0,1fr) 3.8em}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.fig{min-height:320px}}
+</style>
+</head>
+<body>
+<header class="band strip"><div class="wrap">
+  <h1>Training AMB r64 on the full 1.2M rows raises test τ by 0.14 over the 100K run</h1>
+  <p id="sub">AMB core generator (ΔW = B·M(x)·A, rank 64) trained for 199,182 updates on all 1,195,092 NEWMIX training rows, with hidden states extracted online by vLLM. Evaluated on the same NEWMIX validation/test rows and OOD v4 as the 100K runs; one seed per arm, paired bootstrap over rows (10,000 resamples, stratified by domain).</p>
+  <div class="figs" id="figs"></div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <h2>At equal update counts the full-data run tracks the 100K run; it keeps improving after the 100K run stops</h2>
+  <p class="lede">Validation full_acc (600 rows; the training-time metric) by update. The 100K runs are 3 epochs = 17,000 updates. The full run is 3 epochs of 1.2M rows. So this comparison also gives the full run 12× more updates.</p>
+  <div class="fig"><svg id="curve" role="img" aria-label="Validation full_acc by update"></svg></div>
+  <div class="legend" id="leg"></div>
+</div></section>
+
+<section class="band zoneband"><div class="wrap two">
+  <div class="panel">
+    <h2>The test gain is largest on formal and code</h2>
+    <p class="lede">Δτ on test vs AMB r64 100K, per domain, with 95% CI. Blue: full data; violet: AMB r512 100K.</p>
+    <div class="rows" id="dtest"></div>
+  </div>
+  <div class="panel">
+    <h2>OOD v4 gain is smaller (+0.09) but positive overall</h2>
+    <p class="lede">Δτ on OOD v4 vs AMB r64 100K, per benchmark (full data only), with 95% CI.</p>
+    <div class="rows" id="dood"></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>τ per arm and split</h2>
+  <p class="lede">τ = accepted length per draft block including the bonus token (block 16), macro mean over domains. The Δ columns are against AMB r64 100K.</p>
+  <div class="scroll"><table id="tab"></table></div>
+  <div class="scroll" style="margin-top:22px"><table id="dom"></table></div>
+</div></section>
+
+<section class="band zoneband"><div class="wrap">
+  <h2>Post-hoc analyses</h2>
+  <p class="lede">Reading controls (own vs swapped vs mean LoRA) and training dynamics (ρ, participation ratio, loss attribution) as for the other generator runs. They run against a live vLLM extractor because this run has no activation store.</p>
+  <div id="ana"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>What this does and does not show</h2>
+  <div class="notes">
+    <div><h3>Data and compute are confounded</h3><p>The full run saw 12× more rows and took 12× more updates. Up to 17,000 updates its validation curve matches the 100K run (10,000: 0.4598 vs 0.4600). So this result shows that training longer on fresh rows helps. It does not separate that from training longer on the 100K rows, which has not been tested. The 100K run's curve was flat by 15,000 updates.</p></div>
+    <div><h3>One seed, same evaluation rows</h3><p>Each arm has one training seed. The CIs come from resampling rows and do not cover seed variance. All arms are evaluated on identical rows: 600 validation, 600 test and 1,010 OOD v4.</p></div>
+    <div><h3>Domain sampling</h3><p>The sampler draws domains uniformly, as in the 100K runs. Over 199K updates, math rows are seen about 2× and formal rows about 4.5×, because formal has the fewest rows. The formal gain (+0.40) could be partly a repetition effect.</p></div>
+    <div><h3>Online extraction</h3><p>Hidden states came from a live vLLM extractor, not a stored file. In 60-update smokes, online and offline training gave validation within 2e-5. Batch composition causes bf16 differences of at most about 1e-3. Evaluation used the same offline path for all arms.</p></div>
+  </div>
+</div></section>
+
+<section class="band zoneband"><div class="wrap">
+  <h2>Run record</h2>
+  <div class="scroll"><table id="facts"></table></div>
+</div></section>
+
+<script>
+{
+const D={"curves":{"full":{"label":"AMB r64, full 1.2M","points":[[0,0.4446841474834158,5.98736113387595],[2500,0.4559234853547272,6.222405492917917],[5000,0.45807797035631365,6.253574344232001],[7500,0.458918209895078,6.279938861608247],[10000,0.4597630827982216,6.293751418681363],[12500,0.46087178973146,6.314236007929946],[15000,0.4617614127872421,6.327229221615444],[17500,0.46235170487643473,6.338164531534318],[20000,0.46223764317141897,6.338412070219629],[22500,0.46238428115949054,6.346231003468578],[25000,0.4629824654110312,6.34838210397364],[27500,0.4633247478941453,6.363667860938864],[30000,0.4640447492193099,6.371282424780854],[32500,0.46426804475918654,6.3780559459015675],[35000,0.46412065953559156,6.379241764778339],[37500,0.4646145083631021,6.380990984931259],[40000,0.46474708785545443,6.383025183469681],[42500,0.4649821971107049,6.390382091338636],[45000,0.4652684534881078,6.398172358334158],[47500,0.4654444862588867,6.4002847342158296],[50000,0.4655799602516845,6.399796616759944],[52500,0.4657397785216438,6.400049395128612],[55000,0.4656953829793351,6.407333473929024],[57500,0.46626004750754463,6.410987105736832],[60000,0.46614249165776456,6.416695768870085],[62500,0.4662291993985073,6.418486089023272],[65000,0.46647322894111337,6.418851315610923],[67500,0.46659573849805236,6.424414945574662],[70000,0.46634088572610183,6.421539755482635],[72500,0.4668321393816944,6.427861727411828],[75000,0.4671009429566255,6.420473373207425],[77500,0.4671294472204903,6.433094362206465],[80000,0.4670108798438817,6.428080486115211],[82500,0.4671123257337097,6.4267301031232185],[85000,0.4672653560884918,6.428275008507575],[87500,0.4675860894968283,6.431269372681364],[90000,0.4674931139898419,6.43536260295041],[92500,0.46787998533233205,6.438789943341718],[95000,0.4680790863782341,6.440259764490939],[97500,0.4677152684577266,6.439216878976541],[100000,0.467984430320378,6.445214936779934],[102500,0.46790347158020357,6.441501090228841],[105000,0.4681714776371079,6.444882394342803],[107500,0.46799815980155834,6.448107347498176],[110000,0.4678825097913839,6.448325869705482],[112500,0.4682242726575203,6.446214088247545],[115000,0.46823375688416724,6.448256866789596],[117500,0.46859389044205385,6.449600167666307],[120000,0.46834778810454,6.445614924950004],[122500,0.468451001624495,6.449633802078361],[125000,0.468814387187271,6.459092037922816],[127500,0.4686464440589207,6.456338478571163],[130000,0.46862346977082064,6.451840125986936],[132500,0.4686464603863074,6.457001636301349],[135000,0.4683733392597997,6.460693283130616],[137500,0.4683534820394691,6.454931826566999],[140000,0.4687106830245496,6.457486461423492],[142500,0.4686479771994673,6.454475975555353],[145000,0.4687226441055261,6.464888178731108],[147500,0.468814452487166,6.459881889189092],[150000,0.4690490132089817,6.468467922535354],[152500,0.46915336892716214,6.466827875042743],[155000,0.4689677504803242,6.4666325746847955],[157500,0.4688788848559285,6.461981778760855],[160000,0.46914857801553556,6.463260743056775],[162500,0.4689830758817531,6.466365753614053],[165000,0.4691738896813431,6.462639396889808],[167500,0.4688677641777769,6.463998849123885],[170000,0.4692107706535682,6.465847770232824],[172500,0.46915256056028204,6.469224334836291],[175000,0.4693014713813745,6.466778528377044],[177500,0.469700029573144,6.467579381300428],[180000,0.46950620007377325,6.469368879685771],[182500,0.4694254498760233,6.467390491004057],[185000,0.4698747663064804,6.47200790227816],[187500,0.46968131508111344,6.464687283958909],[190000,0.4697334576713905,6.475057589095207],[192500,0.4699196080163553,6.471085219105724],[195000,0.46984615780000666,6.472683363879191],[197500,0.4697601561825289,6.468201680947604],[199182,0.4697084214387189,6.472054483321371]]},"amb100k_r64":{"label":"AMB r64, 100K","points":[[0,0.44468926946899856,5.9872043522952545],[500,0.4530427023324705,6.158072309127071],[1000,0.4537124743398235,6.180480862707415],[1500,0.4547529850463498,6.202548547794429],[2000,0.45536914644378984,6.212627125844475],[2500,0.4561169637817922,6.21853516385061],[3000,0.4566626671698149,6.23290583580453],[3500,0.45678354306126184,6.243930268434222],[4000,0.4573352244714501,6.250036255385801],[4500,0.45738956143939147,6.25110349374435],[5000,0.4576172850478685,6.256818924745105],[5500,0.45797558607174677,6.259677272990106],[6000,0.4583115008369494,6.267495750975221],[6500,0.45859890233362716,6.27220627627321],[7000,0.45908524701489356,6.273986347572919],[7500,0.45901752439760785,6.2760454148336455],[8000,0.45925715006020656,6.278955646278651],[8500,0.45949981863273304,6.285730278508081],[9000,0.4594848329144943,6.280139403969531],[9500,0.45961921583571663,6.294702979212829],[10000,0.459992339052139,6.303028895952434],[10500,0.46004453028406905,6.293674154642505],[11000,0.46015539250436616,6.301999485015039],[11500,0.4603602539137292,6.302128252122832],[12000,0.4605634364346108,6.312938636661969],[12500,0.4606996302164644,6.305817417635119],[13000,0.46052548872358384,6.306580103797636],[13500,0.4604341241067482,6.31570374606541],[14000,0.46077991683956404,6.31109553914744],[14500,0.46088249889659827,6.313891573556635],[15000,0.4608595857579612,6.320675351163975],[15500,0.4613578788623776,6.318198997356368],[16000,0.4611675148369078,6.315450744719324],[16500,0.4611460635749942,6.321217967642212],[17000,0.46109243529767724,6.324106123814488]]},"amb100k_r512":{"label":"AMB r512, 100K","points":[[0,0.44468926946899856,5.9872043522952545],[500,0.45356897452091777,6.176446539992104],[1000,0.4544152400804755,6.199672188123265],[1500,0.455550476580097,6.2184861025986224],[2000,0.4565121487040235,6.236059791432695],[2500,0.45742501684042386,6.240088613996533],[3000,0.45758139314299523,6.252471338350545],[3500,0.45784089065190536,6.262050968630997],[4000,0.45913580883582283,6.274828971935345],[4500,0.45911418204867943,6.2729228526861975],[5000,0.4598041571073596,6.293741843297738],[5500,0.45995181234734095,6.292019760643072],[6000,0.46017450072866234,6.307240336441573],[6500,0.4604302243052196,6.307328993351303],[7000,0.4611945566373028,6.314318989903833],[7500,0.4611505031829151,6.3208286020371665],[8000,0.46153230535384493,6.316857782278432],[8500,0.4619871735448964,6.327790399871535],[9000,0.46173602696822874,6.322048118736524],[9500,0.4623238730703077,6.329545052154462],[10000,0.4624684823525291,6.335849067982597],[10500,0.4630819109920559,6.346075969256219],[11000,0.46300724664813675,6.346033153171817],[11500,0.4629846090939777,6.3444200078236115],[12000,0.4635279010066216,6.362086691550469],[12500,0.4638610827223217,6.356474847066036],[13000,0.46355107993935674,6.365570091538046],[13500,0.4637023946335788,6.365640449497282],[14000,0.4640239665708798,6.371019733501044],[14500,0.46435646248417867,6.37536247267798],[15000,0.46414126236453,6.368400603538724],[15500,0.46445700263049433,6.379449200864415],[16000,0.4649292245697088,6.3714051783059515],[16500,0.4650281170453221,6.379803536047347],[17000,0.46480310187678636,6.380470083905813]]},"static100k_r64":{"label":"Static LoRA r64, 100K","points":[[0,0.44468926946899856,5.9872043522952545],[500,0.45221266339998917,6.15317476314639],[1000,0.4530239597142454,6.176030373519608],[1500,0.4539688191399056,6.187664004966653],[2000,0.4543720512077259,6.1924041748680985],[2500,0.4547000552722815,6.198038496360035],[3000,0.4552468517638883,6.208121012276567],[3500,0.45504382475808813,6.213166203496467],[4000,0.45529897046872575,6.216435189917629],[4500,0.4558055074968123,6.216137984768349],[5000,0.45585641583862585,6.223352740078094],[5500,0.4562290646644381,6.227142884210477],[6000,0.4562846503367806,6.2310570560253895],[6500,0.456185042125329,6.2284271215037705],[7000,0.4561392150108778,6.234470485458506],[7500,0.4562603001208633,6.230752230230731],[8000,0.4565655393206011,6.240185004374811],[8500,0.45681749132839844,6.242513575789775],[9000,0.45664401257870124,6.2433273034388],[9500,0.4569720902613119,6.247898464641618],[10000,0.45690075981953887,6.247189539013753],[10500,0.4569923754653709,6.246776224162898],[11000,0.45703420408928697,6.244746201794874],[11500,0.4572198479566966,6.243654511039584],[12000,0.4573329852254735,6.244758197668683],[12500,0.4571733535401091,6.246234733147115],[13000,0.4572285041259176,6.244161707828564],[13500,0.4572713757191265,6.248954965580623],[14000,0.4571164878658845,6.246130224106306],[14500,0.4570569907705306,6.2508760146750895],[15000,0.4572635713387679,6.249731140845715],[15500,0.4571726017550341,6.249022809616601],[16000,0.45742039793231765,6.247612496457002],[16500,0.45740564068767803,6.250186574410274],[17000,0.45725133940609264,6.250921829503766]]}},"compare":{"validation":{"tau":{"full":{"math":9.992,"code":8.204,"chat":3.52,"science":6.445,"roleplay":2.825,"formal":7.901,"all (category mean)":6.481},"amb100k_r64":{"math":9.902,"code":7.982,"chat":3.498,"science":6.396,"roleplay":2.713,"formal":7.496,"all (category mean)":6.331},"amb100k_r512":{"math":9.922,"code":8.065,"chat":3.51,"science":6.404,"roleplay":2.76,"formal":7.67,"all (category mean)":6.388},"static100k_r64":{"math":9.858,"code":7.899,"chat":3.489,"science":6.372,"roleplay":2.681,"formal":7.258,"all (category mean)":6.259}},"delta":{"full":{"all":[0.15,0.131,0.17],"math":[0.09,0.057,0.125],"code":[0.221,0.151,0.298],"chat":[0.021,-0.005,0.048],"science":[0.049,0.009,0.089],"roleplay":[0.112,0.076,0.153],"formal":[0.405,0.344,0.469]},"amb100k_r512":{"all":[0.057,0.044,0.072],"math":[0.02,-0.011,0.054],"code":[0.083,0.04,0.129],"chat":[0.012,-0.009,0.034],"science":[0.008,-0.02,0.034],"roleplay":[0.046,0.017,0.077],"formal":[0.175,0.134,0.216]},"static100k_r64":{"all":[-0.072,-0.087,-0.057],"math":[-0.044,-0.071,-0.017],"code":[-0.083,-0.133,-0.034],"chat":[-0.009,-0.028,0.01],"science":[-0.024,-0.054,0.005],"roleplay":[-0.032,-0.065,-0.005],"formal":[-0.238,-0.293,-0.187]}},"cats":["math","code","chat","science","roleplay","formal","all (category mean)"]},"test":{"tau":{"full":{"math":9.472,"code":8.4,"chat":3.639,"science":5.864,"roleplay":2.823,"formal":7.976,"all (category mean)":6.362},"amb100k_r64":{"math":9.411,"code":8.171,"chat":3.6,"science":5.824,"roleplay":2.728,"formal":7.575,"all (category mean)":6.218},"amb100k_r512":{"math":9.45,"code":8.245,"chat":3.607,"science":5.828,"roleplay":2.747,"formal":7.756,"all (category mean)":6.272},"static100k_r64":{"math":9.375,"code":8.098,"chat":3.596,"science":5.793,"roleplay":2.656,"formal":7.308,"all (category mean)":6.138}},"delta":{"full":{"all":[0.144,0.126,0.162],"math":[0.06,0.028,0.094],"code":[0.229,0.174,0.286],"chat":[0.039,0.021,0.057],"science":[0.04,0.014,0.066],"roleplay":[0.094,0.057,0.135],"formal":[0.401,0.327,0.48]},"amb100k_r512":{"all":[0.054,0.037,0.07],"math":[0.039,0.007,0.071],"code":[0.074,0.005,0.136],"chat":[0.007,-0.015,0.031],"science":[0.004,-0.029,0.037],"roleplay":[0.018,-0.01,0.046],"formal":[0.18,0.136,0.226]},"static100k_r64":{"all":[-0.081,-0.095,-0.066],"math":[-0.037,-0.065,-0.008],"code":[-0.073,-0.127,-0.02],"chat":[-0.004,-0.022,0.014],"science":[-0.031,-0.058,-0.005],"roleplay":[-0.072,-0.103,-0.043],"formal":[-0.268,-0.314,-0.224]}},"cats":["math","code","chat","science","roleplay","formal","all (category mean)"]},"ood":{"tau":{"full":{"ood-aime25":8.466,"ood-gsm8k":8.017,"ood-humaneval":9.048,"ood-livecodebench":7.7,"ood-math-reasoning":8.03,"ood-math500":9.49,"ood-mbpp":8.973,"ood-mt-bench":4.955,"ood-qa":3.292,"ood-rag":4.032,"ood-summarization":2.907,"ood-translation":3.137,"all (category mean)":6.504},"amb100k_r64":{"ood-aime25":8.45,"ood-gsm8k":7.766,"ood-humaneval":8.942,"ood-livecodebench":7.629,"ood-math-reasoning":7.892,"ood-math500":9.346,"ood-mbpp":8.908,"ood-mt-bench":4.853,"ood-qa":3.279,"ood-rag":3.993,"ood-summarization":2.878,"ood-translation":3.075,"all (category mean)":6.418},"amb100k_r512":{"ood-aime25":8.421,"ood-gsm8k":7.797,"ood-humaneval":8.93,"ood-livecodebench":7.61,"ood-math-reasoning":7.957,"ood-math500":9.412,"ood-mbpp":8.956,"ood-mt-bench":4.902,"ood-qa":3.284,"ood-rag":4.0,"ood-summarization":2.881,"ood-translation":3.108,"all (category mean)":6.438},"static100k_r64":{"ood-aime25":8.419,"ood-gsm8k":7.806,"ood-humaneval":8.909,"ood-livecodebench":7.635,"ood-math-reasoning":7.835,"ood-math500":9.347,"ood-mbpp":8.864,"ood-mt-bench":4.862,"ood-qa":3.256,"ood-rag":4.007,"ood-summarization":2.837,"ood-translation":3.117,"all (category mean)":6.408}},"delta":{"full":{"all":[0.086,0.067,0.106],"ood-aime25":[0.016,-0.043,0.075],"ood-gsm8k":[0.251,0.169,0.338],"ood-humaneval":[0.106,0.039,0.174],"ood-livecodebench":[0.071,-0.001,0.142],"ood-math-reasoning":[0.138,0.023,0.254],"ood-math500":[0.144,0.086,0.208],"ood-mbpp":[0.065,0.009,0.122],"ood-mt-bench":[0.103,0.043,0.17],"ood-qa":[0.012,-0.037,0.063],"ood-rag":[0.038,-0.001,0.079],"ood-summarization":[0.029,0.003,0.054],"ood-translation":[0.062,-0.023,0.147]},"amb100k_r512":{"all":[0.02,0.003,0.038],"ood-aime25":[-0.03,-0.117,0.052],"ood-gsm8k":[0.03,-0.041,0.105],"ood-humaneval":[-0.013,-0.074,0.048],"ood-livecodebench":[-0.019,-0.066,0.029],"ood-math-reasoning":[0.065,-0.04,0.172],"ood-math500":[0.067,0.012,0.124],"ood-mbpp":[0.048,-0.005,0.103],"ood-mt-bench":[0.049,0.004,0.094],"ood-qa":[0.005,-0.028,0.039],"ood-rag":[0.006,-0.024,0.038],"ood-summarization":[0.003,-0.023,0.029],"ood-translation":[0.034,-0.036,0.103]},"static100k_r64":{"all":[-0.01,-0.027,0.007],"ood-aime25":[-0.032,-0.099,0.038],"ood-gsm8k":[0.039,-0.034,0.115],"ood-humaneval":[-0.034,-0.094,0.024],"ood-livecodebench":[0.005,-0.055,0.063],"ood-math-reasoning":[-0.057,-0.156,0.043],"ood-math500":[0.002,-0.045,0.048],"ood-mbpp":[-0.044,-0.095,0.007],"ood-mt-bench":[0.009,-0.035,0.048],"ood-qa":[-0.023,-0.059,0.015],"ood-rag":[0.014,-0.018,0.046],"ood-summarization":[-0.042,-0.064,-0.021],"ood-translation":[0.043,-0.028,0.118]}},"cats":["ood-aime25","ood-gsm8k","ood-humaneval","ood-livecodebench","ood-math-reasoning","ood-math500","ood-mbpp","ood-mt-bench","ood-qa","ood-rag","ood-summarization","ood-translation","all (category mean)"]}},"run":{"updates":199182,"training_h":137.5030606750714,"elapsed_h":147.6626404938625,"preparation_h":4.995627768061628,"data_wait_h":36.18737714597289,"validation_h":1.0787568606718883,"params":23609536,"examples":3585276,"wandb":"https://forge.coreweave.com/wandb/yusuf-erd-erdem-y-ld-z-technical-university/dyn-spec-dflash-v1/runs/74951b22e5d1ea86","hub":"https://huggingface.co/erdem-erdem/dyn-spec-dflash-newmixfull-amb-attn-r64-3ep-kl-pt256/commit/14baf99dd5efced954f943d3455e0f536dfa0bdf","extracted_tb":209.21935840768,"extracted_tokens":4255870297},"analyses":{}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const C=D.compare, A="all (category mean)";
+const tau=(s,a)=>C[s].tau[a][A];
+const dl=(s,a,k=A)=>(C[s].delta[a]||{})[k==="all (category mean)"?"all":k];
+const f3=x=>x.toFixed(3), sg=x=>(x>=0?"+":"−")+Math.abs(x).toFixed(3);
+const R=D.run;
+document.getElementById("figs").innerHTML=[
+  [f3(tau("test","full")),"test τ ("+sg(dl("test","full")[0])+" vs 100K r64)"],
+  [f3(tau("ood","full")),"OOD v4 τ ("+sg(dl("ood","full")[0])+")"],
+  [f3(tau("validation","full")),"validation τ ("+sg(dl("validation","full")[0])+")"],
+  [Math.round(R.elapsed_h/24*10)/10+" days","wall clock, no restarts; "+Math.round(R.training_h)+" h of updates"]
+].map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
+
+const S={full:["var(--co)",3],amb100k_r512:["var(--r512)",2],amb100k_r64:["var(--ref)",2],static100k_r64:["var(--st)",2]};
+document.getElementById("leg").innerHTML=Object.keys(S).map(k=>`<span><i style="background:${S[k][0]}"></i>${esc(D.curves[k].label)}</span>`).join("");
+const svg=document.getElementById("curve");
+const draw=()=>{
+  const W=svg.clientWidth,H=svg.clientHeight,narrow=W<520;
+  const m={l:narrow?44:54,r:narrow?12:150,t:14,b:34};
+  const all=Object.values(D.curves).flatMap(c=>c.points);
+  const y0=0.4440,y1=Math.ceil(Math.max(...all.map(p=>p[1]))*1000+1)/1000, x1=R.updates;
+  // sqrt x-axis so the 100K runs' 17K updates stay readable
+  const X=u=>m.l+Math.sqrt(u/x1)*(W-m.l-m.r), Y=v=>H-m.b-(v-y0)/(y1-y0)*(H-m.t-m.b);
+  let g="";
+  for(let v=0.446;v<=y1+1e-9;v+=0.004){g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v.toFixed(3)}</text>`}
+  const ticks=narrow?[0,17000,50000,100000,199182]:[0,5000,17000,50000,100000,150000,199182];
+  for(const u of ticks){g+=`<line x1="${X(u)}" x2="${X(u)}" y1="${H-m.b}" y2="${H-m.b+5}" stroke="var(--mute)"/><text x="${X(u)}" y="${H-m.b+20}" text-anchor="middle">${u>=1000?Math.round(u/1000)+"K":u}</text>`}
+  g+=`<line x1="${X(17000)}" x2="${X(17000)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" stroke-dasharray="3 4"/>`;
+  g+=`<text x="${X(17000)+6}" y="${m.t+12}">100K runs end (3 epochs)</text>`;
+  for(const k of ["static100k_r64","amb100k_r64","amb100k_r512","full"]){
+    const p=D.curves[k].points, [col,w]=S[k];
+    g+=`<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" points="${p.map(q=>X(q[0]).toFixed(1)+","+Y(q[1]).toFixed(1)).join(" ")}"/>`;
+    const e=p[p.length-1];
+    if(!narrow){g+=`<text x="${X(e[0])+6}" y="${Y(e[1])+4}" style="fill:${col}">${e[1].toFixed(4)}</text>`}
+  }
+  const e=D.curves.full.points.at(-1);
+  if(narrow){g+=`<text x="${W-m.r}" y="${Y(e[1])-8}" text-anchor="end" style="fill:var(--co)">${e[1].toFixed(4)}</text>`}
+  else{g+=`<text x="${X(e[0])+6}" y="${Y(e[1])+20}">full, final</text>`}
+  g+=`<text x="${m.l}" y="${H-4}">updates (square-root scale)</text>`;
+  svg.innerHTML=g;
+};
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+const rows=(el,split,cats,arms,names)=>{
+  const vals=cats.flatMap(c=>arms.map(a=>dl(split,a,c)).filter(Boolean).flatMap(d=>[d[1],d[2]]));
+  const lo=Math.min(0,...vals),hi=Math.max(0,...vals),P=v=>((v-lo)/(hi-lo)*100).toFixed(2);
+  document.getElementById(el).innerHTML=cats.map(c=>arms.map((a,i)=>{const d=dl(split,a,c);if(!d)return"";
+    return `<div class="row"><span class="lab">${i?"":esc(names(c))}</span><div class="track${i?" alt":""}"><span class="zero" style="left:${P(0)}%"></span><span class="ci" style="left:${P(d[1])}%;width:${(P(d[2])-P(d[1])).toFixed(2)}%"></span><span class="pt" style="left:${P(d[0])}%"></span></div><span class="v">${sg(d[0])}</span></div>`}).join("")).join("");
+};
+rows("dtest","test",["all",...C.test.cats.filter(c=>c!==A)],["full","amb100k_r512"],c=>c==="all"?"all (mean)":c);
+rows("dood","ood",["all",...C.ood.cats.filter(c=>c!==A)],["full"],c=>c==="all"?"all (mean)":c.replace("ood-",""));
+
+const order=["full","amb100k_r512","amb100k_r64","static100k_r64"];
+const ci=d=>d?`${sg(d[0])} [${sg(d[1])}, ${sg(d[2])}]`:"–";
+document.getElementById("tab").innerHTML=`<thead><tr><th>arm</th><th>val τ</th><th>test τ</th><th>OOD τ</th><th>Δτ test [95% CI]</th><th>Δτ OOD [95% CI]</th></tr></thead><tbody>`+
+  order.map(a=>`<tr class="${a==="full"?"lead":""}"><td>${esc(D.curves[a].label)}</td><td>${f3(tau("validation",a))}</td><td>${f3(tau("test",a))}</td><td>${f3(tau("ood",a))}</td><td>${a==="amb100k_r64"?"reference":ci(dl("test",a))}</td><td>${a==="amb100k_r64"?"reference":ci(dl("ood",a))}</td></tr>`).join("")+"</tbody>";
+const cats=C.test.cats.filter(c=>c!==A);
+document.getElementById("dom").innerHTML=`<thead><tr><th>test τ by domain</th>${cats.map(c=>`<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>`+
+  order.map(a=>`<tr class="${a==="full"?"lead":""}"><td>${esc(D.curves[a].label)}</td>${cats.map(c=>`<td>${f3(C.test.tau[a][c])}</td>`).join("")}</tr>`).join("")+"</tbody>";
+
+const an=D.analyses||{};
+const ana=document.getElementById("ana");
+if(!an.controls&&!an.posthoc){ana.innerHTML=`<div class="pending">Running on 2026-12-05: reading controls first, then post-hoc dynamics. This section is filled when they finish.</div>`}
+else{ana.innerHTML=(window.ANA_HTML||"")}
+
+const facts=[
+  ["data","release n0002-full: 1,195,092 train rows (6 domains), Qwen3-8B answers, T 0.7 / top-p 0.8 / top-k 20 (as NEWMIX 102K)"],
+  ["updates",R.updates.toLocaleString("en-US")+" × 18 single-row episodes = "+R.examples.toLocaleString("en-US")+" examples (3 epochs)"],
+  ["trainable parameters",R.params.toLocaleString("en-US")+" (A, B r64 float32 masters + M(x) heads + trunk)"],
+  ["wall clock",R.elapsed_h.toFixed(1)+" h: "+R.training_h.toFixed(1)+" h updates (of which "+R.data_wait_h.toFixed(1)+" h waiting for data), "+R.preparation_h.toFixed(1)+" h prompt summaries, "+R.validation_h.toFixed(1)+" h validation"],
+  ["online extraction",(R.extracted_tokens/1e9).toFixed(2)+" B tokens, "+Math.round(R.extracted_tb)+" TB of hidden states streamed through /tmp (never stored)"],
+  ["hardware","2 × H100 80 GB: trainer on GPU 0, vLLM extractor on GPU 1"],
+  ["restarts","none: one launcher process and one matrix attempt (2026-11-29 03:29 → 2026-12-05 07:40 UTC)"],
+  ["W&B",`<a href="${esc(R.wandb)}">${esc(R.wandb.split("/runs/")[1])}</a> (dyn-spec-dflash-v1)`],
+  ["Hugging Face (private)",`<a href="${esc(R.hub)}">erdem-erdem/dyn-spec-dflash-newmixfull-amb-attn-r64-3ep-kl-pt256</a>, with provenance (train / eval / vLLM commands, patches, checksums)`],
+  ["source","reporting/dflash/AMB_FULL.md; dflash_port/amb_full/ (PLAN, PROGRESS, TODO); page built by scripts/dflash_port/amb_full/build_page.py"]
+];
+document.getElementById("facts").innerHTML="<tbody>"+facts.map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:left;white-space:normal">${v}</td></tr>`).join("")+"</tbody>";
+}
+</script>
+</body>
+</html>
