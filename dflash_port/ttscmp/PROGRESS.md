@@ -75,3 +75,26 @@
   - So ≈ 55 ms per round.
   - Answer tokens: drift-page rows 10.5 M, thinking test 5.1 M, OOD 4.3 M. That gives ≈ 40 GPU-h for the drift-page
     rows and ≈ 38 for test + OOD, less as TTS raises τ.
+- 05:51 UTC: **P1 done** ("DRIFT ROWS DONE"). It took 27 minutes on 8 GPUs; base on lhood took 278 s for 1,010 rows.
+- 06:45 UTC: **P1 check passed.**
+  - The drift page's curves (`data.drift.curves`, built by `longhorizon/drift.py summarize`) are **reasoning-only**:
+    blocks with pos + 16 ≤ think_end.
+  - Against those, P1's base `reasoning` curves are identical: same rows in every bin, max |Δτ| ≤ 0.001 (rounding)
+    for newmix/all and ood/all.
+  - The `all` curves (answers included) differ by design.
+  - **Rule for the page: every model is drawn from its `reasoning` curves.**
+  - Pooled τ on the 2,210 drift-page rows (one seed):
+
+    | Model | P | NEWMIX (reasoning) | OOD (reasoning) | NEWMIX (all) | OOD (all) |
+    |---|---|---:|---:|---:|---:|
+    | base | 0 | 3.854 | 3.839 | 3.973 | 4.011 |
+    | static102k | 0 | 4.392 | 4.354 | 4.537 | 4.524 |
+    | amb102k | 0 / 256 | 4.418 / 4.406 | 4.336 / 4.359 | 4.563 / 4.552 | 4.505 / 4.531 |
+    | A2 static | 0 | 5.322 | 5.701 | 5.462 | 5.828 |
+    | A1 AMB window | 0 / 256 | 4.977 / 5.394 | 5.043 / 5.779 | 5.088 / 5.528 | 5.186 / 5.903 |
+    | A3 AMB last | 0 / 256 | 5.270 / 5.404 | 5.547 / 5.783 | 5.386 / 5.538 | 5.675 / 5.907 |
+    | A4 big window | 0 / 256 | 5.001 / 5.490 | 5.084 / 5.856 | 5.115 / 5.616 | 5.234 / 5.979 |
+    | A5 big last | 0 / 256 | 5.283 / 5.490 | 5.498 / 5.843 | 5.391 / 5.617 | 5.631 / 5.969 |
+
+  - The order is the same as LHTRAIN's: refreshed generators at P = 256 are above A2 static, which is above the
+    102K-trained adapters, which are above base.

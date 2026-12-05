@@ -14,16 +14,16 @@ Legend: [x] done · [~] running · [ ] open. V# = validation step (PLAN §5).
 - [ ] Commit
 
 ## P1 Trained models on the drift-page rows
-- [~] `scripts/dflash_port/ttscmp/eval_drift_rows.sh`: 8 models × lhnewmix + lhood, generators at P 0 and 256
-- [ ] Check: the base curve equals the drift page's `data.drift` curve (same rows, same τ)
-- [ ] Log per-model pooled τ in PROGRESS; commit
+- [x] `scripts/dflash_port/ttscmp/eval_drift_rows.sh`: 8 models × lhnewmix + lhood, generators at P 0 and 256
+- [x] Check: the base curve equals the drift page's `data.drift` curve (same rows, same τ)
+- [x] Log per-model pooled τ in PROGRESS; commit (page curves are reasoning-only)
 
 ## P2 Their fork, installed and tested
 - [x] `uv venv external/tts/venv`
 - [x] First install failed: the `sglang-grpc` Rust extension needs a Rust compiler
-- [~] Install from `external/tts/build_src`: a `git archive` copy with only the Rust ext stanza removed
+- [x] Install from `external/tts/build_src`: a `git archive` copy with only the Rust ext stanza removed
       (`logs/build_src_pyproject.diff`; that extension serves only `--grpc-mode`)
-- [ ] V0: `test_tts_loss.py`, `test_dflash_tts.py`, `test_dflash_block_forward.py` (GPU, then `TTS_TEST_DEV=cpu` if
+- [x] V0 (all pass): `test_tts_loss.py`, `test_dflash_tts.py`, `test_dflash_block_forward.py` (GPU, then `TTS_TEST_DEV=cpu` if
       the GPU path fails); log PASS/FAIL counts
 - [ ] Server smoke: `sglang.launch_server` with Qwen3-8B + z-lab DFlash (local paths), `--speculative-dflash-tts-enable`,
       1 short request; check the log lines "DFlash TTS enabled (full-weight)" and "request summary: … updates=…"
