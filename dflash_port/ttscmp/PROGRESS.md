@@ -205,3 +205,13 @@
   pooled grid τ 2.2726 vs 2.2752, row Δ mean −0.003 (sd 0.012), 7/12 rows identical; TTS − base on these short rows
   +0.036. The difference is bf16-noise sized (V5) and an order below the effect. The first rows of a process are
   slow (≈ 190 ms per round, compilation for new shapes) and settle at ≈ 60 ms. Shard 0 launched on GPU 2.
+- 09:05 UTC: `scripts/dflash_port/ttscmp/analysis.py` (P7): every split restricted to the rows TTS holds (paired),
+  bootstrap and AUG from `lhtrain/analysis.py`, TTS − base by answer length, **capped vs finished rows**, every split
+  also as `<split>/finished` (answers that ended below the 32K cap), live table paired by prompt.
+  Dry run on the 245 earlier lhnewmix rows (provisional, ~20 % of the split):
+  - All rows: TTS τ 4.73 vs base 3.58. 2 capped rows (4,096 of 45,946 blocks) have TTS τ 12.5 vs base 4.45:
+    a capped answer is usually a repetition loop, which TTS learns within the answer. They dominate late bins/AUG.
+  - Finished rows (243): TTS − base +0.475 [+0.33, +0.67]; A2 static − TTS +0.205 [+0.17, +0.25];
+    A3/A1 P256 − TTS +0.26; A4/A5 P256 − TTS +0.32 [+0.27, +0.37]; amb102k P256 − TTS −0.18.
+  - TTS − base grows with length: +0.05 (< 2K), +0.10 (2–4K), +0.41 (4–8K), +1.35 (8–16K).
+  - Live, paired prompts: AIME24 2.84 → 4.27 (+50 %, n 6), AIME25 3.41 → 4.37 (+28 %, n 6); paper AIME25 3.1 → 4.2.
