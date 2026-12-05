@@ -13,6 +13,8 @@ Metrics (longhorizon PLAN §4, lhtrain PLAN §3):
     AUG(T)     (1/T) ∫₀ᵀ (τ_arm(t) − τ_base(t)) dt = mean over the bins below T of the gain over the base drafter
                (bins without blocks are skipped). T = 4K / 8K / 16K / 32K.
     fixed-row  the same, only on rows whose answer is at least T long (same rows in every bin: no survivorship).
+    controls   stale (K/V kept across refreshes, P = 1024); once (one refresh at c = P, held); xrow (adapters from
+               the previous row's conditions). See refresh_eval.py.
     Δ          paired difference between two cells (identical rows), 95 % CI from a bootstrap over rows stratified by
                category; for AUG the base terms cancel, so Δ AUG = mean over bins of τ_a(t) − τ_b(t).
 Writes output/dflash-lora/lhtrain/analysis/analysis.json and prints the main tables.
@@ -44,6 +46,8 @@ ARMS = {
     "A5 big last": ("a5_big_last", PERIODS),
 }
 GENERATORS = ("A1 AMB window", "A3 AMB last", "A4 big window", "A5 big last")
+# controls on generator arms: stale K/V at P = 1024; source controls (refresh_eval --source, eval_sources.sh)
+SOURCE_CELLS = (("stale", (1024,)), ("recompute-once", (256, 1024)), ("recompute-xrow", (0, 256)))
 
 
 class Cell:
@@ -162,6 +166,9 @@ def pairs():
             if period:
                 p.append((a, f"{g}@P0/{rc}"))
         p.append((f"{g}@P1024/stale", f"{g}@P1024/{rc}"))
+        p += [(f"{g}@P{q}/{rc}-once", f"{g}@P{q}/{rc}") for q in (256, 1024)]
+        p += [(f"{g}@P{q}/{rc}-once", f"{g}@P0/{rc}") for q in (256, 1024)]
+        p += [(f"{g}@P{q}/{rc}-xrow", f"{g}@P{q}/{rc}") for q in (0, 256)]
     for period in PERIODS:  # condition and adapter contrasts at equal P
         p += [(f"A1 AMB window@P{period}/{rc}", f"A3 AMB last@P{period}/{rc}"),
               (f"A4 big window@P{period}/{rc}", f"A5 big last@P{period}/{rc}"),
@@ -183,8 +190,8 @@ def main():
     for split in SPLITS:
         cells = {}
         for name, (d, periods) in ARMS.items():
-            for mode in ("recompute", "stale"):
-                for period in periods if mode == "recompute" else ((1024,) if name in GENERATORS else ()):
+            for mode, mode_periods in (("recompute", periods), *SOURCE_CELLS):
+                for period in mode_periods if mode == "recompute" or name in GENERATORS else ():
                     c = load(d, split, period, mode)
                     key = f"{name}@P{period}/{mode}"
                     if c is None:

@@ -29,8 +29,18 @@ Modes (`--mode`):
                          adapter. DFlash context K/V are k_proj/v_proj of the per-position fc features, so this is
                          exact: K/V of position t depend only on t's features and the adapter applied to them.
 
+Source controls (`--source`, generator runs; 2026-12-05, after A4's refresh gain barely depended on P):
+    own (default)        the row's own condition at every refresh point (above).
+    once                 refresh a single time, at c = P: [0, P) uses the c = 0 adapter, [P, end) the adapter
+                         generated at c = P. Same as own when the answer is shorter than 2P.
+    xrow                 every adapter comes from another row (the previous row in the shard's order, i.e. the same
+                         category, wrapping around): its condition and boundary at the same c, or at its last refresh
+                         point if its answer is shorter. Tests whether the generator reads row-specific content.
+    Output directory: P<P>_<mode>-<source> (own: P<P>_<mode>, as before).
+
     refresh_eval.py run --run DIR|base --split validation|test|ood --periods 0,1024 [--mode recompute]
-                        [--condition last|window_mean] [--shard I --nshards N] [--limit N] --out DIR
+                        [--condition last|window_mean] [--source own|once|xrow] [--shard I --nshards N]
+                        [--limit N] --out DIR
     refresh_eval.py merge --out DIR                 per (split, P, mode): pooled curves + per-row table
     refresh_eval.py selftest --run DIR [--rows 3]   consistency checks (see `selftest`)
 
@@ -221,6 +231,11 @@ class Drafter:
         with torch.no_grad():
             return self.generator(summary, torch.tensor([boundary], device=self.device))
 
+    def factors_from(self, summary, boundary):
+        """Adapter factors from a given condition vector and boundary (xrow control)."""
+        with torch.no_grad():
+            return self.generator(summary.to(self.device)[None], torch.tensor([boundary], device=self.device))
+
     def set_factors(self, factors):
         if factors is None:
             return
@@ -347,7 +362,14 @@ def score_anchors(drafter, states, ids, anchors, length, device):
     return np.concatenate(taus) if taus else np.array([])
 
 
-def row_taus(model, states, ids, prompt_len, period, mode, device):
+def donor_conditions(model, states, prompt_len, step):
+    """{c: (condition vector on CPU, boundary)} at every multiple of `step` in the answer (xrow donor)."""
+    answer = states.shape[0] - prompt_len
+    return {c: (condition_vector(states, prompt_len + c, model.condition).cpu(), prompt_len + c)
+            for c in range(0, answer, step or answer)}
+
+
+def row_taus(model, states, ids, prompt_len, period, mode, device, source="own", donor=None):
     """(answer positions of the anchors, τ) for one row at refresh period `period`."""
     T = len(ids)
     anchors = np.arange(prompt_len, T - BLOCK + 1, BLOCK)
@@ -356,10 +378,16 @@ def row_taus(model, states, ids, prompt_len, period, mode, device):
     answer = T - prompt_len
     if period == 0 or model.kind != "generator":
         cuts = [0]
+    elif source == "once":
+        cuts = [0, period] if answer > period else [0]
     else:
         cuts = list(range(0, answer, period))
     seg_end = [*cuts[1:], answer]
-    factors = [model.factors(states, prompt_len + c) for c in cuts]
+    if source == "xrow" and model.kind == "generator":
+        usable = [c for c in donor if period == 0 and c == 0 or period and c % period == 0]
+        factors = [model.factors_from(*donor[max(x for x in usable if x <= c)]) for c in cuts]
+    else:
+        factors = [model.factors(states, prompt_len + c) for c in cuts]
     taus = np.zeros(len(anchors))
     rel = anchors - prompt_len
     for j, (c, e) in enumerate(zip(cuts, seg_end, strict=True)):
@@ -397,7 +425,8 @@ def run(args):
     device = "cuda"
     periods = [int(p) for p in args.periods.split(",")]
     out = Path(args.out)
-    dst = {p: out / args.split / f"P{p}_{args.mode}" / f"shard{args.shard}.json" for p in periods}
+    tag = args.mode if args.source == "own" else f"{args.mode}-{args.source}"
+    dst = {p: out / args.split / f"P{p}_{tag}" / f"shard{args.shard}.json" for p in periods}
     if all(d.exists() for d in dst.values()):
         print("done already")
         return
@@ -405,32 +434,43 @@ def run(args):
     if args.limit:
         rows = rows[: args.limit]
     model = Drafter(args.run, device, args.condition)
+    if args.source != "own" and model.kind != "generator":
+        raise ValueError("--source once|xrow needs a generator run")
     if model.kind != "generator" and periods != [0]:
         print(f"{model.kind} drafter: no generator, every P equals P=0; evaluating P=0 only")
         periods = [0]
-        dst = {0: dst.get(0, out / args.split / f"P0_{args.mode}" / f"shard{args.shard}.json")}
+        dst = {0: dst.get(0, out / args.split / f"P0_{tag}" / f"shard{args.shard}.json")}
     target = load_target(device)
     sha = git_sha()
-    partial = out / args.split / f".partial_{args.mode}_shard{args.shard}_P{'-'.join(map(str, periods))}.json"
+    partial = out / args.split / f".partial_{tag}_shard{args.shard}_P{'-'.join(map(str, periods))}.json"
     recs = {p: [] for p in periods}
     if partial.exists():
         recs = {int(k): v for k, v in json.loads(partial.read_text()).items()}
     done = {r["id"] for r in recs[periods[0]]}
     t0, new = time.time(), 0
+    step = int(np.gcd.reduce([p for p in periods if p])) if any(periods) else 0
+    donor = None
     for k, (rid, cat, ids, plen) in enumerate(rows, 1):
         if rid in done:
             continue
         ids = [int(x) for x in ids]
+        if args.source == "xrow" and donor is None:  # the previous row in order (wrapping): exact on resume too
+            _, _, d_ids, d_plen = rows[k - 2]
+            d_states = target_states(target, [int(x) for x in d_ids], device)
+            donor = donor_conditions(model, d_states, d_plen, step)
+            del d_states
         states = target_states(target, ids, device)
         resp = ids[plen:]
         think_end = resp.index(THINK_END) + 1 if THINK_END in resp else len(resp)
         for p in periods:
-            pos, taus = row_taus(model, states, ids, plen, p, args.mode, device)
+            pos, taus = row_taus(model, states, ids, plen, p, args.mode, device, args.source, donor)
             allm = np.ones(len(pos), bool)
             reason = pos + BLOCK <= think_end
             recs[p].append({"id": rid, "category": cat, "prompt_length": plen, "resp_len": len(resp),
                             "think_end": think_end, "tau_sum": float(taus.sum()), "blocks": len(taus),
                             "bins": {"all": _bins(pos, taus, allm), "reasoning": _bins(pos, taus, reason)}})
+        if args.source == "xrow":
+            donor = donor_conditions(model, states, plen, step)
         del states
         new += 1
         if new % 10 == 0:
@@ -443,7 +483,8 @@ def run(args):
             for key in bins:
                 _merge_bins(bins[key], r["bins"][key])
         meta = {"run": args.run, "label": model.label, "kind": model.kind, "arm": model.arm,
-                "condition": model.condition, "P": p, "mode": args.mode, "split": args.split, "shard": args.shard,
+                "condition": model.condition, "P": p, "mode": args.mode, "source": args.source,
+                "split": args.split, "shard": args.shard,
                 "nshards": args.nshards, "limit": args.limit, "rows": len(recs[p]), "git_sha": sha, "bin": BIN,
                 "window": WINDOW if model.condition == "window_mean" else None, "anchor_grid": BLOCK}
         dst[p].parent.mkdir(parents=True, exist_ok=True)
@@ -551,6 +592,8 @@ def main():
     ap.add_argument("--mode", default="recompute", choices=["recompute", "stale"])
     ap.add_argument("--condition", choices=CONDITIONS, default=None,
                     help="generator input; default: the run's recorded online.summary_pool, else last")
+    ap.add_argument("--source", default="own", choices=["own", "once", "xrow"],
+                    help="adapter source control (generator runs): own | once (single refresh at c = P) | xrow")
     ap.add_argument("--shard", type=int, default=0)
     ap.add_argument("--nshards", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0)

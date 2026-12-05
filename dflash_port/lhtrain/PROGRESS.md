@@ -147,3 +147,11 @@
   any in-answer condition (c = 0 is rare in training: P / answer length), not from tracking the content; and the rise
   with position may come from long-context thinking training itself (late thinking text is often repetitive), which A2
   also gets. A2 − A4 at each P separates these.
+- 2026-12-05 00:35 UTC: A4 eval done (incl. stale at P=1024: test −0.027 [−0.031, −0.023] vs recompute, OOD −0.006
+  [−0.025, +0.029]: keeping stale K/V costs little). GPUs 5 + 6 freed: the **FEAT24K reading controls** (tmean,
+  ub150) started there at 00:36 instead of waiting for GPU 7 (`logs/eval/controls_*_early.log`; `eval_arms.sh` will
+  re-run them on GPU 7 at the end with identical outputs unless stopped).
+- 00:43 UTC: **source controls** (`refresh_eval.py --source once|xrow`, `eval_sources.sh`) for A4 (GPU 2) and A5
+  (GPU 3), test + OOD: `once` = a single refresh at c = P (256, 1024), held; `xrow` = every adapter generated from the
+  previous row's conditions (P 0, 256). Purpose: A4's gain over P = 0 barely depends on P, so is it row-specific
+  content (xrow ≪ own), or any in-answer condition (once ≈ own)? Smoke on 3 rows ran. `analysis.py` reports them.
