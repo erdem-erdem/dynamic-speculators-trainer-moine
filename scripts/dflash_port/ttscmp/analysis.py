@@ -89,6 +89,29 @@ def by_cap(tts, base, cap=32768):
     return out
 
 
+def live_curves(bin_size=2048):
+    """AL by output length per arm (their Fig. 5), pooled over benchmarks and per benchmark, with the authors'
+    `examples/tts/accept_length_curve.py:binned_accept_length` (imported from the read-only clone), over the
+    requests named <arm>-<benchmark>-<idx>-* (the warm-up and unnamed requests are left out, as their --prefix)."""
+    import importlib.util  # noqa: PLC0415
+
+    spec = importlib.util.spec_from_file_location(
+        "accept_length_curve", "/workspace/yusuf/dyn-spec/external/tts/repo/examples/tts/accept_length_curve.py")
+    alc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(alc)
+    out = {}
+    for arm in ("baseline", "tts_s1"):
+        files = sorted((TTSCMP / "live/runs_n8/accept" / arm).glob(f"{arm}-*.txt"))
+        groups = {"all": files}
+        for f in files:
+            groups.setdefault(f.name.split("-")[1], []).append(f)
+        for g, fs in groups.items():
+            rows = alc.binned_accept_length([alc.read_rounds(str(f)) for f in fs], bin_size)
+            out.setdefault(g, {})[arm] = [{"bin": b, "requests": n, "tokens": t, "rounds": r, "al": t / r}
+                                         for b, n, t, r in rows]
+    return out
+
+
 def live_table():
     """Per benchmark × arm: answers, AL (completion tokens / verify rounds, pooled), mean per-request AL, tok/s."""
     d = TTSCMP / "live/runs_n8/qwen3-8b_dflash"
@@ -179,6 +202,7 @@ def main():
         for name, c in out.get("by_cap", {}).get(split, {}).items():
             print(f"  {name}: {c['rows']} rows, {c['blocks']} blocks  TTS {c['tts']:.3f}  base {c['base']:.3f}  Δ {c['d']:+.3f}")
     out["live"] = live_table()
+    out["live_curves"] = live_curves()
     print("\n## live (their server, 8 prompts per benchmark)")
     for bench, arms in out["live"].items():
         p = arms.get("paired")

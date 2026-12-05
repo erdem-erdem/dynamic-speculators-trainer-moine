@@ -215,3 +215,18 @@
     A3/A1 P256 − TTS +0.26; A4/A5 P256 − TTS +0.32 [+0.27, +0.37]; amb102k P256 − TTS −0.18.
   - TTS − base grows with length: +0.05 (< 2K), +0.10 (2–4K), +0.41 (4–8K), +1.35 (8–16K).
   - Live, paired prompts: AIME24 2.84 → 4.27 (+50 %, n 6), AIME25 3.41 → 4.37 (+28 %, n 6); paper AIME25 3.1 → 4.2.
+- 09:00 UTC: P5 prepared. `live/p5.sh` waits for "LIVE DONE", then on GPUs 0–1: V6 (baseline answers, frozen walk,
+  exact verify), V7 (TTS answers, TTS updates with the authors' foreach Adam, exact verify), V7b (TTS answers, ref
+  targets); AIME24, AIME25, math500_hard; stop 18:15 UTC; then `live/calib.py` per arm. Started (waiting).
+  - Fixes on the way: the live split path is `runs_n8/qwen3-8b_dflash` (the first smoke found 0 rows);
+    `variant_name` now names frozen exact runs `tts-frozen-exact`; `--categories` filter.
+  - `calib.py` measures AL, the equal prefix, and agreement at **shared anchors** (the walks re-align whenever both
+    start a round at the same answer position).
+  - **Smoke (1 live baseline answer, AIME25 #5, 4,988 tokens, GPU 7 beside a shard):** walk AL 5.1636 vs live
+    5.1636 (Δ 0.02 %); the first round difference comes at 5 % of the rounds, then the walks re-align: 94.2 % of live
+    rounds start at a position the harness also uses, and 95.8 % of those have the same τ. Meets the V6 criterion
+    on this row.
+  - `analysis.py` gets the live AL-by-output-length curves (their Fig. 5) through the authors'
+    `accept_length_curve.binned_accept_length` (imported from the clone). Current AIME data, 2K bins:
+    baseline 3.64, 3.91, 3.65, 3.03, 2.72, 2.54 … 1.89 at 20K; TTS 3.81, 4.22, 4.36, 4.12, 4.02, 4.37 … 3.83–5.16
+    past 18K (≤ 4 requests).

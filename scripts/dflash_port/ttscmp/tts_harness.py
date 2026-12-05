@@ -287,7 +287,7 @@ def _walk_bins(rounds):
 
 def variant_name(args):
     if args.no_update:
-        return "tts-frozen"
+        return "tts-frozen" if args.target_mode == "ref" else "tts-frozen-exact"
     name = f"tts-{args.loss}-lr{args.lr:g}-s{args.freq}"
     return name if args.target_mode == "ref" else f"{name}-exact"
 
@@ -356,6 +356,9 @@ def run(args):
         rows = balanced_shard(rows, dst.parent, args.shard, args.nshards)
     else:
         rows = rows[args.shard::args.nshards]
+    if args.categories:  # e.g. live benchmarks for P5
+        keep = set(args.categories.split(","))
+        rows = [r for r in rows if r[1] in keep]
     if args.max_resp:  # smoke tests only: short answers
         rows = [r for r in rows if len(r[2]) - r[3] <= args.max_resp]
     if args.limit:
@@ -451,6 +454,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["run", "merge", "prior"])
     ap.add_argument("--dir", help="prior: the run directory (<out>/<split>/P0_<variant>)")
+    ap.add_argument("--categories", default="", help="run: only rows of these categories (comma-separated)")
     ap.add_argument("--fused-adam", action="store_true", help="torch.optim.Adam(fused=True); see tts_vendor")
     ap.add_argument("--balance", action="store_true", help="greedy longest-first shards; skips shard_prior.json rows")
     ap.add_argument("--stop-at", type=float, default=0, help="unix time: stop taking rows, write what is done")
